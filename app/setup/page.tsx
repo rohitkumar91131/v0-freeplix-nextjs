@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { initializeTMDBClient } from '@/lib/tmdb';
@@ -13,8 +13,13 @@ export default function SetupPage() {
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const router = useRouter();
   const { setApiKey: storeApiKey, apiKey: storedApiKey } = useAppStore();
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +42,10 @@ export default function SetupPage() {
       setLoading(false);
     }
   };
+
+  if (!hydrated) {
+    return <div className="min-h-screen bg-background"></div>;
+  }
 
   if (storedApiKey) {
     return (

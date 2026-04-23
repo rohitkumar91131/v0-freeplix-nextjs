@@ -23,8 +23,15 @@ export default function HomePage() {
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+
     if (!apiKey) {
       router.push('/setup');
       return;
@@ -55,7 +62,7 @@ export default function HomePage() {
     };
 
     loadInitialData();
-  }, [apiKey, router]);
+  }, [apiKey, router, hydrated]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,7 +88,13 @@ export default function HomePage() {
     }
   };
 
-  if (!apiKey) return null;
+  if (!hydrated) {
+    return <div className="min-h-screen bg-background"></div>;
+  }
+
+  if (!apiKey) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-background">
