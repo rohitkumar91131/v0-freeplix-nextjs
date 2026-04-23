@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persistSync } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 interface FavoriteItem {
   id: number;
@@ -34,7 +34,7 @@ interface AppStore {
 }
 
 export const useAppStore = create<AppStore>()(
-  persistSync(
+  persist(
     (set, get) => ({
       apiKey: '',
       setApiKey: (key: string) => set({ apiKey: key }),
