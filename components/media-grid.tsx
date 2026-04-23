@@ -1,0 +1,106 @@
+'use client';
+
+import Link from 'next/link';
+import Image from 'next/image';
+import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { useAppStore } from '@/lib/store';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Heart } from 'lucide-react';
+import { useState } from 'react';
+
+interface MediaGridProps {
+  items: (TMDBMovie | TMDBTVShow)[];
+  type: 'movie' | 'tv';
+}
+
+export default function MediaGrid({ items, type }: MediaGridProps) {
+  const tmdbClient = getTMDBClient();
+  const { addFavorite, removeFavorite, isFavorite } = useAppStore();
+  const [favoriteIds, setFavoriteIds] = useState(
+    new Set(items.filter((item) => isFavorite(item.id, type)).map((item) => item.id))
+  );
+
+  const handleFavoriteClick = (item: TMDBMovie | TMDBTVShow) => {
+    const isCurrentlyFavorite = favoriteIds.has(item.id);
+
+    if (isCurrentlyFavorite) {
+      removeFavorite(item.id, type);
+      setFavoriteIds((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(item.id);
+        return newSet;
+      });
+    } else {
+      addFavorite({
+        id: item.id,
+        type,
+        title: 'title' in item ? item.title : item.name,
+        poster_path: item.poster_path,
+        overview: item.overview,
+        vote_average: item.vote_average,
+        date: 'release_date' in item ? item.release_date : item.first_air_date,
+      });
+      setFavoriteIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {items.map((item) => {
+        const title = 'title' in item ? item.title : item.name;
+        const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+        const isFav = favoriteIds.has(item.id);
+
+        return (
+          <div key={`${type}-${item.id}`} className="group">
+            <Link href={`/detail/${type}/${item.id}`}>
+              <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
+                <div className="relative aspect-[2/3] overflow-hidden bg-muted">
+                  {imageUrl ? (
+                    <Image
+                      src={imageUrl}
+                      alt={title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                      No Image
+                    </div>
+                  )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute top-2 right-2 bg-black/50 hover:bg-black/70"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleFavoriteClick(item);
+                    }}
+                  >
+                    <Heart
+                      className="w-5 h-5"
+                      fill={isFav ? 'currentColor' : 'none'}
+                      color={isFav ? '#ef4444' : 'white'}
+                    />
+                  </Button>
+                </div>
+                <div className="p-4 flex-1 flex flex-col gap-2">
+                  <h3 className="font-semibold line-clamp-2">{title}</h3>
+                  <div className="flex items-center justify-between mt-auto">
+                    <span className="text-sm text-muted-foreground">
+                      {'release_date' in item ? item.release_date?.slice(0, 4) : item.first_air_date?.slice(0, 4)}
+                    </span>
+                    <span className="text-sm font-medium flex items-center gap-1">
+                      ★ {item.vote_average.toFixed(1)}
+                    </span>
+                  </div>
+                </div>
+              </Card>
+            </Link>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

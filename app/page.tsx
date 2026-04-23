@@ -1,15 +1,141 @@
-export default function Home() {
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAppStore } from '@/lib/store';
+import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import SearchResults from '@/components/search-results';
+import MediaGrid from '@/components/media-grid';
+import Header from '@/components/header';
+
+type MediaType = 'movies' | 'tv' | 'search';
+
+export default function HomePage() {
+  const router = useRouter();
+  const { apiKey } = useAppStore();
+  const [activeTab, setActiveTab] = useState<MediaType>('movies');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [movies, setMovies] = useState<TMDBMovie[]>([]);
+  const [tvShows, setTvShows] = useState<TMDBTVShow[]>([]);
+  const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!apiKey) {
+      router.push('/setup');
+      return;
+    }
+
+    const loadInitialData = async () => {
+      try {
+        setLoading(true);
+        const client = getTMDBClient();
+        if (!client) {
+          router.push('/setup');
+          return;
+        }
+
+        const [moviesData, tvData] = await Promise.all([
+          client.getTrendingMovies(),
+          client.getPopularTVShows(),
+        ]);
+
+        setMovies(moviesData);
+        setTvShows(tvData);
+      } catch (err) {
+        setError('Failed to load content. Please check your API key.');
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadInitialData();
+  }, [apiKey, router]);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    try {
+      setLoading(true);
+      setActiveTab('search');
+      const client = getTMDBClient();
+      if (!client) return;
+
+      const [movieResults, tvResults] = await Promise.all([
+        client.searchMovies(searchQuery),
+        client.searchTVShows(searchQuery),
+      ]);
+
+      setSearchResults([...movieResults, ...tvResults]);
+    } catch (err) {
+      setError('Search failed. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!apiKey) return null;
+
   return (
-    <div className="flex min-h-screen items-center justify-center font-sans">
-      <main className="flex w-full max-w-3xl flex-col items-center gap-8 px-6 py-16 text-center sm:items-start sm:text-left">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-4xl font-bold tracking-tight">
-            freeplix nextjs
-          </h1>
-          <p className="max-w-md text-lg text-muted-foreground">
-            To get started, send a prompt or modify this page directly.
-          </p>
-        </div>
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container mx-auto px-4 py-8">
+        <form onSubmit={handleSearch} className="mb-8 flex gap-2">
+          <Input
+            placeholder="Search movies or TV shows..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="flex-1"
+          />
+          <Button type="submit" disabled={loading}>
+            Search
+          </Button>
+        </form>
+
+        {error && (
+          <div className="rounded-lg bg-red-50 p-4 text-red-800 mb-6">{error}</div>
+        )}
+
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
+          <TabsList className="mb-6">
+            <TabsTrigger value="movies">Trending Movies</TabsTrigger>
+            <TabsTrigger value="tv">Popular TV Shows</TabsTrigger>
+            {searchQuery && <TabsTrigger value="search">Search Results</TabsTrigger>}
+          </TabsList>
+
+          <TabsContent value="movies">
+            {loading && activeTab === 'movies' ? (
+              <div className="text-center py-8">Loading...</div>
+            ) : (
+              <MediaGrid items={movies} type="movie" />
+            )}
+          </TabsContent>
+
+          <TabsContent value="tv">
+            {loading && activeTab === 'tv' ? (
+              <div className="text-center py-8">Loading...</div>
+            ) : (
+              <MediaGrid items={tvShows} type="tv" />
+            )}
+          </TabsContent>
+
+          {searchQuery && (
+            <TabsContent value="search">
+              {loading && activeTab === 'search' ? (
+                <div className="text-center py-8">Searching...</div>
+              ) : (
+                <SearchResults results={searchResults} />
+              )}
+            </TabsContent>
+          )}
+        </Tabs>
       </main>
     </div>
   );

@@ -1,0 +1,116 @@
+import axios, { AxiosInstance } from 'axios';
+
+const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
+
+interface TMDBMovie {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  overview: string;
+  release_date: string;
+  vote_average: number;
+  genres?: { id: number; name: string }[];
+  runtime?: number;
+  credits?: {
+    cast: Array<{ id: number; name: string; character: string; profile_path: string | null }>;
+  };
+}
+
+interface TMDBTVShow {
+  id: number;
+  name: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  overview: string;
+  first_air_date: string;
+  vote_average: number;
+  genres?: { id: number; name: string }[];
+  number_of_seasons?: number;
+  credits?: {
+    cast: Array<{ id: number; name: string; character: string; profile_path: string | null }>;
+  };
+}
+
+class TMDBClient {
+  private apiKey: string;
+  private client: AxiosInstance;
+
+  constructor(apiKey: string) {
+    this.apiKey = apiKey;
+    this.client = axios.create({
+      baseURL: TMDB_BASE_URL,
+      params: {
+        api_key: apiKey,
+      },
+    });
+  }
+
+  async getPopularMovies(page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[] }>('/movie/popular', {
+      params: { page },
+    });
+    return response.data.results;
+  }
+
+  async getTrendingMovies(page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[] }>('/trending/movie/week', {
+      params: { page },
+    });
+    return response.data.results;
+  }
+
+  async getPopularTVShows(page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[] }>('/tv/popular', {
+      params: { page },
+    });
+    return response.data.results;
+  }
+
+  async searchMovies(query: string, page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[] }>('/search/movie', {
+      params: { query, page },
+    });
+    return response.data.results;
+  }
+
+  async searchTVShows(query: string, page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[] }>('/search/tv', {
+      params: { query, page },
+    });
+    return response.data.results;
+  }
+
+  async getMovieDetails(movieId: number) {
+    const response = await this.client.get<TMDBMovie>(`/movie/${movieId}`, {
+      params: { append_to_response: 'credits' },
+    });
+    return response.data;
+  }
+
+  async getTVShowDetails(tvId: number) {
+    const response = await this.client.get<TMDBTVShow>(`/tv/${tvId}`, {
+      params: { append_to_response: 'credits' },
+    });
+    return response.data;
+  }
+
+  getImageUrl(path: string | null, size: 'w500' | 'w342' | 'original' = 'w500') {
+    if (!path) return null;
+    return `${TMDB_IMAGE_BASE}/${size}${path}`;
+  }
+}
+
+let tmdbClient: TMDBClient | null = null;
+
+export function initializeTMDBClient(apiKey: string) {
+  tmdbClient = new TMDBClient(apiKey);
+  return tmdbClient;
+}
+
+export function getTMDBClient() {
+  return tmdbClient;
+}
+
+export { TMDBClient, TMDBMovie, TMDBTVShow };

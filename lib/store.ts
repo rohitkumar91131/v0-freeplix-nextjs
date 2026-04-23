@@ -1,0 +1,91 @@
+import { create } from 'zustand';
+import { persistSync } from 'zustand/middleware';
+
+interface FavoriteItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  overview: string;
+  vote_average: number;
+  date: string;
+}
+
+interface WatchHistoryItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  watchedAt: number;
+  progress?: number;
+}
+
+interface AppStore {
+  apiKey: string;
+  setApiKey: (key: string) => void;
+  favorites: FavoriteItem[];
+  addFavorite: (item: FavoriteItem) => void;
+  removeFavorite: (id: number, type: 'movie' | 'tv') => void;
+  isFavorite: (id: number, type: 'movie' | 'tv') => boolean;
+  watchHistory: WatchHistoryItem[];
+  addToWatchHistory: (item: WatchHistoryItem) => void;
+  removeFromWatchHistory: (id: number, type: 'movie' | 'tv') => void;
+  updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) => void;
+}
+
+export const useAppStore = create<AppStore>()(
+  persistSync(
+    (set, get) => ({
+      apiKey: '',
+      setApiKey: (key: string) => set({ apiKey: key }),
+      favorites: [],
+      addFavorite: (item: FavoriteItem) =>
+        set((state) => {
+          if (state.favorites.some((fav) => fav.id === item.id && fav.type === item.type)) {
+            return state;
+          }
+          return { favorites: [...state.favorites, item] };
+        }),
+      removeFavorite: (id: number, type: 'movie' | 'tv') =>
+        set((state) => ({
+          favorites: state.favorites.filter((fav) => !(fav.id === id && fav.type === type)),
+        })),
+      isFavorite: (id: number, type: 'movie' | 'tv') => {
+        return get().favorites.some((fav) => fav.id === id && fav.type === type);
+      },
+      watchHistory: [],
+      addToWatchHistory: (item: WatchHistoryItem) =>
+        set((state) => {
+          const existing = state.watchHistory.find(
+            (h) => h.id === item.id && h.type === item.type
+          );
+          if (existing) {
+            return {
+              watchHistory: [
+                item,
+                ...state.watchHistory.filter(
+                  (h) => !(h.id === item.id && h.type === item.type)
+                ),
+              ],
+            };
+          }
+          return { watchHistory: [item, ...state.watchHistory] };
+        }),
+      removeFromWatchHistory: (id: number, type: 'movie' | 'tv') =>
+        set((state) => ({
+          watchHistory: state.watchHistory.filter(
+            (h) => !(h.id === id && h.type === type)
+          ),
+        })),
+      updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) =>
+        set((state) => ({
+          watchHistory: state.watchHistory.map((h) =>
+            h.id === id && h.type === type ? { ...h, progress } : h
+          ),
+        })),
+    }),
+    {
+      name: 'freeplix-store',
+    }
+  )
+);
