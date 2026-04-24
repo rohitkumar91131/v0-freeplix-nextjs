@@ -56,7 +56,7 @@ export default function PlayerPage() {
     };
 
     loadDetails();
-  }, [apiKey, params?.id, params?.type, router];
+  }, [apiKey, params?.id, params?.type, router]);
 
   if (!apiKey) return null;
 
