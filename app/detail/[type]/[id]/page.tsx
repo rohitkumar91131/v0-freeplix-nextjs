@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
@@ -12,15 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heart, Play, ArrowLeft } from 'lucide-react';
 import Header from '@/components/header';
 
-interface DetailPageProps {
-  params: {
-    type: 'movie' | 'tv';
-    id: string;
-  };
-}
-
-export default function DetailPage({ params }: DetailPageProps) {
+export default function DetailPage() {
   const router = useRouter();
+  const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const { apiKey } = useAppStore();
   const { addFavorite, removeFavorite, isFavorite, addToWatchHistory } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
@@ -67,7 +61,7 @@ export default function DetailPage({ params }: DetailPageProps) {
     };
 
     loadDetails();
-  }, [apiKey, params.id, params.type, router, isFavorite]);
+  }, [apiKey, params?.id, params?.type, router, isFavorite]);
 
   const handleFavoriteClick = () => {
     if (!item) return;
