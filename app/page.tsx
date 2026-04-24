@@ -11,6 +11,7 @@ import SearchResults from '@/components/search-results';
 import MediaGrid from '@/components/media-grid';
 import Header from '@/components/header';
 import SearchFilters from '@/components/search-filters';
+import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 
 type MediaType = 'movies' | 'tv' | 'search';
 type FilterType = 'all' | 'movies' | 'tv';
@@ -21,6 +22,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState<FilterType>('all');
+  const [sortBy, setSortBy] = useState<SortType>('popularity');
   const [movies, setMovies] = useState<TMDBMovie[]>([]);
   const [tvShows, setTvShows] = useState<TMDBTVShow[]>([]);
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
@@ -87,7 +89,22 @@ export default function HomePage() {
       const mediaType = searchFilter === 'all' ? 'all' : (searchFilter === 'movies' ? 'movie' : 'tv');
       const results = await client.searchMulti(searchQuery, mediaType as 'movie' | 'tv' | 'all');
 
-      setSearchResults([...results.movies, ...results.tvShows]);
+      let combined = [...results.movies, ...results.tvShows];
+      
+      // Apply sorting
+      combined.sort((a, b) => {
+        if (sortBy === 'rating') {
+          return b.vote_average - a.vote_average;
+        } else if (sortBy === 'newest') {
+          const dateA = 'release_date' in a ? a.release_date : a.first_air_date;
+          const dateB = 'release_date' in b ? b.release_date : b.first_air_date;
+          return new Date(dateB || '').getTime() - new Date(dateA || '').getTime();
+        }
+        // popularity (default)
+        return 0;
+      });
+
+      setSearchResults(combined);
       setError('');
     } catch (err) {
       setError('Search failed. Please try again.');
@@ -95,6 +112,11 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResetFilters = () => {
+    setSearchFilter('all');
+    setSortBy('popularity');
   };
 
   if (!hydrated) {
@@ -122,7 +144,13 @@ export default function HomePage() {
             </Button>
           </div>
           {searchQuery && (
-            <SearchFilters activeFilter={searchFilter} onFilterChange={setSearchFilter} />
+            <AdvancedSearchFilters
+              activeFilter={searchFilter}
+              sortBy={sortBy}
+              onFilterChange={setSearchFilter}
+              onSortChange={setSortBy}
+              onReset={handleResetFilters}
+            />
           )}
         </form>
 
