@@ -51,30 +51,47 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         const title = 'title' in item ? item.title : item.name;
         const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
         const isFav = favoriteIds.has(item.id);
+        const year = 'release_date' in item ? item.release_date?.slice(0, 4) : item.first_air_date?.slice(0, 4);
 
         return (
-          <div key={`${type}-${item.id}`} className="group">
-            <Link href={`/detail/${type}/${item.id}`}>
-              <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
-                <div className="relative aspect-[2/3] overflow-hidden bg-muted">
+          <div key={`${type}-${item.id}`} className="group h-full">
+            <Link href={`/detail/${type}/${item.id}`} className="h-full">
+              <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
+                {/* Image Container */}
+                <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                   {imageUrl ? (
                     <Image
                       src={imageUrl}
                       alt={title}
                       fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="object-cover group-hover:scale-110 transition-transform duration-500"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                       No Image
                     </div>
                   )}
+                  
+                  {/* Gradient Overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  
+                  {/* Play Button - Overlay on Hover */}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <div className="bg-white/30 backdrop-blur-sm p-4 rounded-full hover:bg-white/50 transition-all">
+                      <svg className="w-8 h-8 text-white fill-white" viewBox="0 0 24 24">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* Favorite Button */}
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="absolute top-2 right-2 bg-black/50 hover:bg-black/70"
+                    className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
                     onClick={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       handleFavoriteClick(item);
                     }}
                   >
@@ -84,19 +101,30 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
                       color={isFav ? '#ef4444' : 'white'}
                     />
                   </Button>
+
+                  {/* Rating Badge */}
+                  <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1">
+                    <span className="text-xs font-bold text-yellow-400">★</span>
+                    <span className="text-xs font-semibold text-white">{item.vote_average.toFixed(1)}</span>
+                  </div>
                 </div>
-                <div className="p-4 flex-1 flex flex-col gap-2">
-                  <h3 className="font-semibold line-clamp-2">{title}</h3>
-                  <div className="flex items-center justify-between mt-auto">
-                    <span className="text-sm text-muted-foreground">
-                      {'release_date' in item ? item.release_date?.slice(0, 4) : item.first_air_date?.slice(0, 4)}
-                    </span>
-                    <span className="text-sm font-medium flex items-center gap-1">
-                      ★ {item.vote_average.toFixed(1)}
+
+                {/* Content Section */}
+                <div className="p-4 flex-1 flex flex-col gap-3 bg-gradient-to-b from-black/40 to-black/80">
+                  <div>
+                    <h3 className="font-bold text-sm leading-tight text-white line-clamp-2 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">
+                      {title}
+                    </h3>
+                  </div>
+                  
+                  <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-600/30">
+                    <span className="text-xs text-gray-400 font-medium">{year}</span>
+                    <span className="text-xs px-2 py-1 bg-purple-600/40 text-purple-300 rounded-full font-semibold">
+                      {type === 'movie' ? 'Film' : 'Series'}
                     </span>
                   </div>
                 </div>
-              </Card>
+              </div>
             </Link>
           </div>
         );

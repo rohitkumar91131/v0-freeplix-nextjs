@@ -193,8 +193,12 @@ export default function DetailPage() {
               </div>
 
               <div className="flex gap-3">
-                <Button size="lg" onClick={handlePlayClick} className="gap-2">
-                  <Play className="w-5 h-5" />
+                <Button 
+                  size="lg" 
+                  onClick={handlePlayClick} 
+                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
+                >
+                  <Play className="w-6 h-6 fill-white" />
                   Play Now
                 </Button>
                 <Button

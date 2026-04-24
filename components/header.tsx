@@ -27,9 +27,9 @@ export default function Header() {
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <img 
-            src="https://res.cloudinary.com/dkaxd3wha/image/upload/c_fill,h_50,w_50/v1/MV93eWZpY28=/template_primary" 
+            src="https://res.cloudinary.com/dkaxd3wha/image/upload/v1777030040/1_wyfico.png" 
             alt="FreePlix Logo" 
-            className="h-10 w-10"
+            className="h-10 w-10 rounded-full"
           />
         </Link>
         <nav className="flex items-center gap-4">

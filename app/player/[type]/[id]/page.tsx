@@ -89,6 +89,17 @@ export default function PlayerPage() {
       ? `${title} - Season ${season} Episode ${episode}`
       : title;
 
+  // Build Vidking Player URL
+  let playerUrl = '';
+  if (params.type === 'movie') {
+    playerUrl = `https://www.vidking.net/embed/movie/${params.id}?autoPlay=true&episodeSelector=true`;
+  } else {
+    // TV show with season and episode
+    const seasonNum = season || '1';
+    const episodeNum = episode || '1';
+    playerUrl = `https://www.vidking.net/embed/tv/${params.id}/${seasonNum}/${episodeNum}?autoPlay=true&episodeSelector=true&nextEpisode=true`;
+  }
+
   return (
     <div className="min-h-screen bg-black flex flex-col">
       {/* Player Header - Top Bar */}
@@ -111,54 +122,17 @@ export default function PlayerPage() {
       {/* Video Player Container */}
       <main className="flex-1 flex items-center justify-center px-4 py-8">
         <div className="w-full max-w-6xl space-y-6">
-          {/* Video Player Mock */}
-          <div className="w-full bg-gradient-to-b from-gray-800 to-gray-900 rounded-lg overflow-hidden shadow-2xl">
-            <div className="aspect-video bg-gray-900 flex items-center justify-center relative group">
-              {/* Mock video player */}
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-900 to-blue-900">
-                <button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="group/btn relative"
-                >
-                  <div className="absolute inset-0 bg-white/20 rounded-full blur-xl group-hover/btn:bg-white/30 transition-all" />
-                  <div className="relative w-24 h-24 bg-white/30 rounded-full flex items-center justify-center hover:bg-white/40 transition-all">
-                    <div className="text-white text-5xl">
-                      {isPlaying ? '❚❚' : '▶'}
-                    </div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Player controls */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-6">
-                <div className="space-y-3">
-                  {/* Progress bar */}
-                  <div className="w-full bg-white/20 rounded-full h-1 hover:h-2 transition-all cursor-pointer group">
-                    <div className="bg-red-600 h-full w-1/3 rounded-full" />
-                  </div>
-                  <div className="flex items-center justify-between text-white text-sm">
-                    <span>24:35</span>
-                    <span>1:23:00</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Player info */}
-            <div className="bg-gray-900 p-6 border-t border-gray-800">
-              <h2 className="text-2xl font-bold text-white mb-2">{displayTitle}</h2>
-              <p className="text-gray-400 text-sm mb-4">
-                {params.type === 'movie' ? 'Movie' : 'TV Show'} • {isPlaying ? 'Now Playing' : 'Ready to Play'}
-              </p>
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="bg-red-600 hover:bg-red-700"
-                >
-                  {isPlaying ? 'Pause' : 'Resume Playing'}
-                </Button>
-              </div>
-            </div>
+          {/* Vidking Player Iframe */}
+          <div className="w-full rounded-lg overflow-hidden shadow-2xl">
+            <iframe
+              src={playerUrl}
+              width="100%"
+              height="600"
+              frameBorder="0"
+              allowFullScreen
+              className="w-full rounded-lg"
+              allow="autoplay; fullscreen"
+            />
           </div>
 
           {/* Video Description */}
