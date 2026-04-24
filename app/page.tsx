@@ -10,14 +10,17 @@ import { Button } from '@/components/ui/button';
 import SearchResults from '@/components/search-results';
 import MediaGrid from '@/components/media-grid';
 import Header from '@/components/header';
+import SearchFilters from '@/components/search-filters';
 
 type MediaType = 'movies' | 'tv' | 'search';
+type FilterType = 'all' | 'movies' | 'tv';
 
 export default function HomePage() {
   const router = useRouter();
   const { apiKey } = useAppStore();
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilter, setSearchFilter] = useState<FilterType>('all');
   const [movies, setMovies] = useState<TMDBMovie[]>([]);
   const [tvShows, setTvShows] = useState<TMDBTVShow[]>([]);
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
@@ -81,12 +84,11 @@ export default function HomePage() {
       const client = getTMDBClient();
       if (!client) return;
 
-      const [movieResults, tvResults] = await Promise.all([
-        client.searchMovies(searchQuery),
-        client.searchTVShows(searchQuery),
-      ]);
+      const mediaType = searchFilter === 'all' ? 'all' : (searchFilter === 'movies' ? 'movie' : 'tv');
+      const results = await client.searchMulti(searchQuery, mediaType as 'movie' | 'tv' | 'all');
 
-      setSearchResults([...movieResults, ...tvResults]);
+      setSearchResults([...results.movies, ...results.tvShows]);
+      setError('');
     } catch (err) {
       setError('Search failed. Please try again.');
       console.error(err);
@@ -107,16 +109,21 @@ export default function HomePage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
-        <form onSubmit={handleSearch} className="mb-8 flex gap-2">
-          <Input
-            placeholder="Search movies or TV shows..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
-          />
-          <Button type="submit" disabled={loading}>
-            Search
-          </Button>
+        <form onSubmit={handleSearch} className="mb-6">
+          <div className="flex gap-2 mb-4">
+            <Input
+              placeholder="Search movies or TV shows..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex-1"
+            />
+            <Button type="submit" disabled={loading}>
+              Search
+            </Button>
+          </div>
+          {searchQuery && (
+            <SearchFilters activeFilter={searchFilter} onFilterChange={setSearchFilter} />
+          )}
         </form>
 
         {error && (

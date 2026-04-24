@@ -83,6 +83,26 @@ class TMDBClient {
     return response.data.results;
   }
 
+  async searchMulti(
+    query: string,
+    mediaType?: 'movie' | 'tv' | 'all',
+    page = 1
+  ) {
+    if (mediaType === 'movie') {
+      return { movies: await this.searchMovies(query, page), tvShows: [] };
+    }
+    if (mediaType === 'tv') {
+      return { movies: [], tvShows: await this.searchTVShows(query, page) };
+    }
+
+    // Search all
+    const [movieResults, tvResults] = await Promise.all([
+      this.searchMovies(query, page),
+      this.searchTVShows(query, page),
+    ]);
+    return { movies: movieResults, tvShows: tvResults };
+  }
+
   async getMovieDetails(movieId: number) {
     const response = await this.client.get<TMDBMovie>(`/movie/${movieId}`, {
       params: { append_to_response: 'credits' },
