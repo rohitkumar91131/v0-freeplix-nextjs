@@ -117,6 +117,18 @@ class TMDBClient {
     return response.data;
   }
 
+  async getSeasonDetails(tvId: number, seasonNumber: number) {
+    const response = await this.client.get(`/tv/${tvId}/season/${seasonNumber}`);
+    return response.data;
+  }
+
+  async getEpisodeDetails(tvId: number, seasonNumber: number, episodeNumber: number) {
+    const response = await this.client.get(
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`
+    );
+    return response.data;
+  }
+
   getImageUrl(path: string | null, size: 'w500' | 'w342' | 'original' = 'w500') {
     if (!path) return null;
     return `${TMDB_IMAGE_BASE}/${size}${path}`;

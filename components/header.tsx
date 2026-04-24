@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
@@ -25,9 +26,11 @@ export default function Header() {
     <header className="border-b bg-card">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <div className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
-            FreePlix
-          </div>
+          <img 
+            src="https://res.cloudinary.com/dkaxd3wha/image/upload/c_fill,h_50,w_50/v1/MV93eWZpY28=/template_primary" 
+            alt="FreePlix Logo" 
+            className="h-10 w-10"
+          />
         </Link>
         <nav className="flex items-center gap-4">
           <Link href="/favorites">

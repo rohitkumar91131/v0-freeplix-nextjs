@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heart, Play, ArrowLeft } from 'lucide-react';
 import Header from '@/components/header';
+import SeasonSelector from '@/components/season-selector';
 
 export default function DetailPage() {
   const router = useRouter();
@@ -220,6 +221,29 @@ export default function DetailPage() {
                   <p className="text-muted-foreground leading-relaxed">{item.overview}</p>
                 </CardContent>
               </Card>
+
+              {/* Seasons and Episodes (for TV shows) */}
+              {'number_of_seasons' in item && item.number_of_seasons && item.number_of_seasons > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Seasons & Episodes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <SeasonSelector 
+                      tvId={item.id}
+                      seasons={
+                        // Create season objects from number_of_seasons
+                        Array.from({ length: item.number_of_seasons }, (_, i) => ({
+                          season_number: i + 1,
+                          name: `Season ${i + 1}`,
+                          episode_count: 0,
+                          poster_path: null,
+                        }))
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Cast */}
               {item.credits && item.credits.cast.length > 0 && (

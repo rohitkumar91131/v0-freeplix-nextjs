@@ -1,28 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import Header from '@/components/header';
 
-interface PlayerPageProps {
-  params: {
-    type: 'movie' | 'tv';
-    id: string;
-  };
-}
-
-export default function PlayerPage({ params }: PlayerPageProps) {
+export default function PlayerPage() {
   const router = useRouter();
+  const params = useParams() as { type: 'movie' | 'tv'; id: string };
+  const searchParams = useSearchParams();
   const { apiKey } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
+
+  const season = searchParams.get('season');
+  const episode = searchParams.get('episode');
 
   useEffect(() => {
     if (!apiKey) {
@@ -33,9 +30,13 @@ export default function PlayerPage({ params }: PlayerPageProps) {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        const client = getTMDBClient();
+        let client = getTMDBClient();
         if (!client) {
-          router.push('/setup');
+          client = initializeTMDBClient(apiKey);
+        }
+
+        if (!client) {
+          setError('Failed to initialize player');
           return;
         }
 
@@ -45,55 +46,71 @@ export default function PlayerPage({ params }: PlayerPageProps) {
             : await client.getTVShowDetails(parseInt(params.id));
 
         setItem(data);
-      } catch (err) {
+        setError('');
+      } catch (err: any) {
+        console.error('[v0] Player error:', err.message);
         setError('Failed to load video. Please try again.');
-        console.error(err);
       } finally {
         setLoading(false);
       }
     };
 
     loadDetails();
-  }, [apiKey, params.id, params.type, router]);
+  }, [apiKey, params?.id, params?.type, router];
 
   if (!apiKey) return null;
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container mx-auto px-4 py-8">
-          <div className="text-center">Loading...</div>
-        </main>
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-white text-center">
+          <p className="text-lg mb-4">Loading player...</p>
+        </div>
       </div>
     );
   }
 
   if (error || !item) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container mx-auto px-4 py-8">
-          <div className="text-center text-red-600">{error || 'Video not found'}</div>
-        </main>
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-500 text-lg mb-4">{error || 'Video not found'}</p>
+          <Link href={`/detail/${params.type}/${params.id}`}>
+            <Button variant="outline">Back to Details</Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
   const title = 'title' in item ? item.title : item.name;
+  const displayTitle =
+    params.type === 'tv' && season && episode
+      ? `${title} - Season ${season} Episode ${episode}`
+      : title;
 
   return (
-    <div className="min-h-screen bg-black">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-black flex flex-col">
+      {/* Player Header - Top Bar */}
+      <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-gray-800">
         <Link href={`/detail/${params.type}/${params.id}`}>
-          <Button variant="ghost" size="sm" className="mb-6 gap-2 text-white hover:bg-white/10">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-2 text-white hover:bg-white/20"
+          >
             <ArrowLeft className="w-4 h-4" />
-            Back to Details
+            Back
           </Button>
         </Link>
+        <h2 className="text-white text-lg font-semibold flex-1 ml-4 truncate line-clamp-1">
+          {displayTitle}
+        </h2>
+      </div>
 
-        <div className="space-y-6">
+      {/* Video Player Container */}
+      <main className="flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-6xl space-y-6">
           {/* Video Player Mock */}
           <div className="w-full bg-gradient-to-b from-gray-800 to-gray-900 rounded-lg overflow-hidden shadow-2xl">
             <div className="aspect-video bg-gray-900 flex items-center justify-center relative group">
@@ -129,7 +146,7 @@ export default function PlayerPage({ params }: PlayerPageProps) {
 
             {/* Player info */}
             <div className="bg-gray-900 p-6 border-t border-gray-800">
-              <h2 className="text-2xl font-bold text-white mb-2">{title}</h2>
+              <h2 className="text-2xl font-bold text-white mb-2">{displayTitle}</h2>
               <p className="text-gray-400 text-sm mb-4">
                 {params.type === 'movie' ? 'Movie' : 'TV Show'} • {isPlaying ? 'Now Playing' : 'Ready to Play'}
               </p>
@@ -139,9 +156,6 @@ export default function PlayerPage({ params }: PlayerPageProps) {
                   className="bg-red-600 hover:bg-red-700"
                 >
                   {isPlaying ? 'Pause' : 'Resume Playing'}
-                </Button>
-                <Button variant="outline" className="border-gray-600 text-white hover:bg-gray-800">
-                  Settings
                 </Button>
               </div>
             </div>
