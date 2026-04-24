@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -37,9 +37,15 @@ export default function DetailPage({ params }: DetailPageProps) {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        const client = getTMDBClient();
+        
+        // Initialize TMDB client if not already initialized
+        let client = getTMDBClient();
         if (!client) {
-          router.push('/setup');
+          client = initializeTMDBClient(apiKey);
+        }
+
+        if (!client) {
+          setError('Failed to initialize TMDB client.');
           return;
         }
 
@@ -50,9 +56,11 @@ export default function DetailPage({ params }: DetailPageProps) {
 
         setItem(data);
         setIsFav(isFavorite(parseInt(params.id), params.type));
-      } catch (err) {
-        setError('Failed to load details. Please try again.');
-        console.error(err);
+        setError('');
+      } catch (err: any) {
+        console.error('[v0] Detail load error:', err.message, err.response?.data);
+        const errorMsg = err.response?.data?.status_message || 'Failed to load details. Please try again.';
+        setError(errorMsg);
       } finally {
         setLoading(false);
       }
@@ -122,7 +130,11 @@ export default function DetailPage({ params }: DetailPageProps) {
     );
   }
 
-  const client = getTMDBClient();
+  let client = getTMDBClient();
+  if (!client && apiKey) {
+    client = initializeTMDBClient(apiKey);
+  }
+  
   const title = 'title' in item ? item.title : item.name;
   const backdropUrl = client?.getImageUrl(item.backdrop_path, 'w500');
   const posterUrl = client?.getImageUrl(item.poster_path, 'w342');
