@@ -1,26 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heart, Play, ArrowLeft } from 'lucide-react';
 import Header from '@/components/header';
+import SeasonSelector from '@/components/season-selector';
 
-interface DetailPageProps {
-  params: {
-    type: 'movie' | 'tv';
-    id: string;
-  };
-}
-
-export default function DetailPage({ params }: DetailPageProps) {
+export default function DetailPage() {
   const router = useRouter();
+  const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const { apiKey } = useAppStore();
   const { addFavorite, removeFavorite, isFavorite, addToWatchHistory } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
@@ -37,9 +32,15 @@ export default function DetailPage({ params }: DetailPageProps) {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        const client = getTMDBClient();
+        
+        // Initialize TMDB client if not already initialized
+        let client = getTMDBClient();
         if (!client) {
-          router.push('/setup');
+          client = initializeTMDBClient(apiKey);
+        }
+
+        if (!client) {
+          setError('Failed to initialize TMDB client.');
           return;
         }
 
@@ -50,16 +51,18 @@ export default function DetailPage({ params }: DetailPageProps) {
 
         setItem(data);
         setIsFav(isFavorite(parseInt(params.id), params.type));
-      } catch (err) {
-        setError('Failed to load details. Please try again.');
-        console.error(err);
+        setError('');
+      } catch (err: any) {
+        console.error('[v0] Detail load error:', err.message, err.response?.data);
+        const errorMsg = err.response?.data?.status_message || 'Failed to load details. Please try again.';
+        setError(errorMsg);
       } finally {
         setLoading(false);
       }
     };
 
     loadDetails();
-  }, [apiKey, params.id, params.type, router, isFavorite]);
+  }, [apiKey, params?.id, params?.type, router, isFavorite]);
 
   const handleFavoriteClick = () => {
     if (!item) return;
@@ -122,7 +125,11 @@ export default function DetailPage({ params }: DetailPageProps) {
     );
   }
 
-  const client = getTMDBClient();
+  let client = getTMDBClient();
+  if (!client && apiKey) {
+    client = initializeTMDBClient(apiKey);
+  }
+  
   const title = 'title' in item ? item.title : item.name;
   const backdropUrl = client?.getImageUrl(item.backdrop_path, 'w500');
   const posterUrl = client?.getImageUrl(item.poster_path, 'w342');
@@ -186,8 +193,12 @@ export default function DetailPage({ params }: DetailPageProps) {
               </div>
 
               <div className="flex gap-3">
-                <Button size="lg" onClick={handlePlayClick} className="gap-2">
-                  <Play className="w-5 h-5" />
+                <Button 
+                  size="lg" 
+                  onClick={handlePlayClick} 
+                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
+                >
+                  <Play className="w-6 h-6 fill-white" />
                   Play Now
                 </Button>
                 <Button
@@ -214,6 +225,29 @@ export default function DetailPage({ params }: DetailPageProps) {
                   <p className="text-muted-foreground leading-relaxed">{item.overview}</p>
                 </CardContent>
               </Card>
+
+              {/* Seasons and Episodes (for TV shows) */}
+              {'number_of_seasons' in item && item.number_of_seasons && item.number_of_seasons > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Seasons & Episodes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <SeasonSelector 
+                      tvId={item.id}
+                      seasons={
+                        // Create season objects from number_of_seasons
+                        Array.from({ length: item.number_of_seasons }, (_, i) => ({
+                          season_number: i + 1,
+                          name: `Season ${i + 1}`,
+                          episode_count: 0,
+                          poster_path: null,
+                        }))
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Cast */}
               {item.credits && item.credits.cast.length > 0 && (

@@ -41,8 +41,9 @@ class TMDBClient {
     this.apiKey = apiKey;
     this.client = axios.create({
       baseURL: TMDB_BASE_URL,
-      params: {
-        api_key: apiKey,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json;charset=utf-8',
       },
     });
   }
@@ -82,6 +83,26 @@ class TMDBClient {
     return response.data.results;
   }
 
+  async searchMulti(
+    query: string,
+    mediaType?: 'movie' | 'tv' | 'all',
+    page = 1
+  ) {
+    if (mediaType === 'movie') {
+      return { movies: await this.searchMovies(query, page), tvShows: [] };
+    }
+    if (mediaType === 'tv') {
+      return { movies: [], tvShows: await this.searchTVShows(query, page) };
+    }
+
+    // Search all
+    const [movieResults, tvResults] = await Promise.all([
+      this.searchMovies(query, page),
+      this.searchTVShows(query, page),
+    ]);
+    return { movies: movieResults, tvShows: tvResults };
+  }
+
   async getMovieDetails(movieId: number) {
     const response = await this.client.get<TMDBMovie>(`/movie/${movieId}`, {
       params: { append_to_response: 'credits' },
@@ -93,6 +114,18 @@ class TMDBClient {
     const response = await this.client.get<TMDBTVShow>(`/tv/${tvId}`, {
       params: { append_to_response: 'credits' },
     });
+    return response.data;
+  }
+
+  async getSeasonDetails(tvId: number, seasonNumber: number) {
+    const response = await this.client.get(`/tv/${tvId}/season/${seasonNumber}`);
+    return response.data;
+  }
+
+  async getEpisodeDetails(tvId: number, seasonNumber: number, episodeNumber: number) {
+    const response = await this.client.get(
+      `/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`
+    );
     return response.data;
   }
 

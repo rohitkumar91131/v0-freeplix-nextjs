@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
-import { initializeTMDBClient } from '@/lib/tmdb';
+import { initializeTMDBClient, getTMDBClient } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,11 +33,28 @@ export default function SetupPage() {
     }
 
     try {
+      // Initialize TMDB client with the API key
       initializeTMDBClient(apiKey);
+      
+      // Test the API key by making a simple request
+      const client = getTMDBClient();
+      if (!client) {
+        throw new Error('Failed to initialize TMDB client');
+      }
+
+      // Validate the API key works
+      await client.getTrendingMovies(1);
+      
+      // Store the API key in the app store
       storeApiKey(apiKey);
+      
+      // Redirect to home page
       router.push('/');
-    } catch (err) {
-      setError('Failed to initialize with this API key. Please check and try again.');
+    } catch (err: any) {
+      console.error('[v0] Setup Error:', err.message);
+      const errorMessage = err.response?.data?.status_message || 
+        'Failed to validate API key. Please check your TMDB API key and try again.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

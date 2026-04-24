@@ -1,28 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import Header from '@/components/header';
 
-interface PlayerPageProps {
-  params: {
-    type: 'movie' | 'tv';
-    id: string;
-  };
-}
-
-export default function PlayerPage({ params }: PlayerPageProps) {
+export default function PlayerPage() {
   const router = useRouter();
+  const params = useParams() as { type: 'movie' | 'tv'; id: string };
+  const searchParams = useSearchParams();
   const { apiKey } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
+
+  const season = searchParams.get('season');
+  const episode = searchParams.get('episode');
 
   useEffect(() => {
     if (!apiKey) {
@@ -33,9 +30,13 @@ export default function PlayerPage({ params }: PlayerPageProps) {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        const client = getTMDBClient();
+        let client = getTMDBClient();
         if (!client) {
-          router.push('/setup');
+          client = initializeTMDBClient(apiKey);
+        }
+
+        if (!client) {
+          setError('Failed to initialize player');
           return;
         }
 
@@ -45,106 +46,93 @@ export default function PlayerPage({ params }: PlayerPageProps) {
             : await client.getTVShowDetails(parseInt(params.id));
 
         setItem(data);
-      } catch (err) {
+        setError('');
+      } catch (err: any) {
+        console.error('[v0] Player error:', err.message);
         setError('Failed to load video. Please try again.');
-        console.error(err);
       } finally {
         setLoading(false);
       }
     };
 
     loadDetails();
-  }, [apiKey, params.id, params.type, router]);
+  }, [apiKey, params?.id, params?.type, router]);
 
   if (!apiKey) return null;
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container mx-auto px-4 py-8">
-          <div className="text-center">Loading...</div>
-        </main>
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-white text-center">
+          <p className="text-lg mb-4">Loading player...</p>
+        </div>
       </div>
     );
   }
 
   if (error || !item) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container mx-auto px-4 py-8">
-          <div className="text-center text-red-600">{error || 'Video not found'}</div>
-        </main>
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-500 text-lg mb-4">{error || 'Video not found'}</p>
+          <Link href={`/detail/${params.type}/${params.id}`}>
+            <Button variant="outline">Back to Details</Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
   const title = 'title' in item ? item.title : item.name;
+  const displayTitle =
+    params.type === 'tv' && season && episode
+      ? `${title} - Season ${season} Episode ${episode}`
+      : title;
+
+  // Build Vidking Player URL
+  let playerUrl = '';
+  if (params.type === 'movie') {
+    playerUrl = `https://www.vidking.net/embed/movie/${params.id}?autoPlay=true&episodeSelector=true`;
+  } else {
+    // TV show with season and episode
+    const seasonNum = season || '1';
+    const episodeNum = episode || '1';
+    playerUrl = `https://www.vidking.net/embed/tv/${params.id}/${seasonNum}/${episodeNum}?autoPlay=true&episodeSelector=true&nextEpisode=true`;
+  }
 
   return (
-    <div className="min-h-screen bg-black">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-black flex flex-col">
+      {/* Player Header - Top Bar */}
+      <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-gray-800">
         <Link href={`/detail/${params.type}/${params.id}`}>
-          <Button variant="ghost" size="sm" className="mb-6 gap-2 text-white hover:bg-white/10">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-2 text-white hover:bg-white/20"
+          >
             <ArrowLeft className="w-4 h-4" />
-            Back to Details
+            Back
           </Button>
         </Link>
+        <h2 className="text-white text-lg font-semibold flex-1 ml-4 truncate line-clamp-1">
+          {displayTitle}
+        </h2>
+      </div>
 
-        <div className="space-y-6">
-          {/* Video Player Mock */}
-          <div className="w-full bg-gradient-to-b from-gray-800 to-gray-900 rounded-lg overflow-hidden shadow-2xl">
-            <div className="aspect-video bg-gray-900 flex items-center justify-center relative group">
-              {/* Mock video player */}
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-900 to-blue-900">
-                <button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="group/btn relative"
-                >
-                  <div className="absolute inset-0 bg-white/20 rounded-full blur-xl group-hover/btn:bg-white/30 transition-all" />
-                  <div className="relative w-24 h-24 bg-white/30 rounded-full flex items-center justify-center hover:bg-white/40 transition-all">
-                    <div className="text-white text-5xl">
-                      {isPlaying ? '❚❚' : '▶'}
-                    </div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Player controls */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-6">
-                <div className="space-y-3">
-                  {/* Progress bar */}
-                  <div className="w-full bg-white/20 rounded-full h-1 hover:h-2 transition-all cursor-pointer group">
-                    <div className="bg-red-600 h-full w-1/3 rounded-full" />
-                  </div>
-                  <div className="flex items-center justify-between text-white text-sm">
-                    <span>24:35</span>
-                    <span>1:23:00</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Player info */}
-            <div className="bg-gray-900 p-6 border-t border-gray-800">
-              <h2 className="text-2xl font-bold text-white mb-2">{title}</h2>
-              <p className="text-gray-400 text-sm mb-4">
-                {params.type === 'movie' ? 'Movie' : 'TV Show'} • {isPlaying ? 'Now Playing' : 'Ready to Play'}
-              </p>
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="bg-red-600 hover:bg-red-700"
-                >
-                  {isPlaying ? 'Pause' : 'Resume Playing'}
-                </Button>
-                <Button variant="outline" className="border-gray-600 text-white hover:bg-gray-800">
-                  Settings
-                </Button>
-              </div>
-            </div>
+      {/* Video Player Container */}
+      <main className="flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-6xl space-y-6">
+          {/* Vidking Player Iframe */}
+          <div className="w-full rounded-lg overflow-hidden shadow-2xl">
+            <iframe
+              src={playerUrl}
+              width="100%"
+              height="600"
+              frameBorder="0"
+              allowFullScreen
+              className="w-full rounded-lg"
+              allow="autoplay; fullscreen"
+            />
           </div>
 
           {/* Video Description */}
