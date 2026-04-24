@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import SearchResults from '@/components/search-results';
 import MediaGrid from '@/components/media-grid';
 import Header from '@/components/header';
-import SearchFilters from '@/components/search-filters';
 import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 
 type MediaType = 'movies' | 'tv' | 'search';
