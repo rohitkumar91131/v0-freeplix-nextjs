@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -37,25 +37,32 @@ export default function HomePage() {
       return;
     }
 
+    // Initialize TMDB client if not already initialized
+    let client = getTMDBClient();
+    if (!client) {
+      client = initializeTMDBClient(apiKey);
+    }
+
     const loadInitialData = async () => {
       try {
         setLoading(true);
-        const client = getTMDBClient();
-        if (!client) {
-          router.push('/setup');
+        const tmdbClient = getTMDBClient();
+        if (!tmdbClient) {
+          setError('Failed to initialize TMDB client.');
           return;
         }
 
         const [moviesData, tvData] = await Promise.all([
-          client.getTrendingMovies(),
-          client.getPopularTVShows(),
+          tmdbClient.getTrendingMovies(),
+          tmdbClient.getPopularTVShows(),
         ]);
 
         setMovies(moviesData);
         setTvShows(tvData);
-      } catch (err) {
+        setError('');
+      } catch (err: any) {
+        console.error('[v0] API Error:', err.message, err.response?.data);
         setError('Failed to load content. Please check your API key.');
-        console.error(err);
       } finally {
         setLoading(false);
       }
