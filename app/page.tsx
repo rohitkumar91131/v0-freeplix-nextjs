@@ -151,11 +151,6 @@ export default function HomePage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
-        {/* AI Recommendations Section */}
-        <div className="mb-8">
-          <GroqRecommendations />
-        </div>
-
         <form onSubmit={handleSearch} className="mb-6">
           <div className="flex gap-2 mb-4">
             <Input
@@ -185,20 +180,13 @@ export default function HomePage() {
 
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
           <TabsList className="mb-6">
-            <TabsTrigger value="movies">Trending Movies</TabsTrigger>
-            <TabsTrigger value="tv">Popular TV Shows</TabsTrigger>
+            <TabsTrigger value="movies">AI Recommendations</TabsTrigger>
+            <TabsTrigger value="tv">All Shows</TabsTrigger>
             {searchQuery && <TabsTrigger value="search">Search Results</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="movies">
-            {loading && activeTab === 'movies' ? (
-              <SkeletonGrid count={12} columns={3} />
-            ) : (
-              <>
-                <MediaGrid items={displayedMovies} type="movie" />
-                {hasMoreMovies && <div ref={moviesObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
-              </>
-            )}
+            <GroqRecommendations />
           </TabsContent>
 
           <TabsContent value="tv">

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useAppStore } from '@/lib/store';
-import { getCachedRecommendations, setCachedRecommendations } from '@/lib/cookies';
+import { getCachedRecommendations, setCachedRecommendations, getCookie, setCookie } from '@/lib/cookies';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lightbulb, Heart } from 'lucide-react';
+import { Lightbulb, Heart, TrendingUp } from 'lucide-react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface Recommendation {
@@ -22,14 +22,17 @@ type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
   reason?: string;
 }
 
+type FilterType = 'all' | 'movies' | 'tv';
+
 export function GroqRecommendations() {
   const { watchHistory, favorites, addFavorite, removeFavorite, isFavorite } = useAppStore();
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [mediaDetails, setMediaDetails] = useState<Map<string, RecommendedMedia>>(new Map());
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [error, setError] = useState('');
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+  const [filterType, setFilterType] = useState<FilterType>('all');
 
   // Infinite scroll hook
   const {
@@ -39,53 +42,114 @@ export function GroqRecommendations() {
   } = useInfiniteScroll(recommendations, { initialSize: 8, loadMoreSize: 8 });
 
   useEffect(() => {
-    // Check if we have cached recommendations
-    const cached = getCachedRecommendations();
-    if (cached && cached.length > 0) {
-      setRecommendations(cached);
-      return;
-    }
-
-    // Only generate recommendations if user has watch history or favorites
-    if (watchHistory.length === 0 && favorites.length === 0) {
-      return;
-    }
-
-    const generateRecommendations = async () => {
+    const loadRecommendations = async () => {
       try {
         setLoading(true);
         setError('');
 
-        const response = await fetch('/api/recommendations', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            watchHistory,
-            favorites,
-          }),
-        });
+        // Check if we have cached AI recommendations
+        const cachedAI = getCachedRecommendations();
+        let aiRecommendations = cachedAI;
 
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'Failed to get recommendations');
+        // If user has watch history or favorites, try to get AI recommendations
+        if (watchHistory.length > 0 || favorites.length > 0) {
+          if (!cachedAI) {
+            try {
+              const response = await fetch('/api/recommendations', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  watchHistory,
+                  favorites,
+                }),
+              });
+
+              if (response.ok) {
+                const data = await response.json();
+                if (data.recommendations && data.recommendations.length > 0) {
+                  aiRecommendations = data.recommendations;
+                  setCachedRecommendations(data.recommendations);
+                }
+              }
+            } catch (err) {
+              console.error('[v0] AI Recommendations error:', err);
+            }
+          }
         }
 
-        const data = await response.json();
-        if (data.recommendations && data.recommendations.length > 0) {
-          setRecommendations(data.recommendations);
-          setCachedRecommendations(data.recommendations);
+        // If we have AI recommendations, use those
+        if (aiRecommendations && aiRecommendations.length > 0) {
+          setRecommendations(aiRecommendations);
+          return;
         }
+
+        // Otherwise, load trending content
+        const tmdbClient = getTMDBClient();
+        if (!tmdbClient) {
+          setError('Failed to initialize TMDB client');
+          return;
+        }
+
+        // Check if we have cached trending data
+        const cachedTrending = getCookie('trending_cache');
+        if (cachedTrending) {
+          try {
+            const trendingData = JSON.parse(cachedTrending);
+            const trendingRecs = [
+              ...trendingData.movies.slice(0, 6).map((m: TMDBMovie) => ({
+                id: m.id,
+                title: m.title,
+                type: 'movie' as const,
+                reason: '🔥 Currently Trending',
+              })),
+              ...trendingData.tvShows.slice(0, 6).map((t: TMDBTVShow) => ({
+                id: t.id,
+                title: t.name,
+                type: 'tv' as const,
+                reason: '🔥 Currently Trending',
+              })),
+            ];
+            setRecommendations(trendingRecs);
+            return;
+          } catch (err) {
+            console.error('[v0] Cache parse error:', err);
+          }
+        }
+
+        // Fetch trending data from TMDB
+        const [trendingMovies, trendingShows] = await Promise.all([
+          tmdbClient.getTrendingMovies(),
+          tmdbClient.getTrendingTVShows(),
+        ]);
+
+        const trendingRecs = [
+          ...trendingMovies.slice(0, 6).map((m) => ({
+            id: m.id,
+            title: m.title,
+            type: 'movie' as const,
+            reason: '🔥 Currently Trending',
+          })),
+          ...trendingShows.slice(0, 6).map((t) => ({
+            id: t.id,
+            title: t.name,
+            type: 'tv' as const,
+            reason: '🔥 Currently Trending',
+          })),
+        ];
+
+        setRecommendations(trendingRecs);
+        setCookie('trending_cache', JSON.stringify({ movies: trendingMovies, tvShows: trendingShows }), 1);
       } catch (err: any) {
-        console.error('[v0] Recommendations error:', err.message);
-        setError('Could not generate recommendations');
+        console.error('[v0] Load recommendations error:', err.message);
+        setError('Failed to load recommendations');
       } finally {
         setLoading(false);
       }
     };
 
-    generateRecommendations();
+    loadRecommendations();
   }, [watchHistory, favorites]);
 
   // Fetch full media details for recommendations
@@ -166,35 +230,71 @@ export function GroqRecommendations() {
   };
 
   if (recommendations.length === 0 && !loading) {
-    return null;
+    return (
+      <div className="text-center py-12 text-gray-400">
+        <Lightbulb className="w-8 h-8 mx-auto mb-2 opacity-50" />
+        <p>No recommendations available yet. Watch or favorite some shows to get started!</p>
+      </div>
+    );
   }
 
   const tmdbClient = getTMDBClient();
 
+  // Filter recommendations based on selected filter
+  const filteredRecommendations = recommendations.filter((rec) => {
+    if (filterType === 'movies') return rec.type === 'movie';
+    if (filterType === 'tv') return rec.type === 'tv';
+    return true;
+  });
+
   return (
     <div>
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Lightbulb className="w-5 h-5 text-blue-400" />
-          <h2 className="text-2xl font-bold text-white">AI Recommendations</h2>
+      {loading && (
+        <div className="text-center py-8">
+          <p className="text-gray-400">Loading recommendations...</p>
         </div>
+      )}
 
-        {loading && (
-          <div className="text-center py-8">
-            <p className="text-gray-400">Generating personalized recommendations...</p>
+      {error && (
+        <div className="text-center py-4">
+          <p className="text-amber-400 text-sm">{error}</p>
+        </div>
+      )}
+
+      {recommendations.length > 0 && (
+        <>
+          <div className="mb-6 flex gap-2 flex-wrap">
+            <Button
+              variant={filterType === 'all' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilterType('all')}
+              className="flex items-center gap-2"
+            >
+              <TrendingUp className="w-4 h-4" />
+              All
+            </Button>
+            <Button
+              variant={filterType === 'movies' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilterType('movies')}
+              className="flex items-center gap-2"
+            >
+              <TrendingUp className="w-4 h-4" />
+              Trending Movies
+            </Button>
+            <Button
+              variant={filterType === 'tv' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setFilterType('tv')}
+              className="flex items-center gap-2"
+            >
+              <TrendingUp className="w-4 h-4" />
+              Trending Web Series
+            </Button>
           </div>
-        )}
 
-        {error && (
-          <div className="text-center py-4">
-            <p className="text-amber-400 text-sm">{error}</p>
-          </div>
-        )}
-
-        {recommendations.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {displayedRecommendations.map((rec) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {filteredRecommendations.map((rec) => {
               const key = `${rec.type}-${rec.id}`;
               const media = mediaDetails.get(key);
 
@@ -296,19 +396,13 @@ export function GroqRecommendations() {
               );
               })}
             </div>
-            {hasMoreRecommendations && (
-              <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
-                Loading more recommendations...
-              </div>
-            )}
-          </>
-        )}
-        {recommendations.length === 0 && !loading && (
-          <div className="text-center py-8 text-gray-400">
-            No recommendations available yet. Watch or favorite some shows to get started!
-          </div>
-        )}
-      </div>
+          {filteredRecommendations.length < recommendations.length && (
+            <div className="py-8 text-center text-gray-400">
+              Showing {filteredRecommendations.length} of {recommendations.length}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
