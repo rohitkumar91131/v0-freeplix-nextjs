@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Lightbulb, Heart } from 'lucide-react';
+import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface Recommendation {
   id: number;
@@ -29,6 +30,13 @@ export function GroqRecommendations() {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [error, setError] = useState('');
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+
+  // Infinite scroll hook
+  const {
+    displayedItems: displayedRecommendations,
+    hasMore: hasMoreRecommendations,
+    observerTarget: recommendationsObserverTarget,
+  } = useInfiniteScroll(recommendations, { initialSize: 8, loadMoreSize: 8 });
 
   useEffect(() => {
     // Check if we have cached recommendations
@@ -184,8 +192,9 @@ export function GroqRecommendations() {
         )}
 
         {recommendations.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {recommendations.map((rec) => {
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {displayedRecommendations.map((rec) => {
               const key = `${rec.type}-${rec.id}`;
               const media = mediaDetails.get(key);
 
@@ -285,7 +294,18 @@ export function GroqRecommendations() {
                   </Link>
                 </div>
               );
-            })}
+              })}
+            </div>
+            {hasMoreRecommendations && (
+              <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
+                Loading more recommendations...
+              </div>
+            )}
+          </>
+        )}
+        {recommendations.length === 0 && !loading && (
+          <div className="text-center py-8 text-gray-400">
+            No recommendations available yet. Watch or favorite some shows to get started!
           </div>
         )}
       </div>
