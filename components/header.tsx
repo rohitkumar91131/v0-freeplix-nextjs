@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Heart, History, Settings, LogOut } from 'lucide-react';
+import { Heart, History, Settings, LogOut, Key } from 'lucide-react';
 
 export default function Header() {
   const router = useRouter();
@@ -52,6 +52,10 @@ export default function Header() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => router.push('/api-keys')}>
+                <Key className="w-4 h-4 mr-2" />
+                API Keys
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push('/settings')}>
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
