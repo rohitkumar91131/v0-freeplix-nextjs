@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Heart } from 'lucide-react';
 import { useState } from 'react';
+import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface MediaGridProps {
   items: (TMDBMovie | TMDBTVShow)[];
@@ -20,6 +21,13 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
   const [favoriteIds, setFavoriteIds] = useState(
     new Set(items.filter((item) => isFavorite(item.id, type)).map((item) => item.id))
   );
+
+  // Infinite scroll hook
+  const {
+    displayedItems,
+    hasMore,
+    observerTarget,
+  } = useInfiniteScroll(items, { initialSize: 12, loadMoreSize: 12 });
 
   const handleFavoriteClick = (item: TMDBMovie | TMDBTVShow) => {
     const isCurrentlyFavorite = favoriteIds.has(item.id);
@@ -46,8 +54,9 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {items.map((item) => {
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {displayedItems.map((item) => {
         const title = 'title' in item ? item.title : item.name;
         const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
         const isFav = favoriteIds.has(item.id);
@@ -129,6 +138,12 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
           </div>
         );
       })}
-    </div>
+      </div>
+      {hasMore && (
+        <div ref={observerTarget} className="py-8 text-center text-gray-400">
+          Loading more...
+        </div>
+      )}
+    </>
   );
 }

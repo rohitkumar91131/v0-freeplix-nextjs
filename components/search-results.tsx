@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Heart } from 'lucide-react';
 import { useState } from 'react';
+import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface SearchResultsProps {
   results: (TMDBMovie | TMDBTVShow)[];
@@ -26,6 +27,13 @@ export default function SearchResults({ results }: SearchResultsProps) {
         .map((item) => item.id)
     )
   );
+
+  // Infinite scroll hook
+  const {
+    displayedItems,
+    hasMore,
+    observerTarget,
+  } = useInfiniteScroll(results, { initialSize: 12, loadMoreSize: 12 });
 
   const handleFavoriteClick = (item: TMDBMovie | TMDBTVShow) => {
     const type = 'title' in item ? 'movie' : 'tv';
@@ -61,8 +69,9 @@ export default function SearchResults({ results }: SearchResultsProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      {results.map((item) => {
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {displayedItems.map((item) => {
         const type = 'title' in item ? 'movie' : 'tv';
         const title = 'title' in item ? item.title : item.name;
         const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
@@ -117,6 +126,12 @@ export default function SearchResults({ results }: SearchResultsProps) {
           </div>
         );
       })}
-    </div>
+      </div>
+      {hasMore && (
+        <div ref={observerTarget} className="py-8 text-center text-gray-400">
+          Loading more results...
+        </div>
+      )}
+    </>
   );
 }
