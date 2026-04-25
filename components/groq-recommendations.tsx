@@ -166,34 +166,33 @@ export function GroqRecommendations() {
   };
 
   if (recommendations.length === 0 && !loading) {
-    return null;
+    return (
+      <div className="text-center py-12 text-gray-400">
+        <Lightbulb className="w-8 h-8 mx-auto mb-2 opacity-50" />
+        <p>No recommendations available yet. Watch or favorite some shows to get started!</p>
+      </div>
+    );
   }
 
   const tmdbClient = getTMDBClient();
 
   return (
     <div>
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Lightbulb className="w-5 h-5 text-blue-400" />
-          <h2 className="text-2xl font-bold text-white">AI Recommendations</h2>
+      {loading && (
+        <div className="text-center py-8">
+          <p className="text-gray-400">Generating personalized recommendations...</p>
         </div>
+      )}
 
-        {loading && (
-          <div className="text-center py-8">
-            <p className="text-gray-400">Generating personalized recommendations...</p>
-          </div>
-        )}
+      {error && (
+        <div className="text-center py-4">
+          <p className="text-amber-400 text-sm">{error}</p>
+        </div>
+      )}
 
-        {error && (
-          <div className="text-center py-4">
-            <p className="text-amber-400 text-sm">{error}</p>
-          </div>
-        )}
-
-        {recommendations.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {recommendations.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {displayedRecommendations.map((rec) => {
               const key = `${rec.type}-${rec.id}`;
               const media = mediaDetails.get(key);
@@ -296,19 +295,13 @@ export function GroqRecommendations() {
               );
               })}
             </div>
-            {hasMoreRecommendations && (
-              <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
-                Loading more recommendations...
-              </div>
-            )}
-          </>
-        )}
-        {recommendations.length === 0 && !loading && (
-          <div className="text-center py-8 text-gray-400">
-            No recommendations available yet. Watch or favorite some shows to get started!
-          </div>
-        )}
-      </div>
+          {hasMoreRecommendations && (
+            <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
+              Loading more recommendations...
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
