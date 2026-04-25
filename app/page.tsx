@@ -11,6 +11,9 @@ import SearchResults from '@/components/search-results';
 import MediaGrid from '@/components/media-grid';
 import Header from '@/components/header';
 import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
+import { SkeletonGrid } from '@/components/skeletons';
+import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
+import { GroqRecommendations } from '@/components/groq-recommendations';
 
 type MediaType = 'movies' | 'tv' | 'search';
 type FilterType = 'all' | 'movies' | 'tv';
@@ -28,6 +31,24 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
+
+  // Infinite scroll hooks
+  const {
+    displayedItems: displayedMovies,
+    hasMore: hasMoreMovies,
+    observerTarget: moviesObserverTarget,
+  } = useInfiniteScroll(movies, { initialSize: 12, loadMoreSize: 12 });
+
+  const {
+    displayedItems: displayedTvShows,
+    hasMore: hasMoreTvShows,
+    observerTarget: tvShowsObserverTarget,
+  } = useInfiniteScroll(tvShows, { initialSize: 12, loadMoreSize: 12 });
+
+  const {
+    displayedItems: displayedSearchResults,
+    observerTarget: searchObserverTarget,
+  } = useInfiniteScroll(searchResults, { initialSize: 12, loadMoreSize: 12 });
 
   useEffect(() => {
     setHydrated(true);
@@ -130,6 +151,11 @@ export default function HomePage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
+        {/* AI Recommendations Section */}
+        <div className="mb-8">
+          <GroqRecommendations />
+        </div>
+
         <form onSubmit={handleSearch} className="mb-6">
           <div className="flex gap-2 mb-4">
             <Input
@@ -166,26 +192,35 @@ export default function HomePage() {
 
           <TabsContent value="movies">
             {loading && activeTab === 'movies' ? (
-              <div className="text-center py-8">Loading...</div>
+              <SkeletonGrid count={12} columns={3} />
             ) : (
-              <MediaGrid items={movies} type="movie" />
+              <>
+                <MediaGrid items={displayedMovies} type="movie" />
+                {hasMoreMovies && <div ref={moviesObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
+              </>
             )}
           </TabsContent>
 
           <TabsContent value="tv">
             {loading && activeTab === 'tv' ? (
-              <div className="text-center py-8">Loading...</div>
+              <SkeletonGrid count={12} columns={3} />
             ) : (
-              <MediaGrid items={tvShows} type="tv" />
+              <>
+                <MediaGrid items={displayedTvShows} type="tv" />
+                {hasMoreTvShows && <div ref={tvShowsObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
+              </>
             )}
           </TabsContent>
 
           {searchQuery && (
             <TabsContent value="search">
               {loading && activeTab === 'search' ? (
-                <div className="text-center py-8">Searching...</div>
+                <SkeletonGrid count={12} columns={3} />
               ) : (
-                <SearchResults results={searchResults} />
+                <>
+                  <SearchResults results={displayedSearchResults} />
+                  {searchResults.length > displayedSearchResults.length && <div ref={searchObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
+                </>
               )}
             </TabsContent>
           )}

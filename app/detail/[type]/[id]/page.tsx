@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Heart, Play, ArrowLeft } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
+import { SkeletonDetail } from '@/components/skeletons';
+import { getWatchPosition, setWatchPosition } from '@/lib/cookies';
 
 export default function DetailPage() {
   const router = useRouter();
@@ -22,10 +24,23 @@ export default function DetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isFav, setIsFav] = useState(false);
+  const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!apiKey) {
-      router.push('/setup');
+    setHydrated(true);
+    // Load watch position from cookies
+    const position = getWatchPosition(parseInt(params.id));
+    if (position) {
+      setWatchPositionState(position);
+    }
+  }, [params.id]);
+
+  useEffect(() => {
+    if (!hydrated || !apiKey) {
+      if (!apiKey) {
+        router.push('/setup');
+      }
       return;
     }
 
@@ -101,14 +116,14 @@ export default function DetailPage() {
     router.push(`/player/${params.type}/${params.id}`);
   };
 
-  if (!apiKey) return null;
+  if (!hydrated || !apiKey) return null;
 
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
         <main className="container mx-auto px-4 py-8">
-          <div className="text-center">Loading...</div>
+          <SkeletonDetail />
         </main>
       </div>
     );
@@ -199,7 +214,7 @@ export default function DetailPage() {
                   className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
                 >
                   <Play className="w-6 h-6 fill-white" />
-                  Play Now
+                  {params.type === 'tv' && watchPosition ? `Resume from Season ${watchPosition.season}` : 'Play Now'}
                 </Button>
                 <Button
                   size="lg"

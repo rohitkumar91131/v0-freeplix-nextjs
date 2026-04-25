@@ -7,6 +7,8 @@ import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/li
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import { SkeletonPlayer } from '@/components/skeletons';
+import { setWatchPosition } from '@/lib/cookies';
 
 export default function PlayerPage() {
   const router = useRouter();
@@ -20,6 +22,16 @@ export default function PlayerPage() {
 
   const season = searchParams.get('season');
   const episode = searchParams.get('episode');
+
+  // Save watch position when component loads
+  useEffect(() => {
+    if (season && episode && params?.type === 'tv') {
+      setWatchPosition(parseInt(params.id), {
+        season: parseInt(season),
+        episode: parseInt(episode),
+      });
+    }
+  }, [season, episode, params?.id, params?.type]);
 
   useEffect(() => {
     if (!apiKey) {
@@ -61,13 +73,7 @@ export default function PlayerPage() {
   if (!apiKey) return null;
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-white text-center">
-          <p className="text-lg mb-4">Loading player...</p>
-        </div>
-      </div>
-    );
+    return <SkeletonPlayer />;
   }
 
   if (error || !item) {
