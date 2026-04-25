@@ -62,6 +62,13 @@ class TMDBClient {
     return response.data.results;
   }
 
+  async getTrendingTVShows(page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[] }>('/trending/tv/week', {
+      params: { page },
+    });
+    return response.data.results;
+  }
+
   async getPopularTVShows(page = 1) {
     const response = await this.client.get<{ results: TMDBTVShow[] }>('/tv/popular', {
       params: { page },
