@@ -18,7 +18,7 @@ interface Recommendation {
   reason: string;
 }
 
-interface RecommendedMedia extends TMDBMovie | TMDBTVShow {
+type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
   reason?: string;
 }
 
