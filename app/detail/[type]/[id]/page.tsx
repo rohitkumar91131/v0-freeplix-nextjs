@@ -37,10 +37,11 @@ export default function DetailPage() {
   }, [params.id]);
 
   useEffect(() => {
-    if (!hydrated || !apiKey) {
-      if (!apiKey) {
-        router.push('/setup');
-      }
+    // Wait for hydration before proceeding
+    if (!hydrated) return;
+
+    if (!apiKey) {
+      router.push('/setup');
       return;
     }
 
@@ -77,7 +78,8 @@ export default function DetailPage() {
     };
 
     loadDetails();
-  }, [apiKey, params?.id, params?.type, router, isFavorite]);
+    // Added 'hydrated' and removed 'isFavorite' to fix the skeleton bug and prevent infinite loops
+  }, [apiKey, params?.id, params?.type, router, hydrated]);
 
   const handleFavoriteClick = () => {
     if (!item) return;
