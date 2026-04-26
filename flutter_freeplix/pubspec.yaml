@@ -1,0 +1,62 @@
+name: flutter_freeplix
+description: A beautiful Flutter app for discovering movies and TV shows with AI recommendations.
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  get: ^4.6.5
+  
+  # HTTP & API
+  dio: ^5.3.1
+  
+  # Local Storage
+  get_storage: ^2.1.1
+  flutter_secure_storage: ^9.0.0
+  
+  # UI & Image
+  cached_network_image: ^3.3.0
+  shimmer: ^3.0.0
+  flutter_rating_bar: ^4.0.1
+  
+  # Date & Time
+  intl: ^0.19.0
+  
+  # AI Integration
+  google_generative_ai: ^0.4.2
+  
+  # Additional
+  cupertino_icons: ^1.0.2
+  connectivity_plus: ^5.0.0
+  share_plus: ^7.0.2
+  url_launcher: ^6.1.14
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/
+    - assets/images/
+    - assets/icons/
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
