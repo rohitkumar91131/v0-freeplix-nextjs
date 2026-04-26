@@ -78,20 +78,23 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Library'),
         elevation: 0,
+        backgroundColor: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFFAFAFA),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Tab selector
+                // Tab selector with premium styling
                 Container(
                   margin: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.grey[200],
+                    color: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -103,7 +106,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
                               color: _selectedTab == 0
-                                  ? Colors.blue
+                                  ? Theme.of(context).primaryColor
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -113,7 +116,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                 style: TextStyle(
                                   color: _selectedTab == 0
                                       ? Colors.white
-                                      : Colors.black,
+                                      : Theme.of(context).textTheme.bodyMedium?.color,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -128,7 +131,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
                               color: _selectedTab == 1
-                                  ? Colors.blue
+                                  ? Theme.of(context).primaryColor
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -138,7 +141,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                 style: TextStyle(
                                   color: _selectedTab == 1
                                       ? Colors.white
-                                      : Colors.black,
+                                      : Theme.of(context).textTheme.bodyMedium?.color,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),

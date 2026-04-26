@@ -68,13 +68,13 @@ class StorageService {
 
   // Settings
   static Map<String, dynamic> get settings {
-    return _box.read<Map>(_settingsKey) ?? {};
+    return Map<String, dynamic>.from(_box.read(_settingsKey) ?? {});
   }
 
   static void saveSetting(String key, dynamic value) {
-    final settings = this.settings;
-    settings[key] = value;
-    _box.write(_settingsKey, settings);
+    final currentSettings = settings;
+    currentSettings[key] = value;
+    _box.write(_settingsKey, currentSettings);
     print('[v0] Saved setting: $key = $value');
   }
 

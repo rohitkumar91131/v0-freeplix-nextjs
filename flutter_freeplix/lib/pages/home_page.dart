@@ -93,10 +93,13 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Freeplix'),
         elevation: 0,
+        backgroundColor: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFFAFAFA),
       ),
       body: _isLoading
           ? _buildLoadingShimmer()
@@ -106,13 +109,20 @@ class _HomePageState extends State<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildTrendingSection(),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 40),
                   _buildTopRatedSection(),
                   if (_isLoadingMore)
-                    const Padding(
-                      padding: EdgeInsets.all(16.0),
-                      child: CircularProgressIndicator(),
+                    Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).primaryColor,
+                          ),
+                        ),
+                      ),
                     ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -139,17 +149,31 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            'Trending Now',
-            style: Theme.of(context).textTheme.headlineLarge,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Trending Now',
+                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Popular movies this week',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(
           height: 280,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: _movies.length,
             itemBuilder: (context, index) {
               final movie = _movies[index];
@@ -171,36 +195,71 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            'Top Rated',
-            style: Theme.of(context).textTheme.headlineLarge,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Top Rated',
+                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Most acclaimed movies',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
         ),
         ListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           itemCount: _topRated.take(5).length,
           itemBuilder: (context, index) {
             final movie = _topRated[index];
-            return ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: CachedNetworkImage(
-                  imageUrl: _tmdbService.getImageUrl(movie['poster_path']),
-                  width: 50,
-                  height: 75,
-                  fit: BoxFit.cover,
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF3F4F6),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(12),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: CachedNetworkImage(
+                    imageUrl: _tmdbService.getImageUrl(movie['poster_path']),
+                    width: 50,
+                    height: 75,
+                    fit: BoxFit.cover,
+                  ),
                 ),
+                title: Text(
+                  movie['title'] ?? 'Unknown',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.star, size: 14, color: Colors.amber),
+                      const SizedBox(width: 4),
+                      Text('${movie['vote_average']?.toStringAsFixed(1)}/10'),
+                    ],
+                  ),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () {
+                  Get.to(() => DetailsPage(movieId: movie['id']));
+                },
               ),
-              title: Text(movie['title'] ?? 'Unknown'),
-              subtitle: Text(
-                'Rating: ${movie['vote_average']?.toStringAsFixed(1)}',
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () {
-                Get.to(() => DetailsPage(movieId: movie['id']));
-              },
             );
           },
         ),

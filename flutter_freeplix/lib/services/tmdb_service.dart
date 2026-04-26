@@ -1,19 +1,38 @@
 import 'package:dio/dio.dart';
+import 'dart:io';
 
 class TMDBService {
   static const String _baseUrl = 'https://api.themoviedb.org/3';
-  static const String _apiKey = 'YOUR_TMDB_API_KEY'; // Replace with actual key
   static const String _imageBaseUrl = 'https://image.tmdb.org/t/p';
-
+  
   late Dio _dio;
+  late String _accessToken;
 
   TMDBService() {
+    _accessToken = Platform.environment['TMDB_API_KEY'] ?? '';
+    
     _dio = Dio(
       BaseOptions(
         baseUrl: _baseUrl,
         connectTimeout: const Duration(seconds: 10),
         receiveTimeout: const Duration(seconds: 10),
-        queryParameters: {'api_key': _apiKey},
+        headers: {
+          'Authorization': 'Bearer $_accessToken',
+          'Content-Type': 'application/json',
+        },
+      ),
+    );
+    
+    // Add response interceptor for better error handling
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          print('[v0] TMDB API Error: ${error.response?.statusCode} - ${error.message}');
+          if (error.response?.statusCode == 401) {
+            print('[v0] Authentication failed. Check TMDB_API_KEY');
+          }
+          return handler.next(error);
+        },
       ),
     );
   }
