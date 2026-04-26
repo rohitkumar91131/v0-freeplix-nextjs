@@ -22,32 +22,42 @@ class ThemeService {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      primaryColor: const Color(0xFF0066FF),
-      scaffoldBackgroundColor: Colors.white,
+      primaryColor: const Color(0xFF7C3AED),
+      scaffoldBackgroundColor: const Color(0xFFFAFAFA),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: Color(0xFFFAFAFA),
         elevation: 0,
-        iconTheme: IconThemeData(color: Colors.black),
+        iconTheme: IconThemeData(color: Color(0xFF1F2937)),
         titleTextStyle: TextStyle(
-          color: Colors.black,
-          fontSize: 18,
+          color: Color(0xFF1F2937),
+          fontSize: 22,
           fontWeight: FontWeight.bold,
+          letterSpacing: -0.5,
         ),
       ),
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
-          fontSize: 24,
+          fontSize: 28,
           fontWeight: FontWeight.bold,
-          color: Colors.black,
+          color: Color(0xFF1F2937),
+          letterSpacing: -0.5,
         ),
         bodyMedium: TextStyle(
           fontSize: 14,
-          color: Colors.black87,
+          color: Color(0xFF6B7280),
+          height: 1.5,
         ),
       ),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0066FF),
+        seedColor: const Color(0xFF7C3AED),
         brightness: Brightness.light,
+        surface: const Color(0xFFFAFAFA),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFFFAFAFA),
+        selectedItemColor: Color(0xFF7C3AED),
+        unselectedItemColor: Color(0xFFD1D5DB),
+        elevation: 8,
       ),
     );
   }
@@ -56,32 +66,42 @@ class ThemeService {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      primaryColor: const Color(0xFF0066FF),
-      scaffoldBackgroundColor: const Color(0xFF1A1A1A),
+      primaryColor: const Color(0xFF7C3AED),
+      scaffoldBackgroundColor: const Color(0xFF0F172A),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF1A1A1A),
+        backgroundColor: Color(0xFF1E293B),
         elevation: 0,
-        iconTheme: IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: Color(0xFFF1F5F9)),
         titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 18,
+          color: Color(0xFFF1F5F9),
+          fontSize: 22,
           fontWeight: FontWeight.bold,
+          letterSpacing: -0.5,
         ),
       ),
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
-          fontSize: 24,
+          fontSize: 28,
           fontWeight: FontWeight.bold,
-          color: Colors.white,
+          color: Color(0xFFF1F5F9),
+          letterSpacing: -0.5,
         ),
         bodyMedium: TextStyle(
           fontSize: 14,
-          color: Colors.white70,
+          color: Color(0xFFCBD5E1),
+          height: 1.5,
         ),
       ),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0066FF),
+        seedColor: const Color(0xFF7C3AED),
         brightness: Brightness.dark,
+        surface: const Color(0xFF1E293B),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFF1E293B),
+        selectedItemColor: Color(0xFF7C3AED),
+        unselectedItemColor: Color(0xFF64748B),
+        elevation: 8,
       ),
     );
   }

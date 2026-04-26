@@ -231,23 +231,48 @@ class _DetailsPageState extends State<DetailsPage> {
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             const SizedBox(height: 24),
-                            ElevatedButton.icon(
-                              onPressed: _playTrailer,
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Watch Trailer'),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: _playTrailer,
+                                icon: const Icon(Icons.play_arrow),
+                                label: const Text('Watch Trailer'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Theme.of(context).primaryColor,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _isLoadingAI ? null : _loadAIRecommendation,
-                              child: _isLoadingAI
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Text('Get AI Recommendation'),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: _isLoadingAI ? null : _loadAIRecommendation,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: _isLoadingAI
+                                    ? const SizedBox(
+                                        height: 20,
+                                        width: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            Colors.white,
+                                          ),
+                                        ),
+                                      )
+                                    : const Text('Get AI Recommendation'),
+                              ),
                             ),
                             if (_aiRecommendation != null)
                               Padding(

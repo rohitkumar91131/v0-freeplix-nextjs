@@ -21,10 +21,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
         elevation: 0,
+        backgroundColor: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFFAFAFA),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -37,43 +40,53 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   Text(
                     'Appearance',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Theme.of(context).primaryColor.withOpacity(0.1),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                _isDarkMode
-                                    ? Icons.dark_mode
-                                    : Icons.light_mode,
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                _isDarkMode ? 'Dark Mode' : 'Light Mode',
-                                style:
-                                    Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            ],
-                          ),
-                          Switch(
-                            value: _isDarkMode,
-                            onChanged: (value) {
-                              setState(() => _isDarkMode = value);
-                              ThemeService.toggleTheme();
-                              print('[v0] Theme toggled to ${value ? 'dark' : 'light'} mode');
-                            },
-                          ),
-                        ],
-                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _isDarkMode
+                                  ? Icons.dark_mode
+                                  : Icons.light_mode,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _isDarkMode ? 'Dark Mode' : 'Light Mode',
+                              style:
+                                  Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ],
+                        ),
+                        Switch(
+                          value: _isDarkMode,
+                          onChanged: (value) {
+                            setState(() => _isDarkMode = value);
+                            ThemeService.toggleTheme();
+                            print('[v0] Theme toggled to ${value ? 'dark' : 'light'} mode');
+                          },
+                          activeColor: Theme.of(context).primaryColor,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -88,27 +101,44 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   Text(
                     'Data Management',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Theme.of(context).primaryColor.withOpacity(0.1),
+                      ),
+                    ),
                     child: ListTile(
-                      leading: const Icon(Icons.history),
+                      leading: Icon(Icons.history, color: Theme.of(context).primaryColor),
                       title: const Text('Clear Watch History'),
                       subtitle: const Text('Remove all watched movies'),
-                      trailing: const Icon(Icons.arrow_forward_ios),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                       onTap: () {
                         _showClearHistoryDialog();
                       },
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.red.withOpacity(0.2),
+                      ),
+                    ),
                     child: ListTile(
-                      leading: const Icon(Icons.delete_sweep),
+                      leading: Icon(Icons.delete_sweep, color: Colors.red[400]),
                       title: const Text('Clear All Data'),
                       subtitle: const Text('Remove favorites and history'),
-                      trailing: const Icon(Icons.arrow_forward_ios),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                       onTap: () {
                         _showClearAllDialog();
                       },
