@@ -396,11 +396,10 @@ export function GroqRecommendations() {
               );
               })}
             </div>
-          {hasMoreRecommendations && (
-            <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
-              Loading more...
-            </div>
-          )}
+          {/* Infinite scroll sentinel — always in DOM so the observer can attach */}
+          <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
+            {hasMoreRecommendations && 'Loading more...'}
+          </div>
         </>
       )}
     </div>

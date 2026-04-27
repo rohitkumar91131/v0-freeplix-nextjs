@@ -127,11 +127,9 @@ export default function SearchResults({ results }: SearchResultsProps) {
         );
       })}
       </div>
-      {hasMore && (
-        <div ref={observerTarget} className="py-8 text-center text-gray-400">
-          Loading more results...
-        </div>
-      )}
+      <div ref={observerTarget} className="py-8 text-center text-gray-400">
+        {hasMore && 'Loading more results...'}
+      </div>
     </>
   );
 }
