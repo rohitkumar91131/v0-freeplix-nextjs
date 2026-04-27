@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '@/lib/store';
 import { getCachedRecommendations, setCachedRecommendations, getCookie, setCookie } from '@/lib/cookies';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
@@ -34,12 +34,18 @@ export function GroqRecommendations() {
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
   const [filterType, setFilterType] = useState<FilterType>('all');
 
-  // Filter recommendations based on selected filter
-  const filteredRecommendations = recommendations.filter((rec) => {
-    if (filterType === 'movies') return rec.type === 'movie';
-    if (filterType === 'tv') return rec.type === 'tv';
-    return true;
-  });
+  // Filter recommendations based on selected filter — memoized so the array
+  // reference only changes when recommendations or filterType actually change,
+  // not on every re-render (which would reset the infinite scroll state).
+  const filteredRecommendations = useMemo(
+    () =>
+      recommendations.filter((rec) => {
+        if (filterType === 'movies') return rec.type === 'movie';
+        if (filterType === 'tv') return rec.type === 'tv';
+        return true;
+      }),
+    [recommendations, filterType]
+  );
 
   // Infinite scroll hook
   const {
@@ -396,11 +402,10 @@ export function GroqRecommendations() {
               );
               })}
             </div>
-          {hasMoreRecommendations && (
-            <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
-              Loading more...
-            </div>
-          )}
+          {/* Infinite scroll sentinel — always in DOM so the observer can attach */}
+          <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
+            {hasMoreRecommendations && 'Loading more...'}
+          </div>
         </>
       )}
     </div>

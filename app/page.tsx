@@ -8,13 +8,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import SearchResults from '@/components/search-results';
-import MediaGrid from '@/components/media-grid';
+import AllMoviesSection from '@/components/all-movies-section';
+import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
 import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 
-type MediaType = 'movies' | 'tv' | 'search';
+type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 type FilterType = 'all' | 'movies' | 'tv';
 
 export default function HomePage() {
@@ -24,10 +25,8 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState<FilterType>('all');
   const [sortBy, setSortBy] = useState<SortType>('popularity');
-  const [movies, setMovies] = useState<TMDBMovie[]>([]);
-  const [tvShows, setTvShows] = useState<TMDBTVShow[]>([]);
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
@@ -44,37 +43,9 @@ export default function HomePage() {
     }
 
     // Initialize TMDB client if not already initialized
-    let client = getTMDBClient();
-    if (!client) {
-      client = initializeTMDBClient(apiKey);
+    if (!getTMDBClient()) {
+      initializeTMDBClient(apiKey);
     }
-
-    const loadInitialData = async () => {
-      try {
-        setLoading(true);
-        const tmdbClient = getTMDBClient();
-        if (!tmdbClient) {
-          setError('Failed to initialize TMDB client.');
-          return;
-        }
-
-        const [moviesData, tvData] = await Promise.all([
-          tmdbClient.getTrendingMovies(),
-          tmdbClient.getPopularTVShows(),
-        ]);
-
-        setMovies(moviesData);
-        setTvShows(tvData);
-        setError('');
-      } catch (err: any) {
-        console.error('[v0] API Error:', err.message, err.response?.data);
-        setError('Failed to load content. Please check your API key.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadInitialData();
   }, [apiKey, router, hydrated]);
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -162,6 +133,7 @@ export default function HomePage() {
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
           <TabsList className="mb-6">
             <TabsTrigger value="movies">AI Recommendations</TabsTrigger>
+            <TabsTrigger value="all-movies">All Movies</TabsTrigger>
             <TabsTrigger value="tv">All Shows</TabsTrigger>
             {searchQuery && <TabsTrigger value="search">Search Results</TabsTrigger>}
           </TabsList>
@@ -170,12 +142,12 @@ export default function HomePage() {
             <GroqRecommendations />
           </TabsContent>
 
+          <TabsContent value="all-movies">
+            <AllMoviesSection />
+          </TabsContent>
+
           <TabsContent value="tv">
-            {loading && activeTab === 'tv' ? (
-              <SkeletonGrid count={12} columns={3} />
-            ) : (
-              <MediaGrid items={tvShows} type="tv" />
-            )}
+            <AllShowsSection />
           </TabsContent>
 
           {searchQuery && (

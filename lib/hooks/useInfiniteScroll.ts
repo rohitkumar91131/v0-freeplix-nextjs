@@ -13,12 +13,19 @@ export function useInfiniteScroll<T>(
   const {
     initialSize = 12,
     loadMoreSize = 12,
-    threshold = 0.8,
+    threshold = 0.1,
   } = options;
 
   const [displayedItems, setDisplayedItems] = useState<T[]>(items.slice(0, initialSize));
   const [hasMore, setHasMore] = useState(items.length > initialSize);
+  // The sentinel is always mounted so observerTarget.current is never null after first render
   const observerTarget = useRef<HTMLDivElement>(null);
+  const hasMoreRef = useRef(hasMore);
+
+  // Keep hasMoreRef in sync so the observer callback always reads the latest value
+  useEffect(() => {
+    hasMoreRef.current = hasMore;
+  });
 
   // Update displayed items when source items change
   useEffect(() => {
@@ -30,31 +37,33 @@ export function useInfiniteScroll<T>(
     setDisplayedItems((prev) => {
       const nextIndex = prev.length + loadMoreSize;
       const newItems = items.slice(0, nextIndex);
-      setHasMore(nextIndex < items.length);
+      const moreLeft = nextIndex < items.length;
+      setHasMore(moreLeft);
+      hasMoreRef.current = moreLeft;
       return newItems;
     });
   }, [items, loadMoreSize]);
 
+  // Set up the observer once — it uses hasMoreRef so it never goes stale
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && hasMore) {
+        if (entries[0]?.isIntersecting && hasMoreRef.current) {
           loadMore();
         }
       },
       { threshold }
     );
 
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
-    }
+    const target = observerTarget.current;
+    if (target) observer.observe(target);
 
     return () => {
-      if (observerTarget.current) {
-        observer.unobserve(observerTarget.current);
-      }
+      if (target) observer.unobserve(target);
     };
-  }, [hasMore, loadMore, threshold]);
+  // loadMore and threshold are the only things that should recreate the observer
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadMore, threshold]);
 
   return {
     displayedItems,

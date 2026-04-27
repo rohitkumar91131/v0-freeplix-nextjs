@@ -139,11 +139,10 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         );
       })}
       </div>
-      {hasMore && (
-        <div ref={observerTarget} className="py-8 text-center text-gray-400">
-          Loading more...
-        </div>
-      )}
+      {/* Infinite scroll sentinel — always in DOM so the observer can attach */}
+      <div ref={observerTarget} className="py-8 text-center text-gray-400">
+        {hasMore && 'Loading more...'}
+      </div>
     </>
   );
 }
