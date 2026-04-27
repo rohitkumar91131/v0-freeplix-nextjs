@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Heart, History, Settings, LogOut, Key } from 'lucide-react';
+import { Heart, History, Settings, LogOut, Key, Shield } from 'lucide-react';
 
 export default function Header() {
   const router = useRouter();
@@ -43,6 +43,12 @@ export default function Header() {
             <Button variant="ghost" size="sm" className="gap-2">
               <History className="w-4 h-4" />
               <span className="hidden sm:inline">History</span>
+            </Button>
+          </Link>
+          <Link href="/disclaimer">
+            <Button variant="ghost" size="sm" className="gap-2">
+              <Shield className="w-4 h-4" />
+              <span className="hidden sm:inline">Disclaimer</span>
             </Button>
           </Link>
           <DropdownMenu>
