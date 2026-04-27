@@ -12,7 +12,6 @@ import MediaGrid from '@/components/media-grid';
 import Header from '@/components/header';
 import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 import { SkeletonGrid } from '@/components/skeletons';
-import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 
 type MediaType = 'movies' | 'tv' | 'search';
@@ -31,24 +30,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
-
-  // Infinite scroll hooks
-  const {
-    displayedItems: displayedMovies,
-    hasMore: hasMoreMovies,
-    observerTarget: moviesObserverTarget,
-  } = useInfiniteScroll(movies, { initialSize: 12, loadMoreSize: 12 });
-
-  const {
-    displayedItems: displayedTvShows,
-    hasMore: hasMoreTvShows,
-    observerTarget: tvShowsObserverTarget,
-  } = useInfiniteScroll(tvShows, { initialSize: 12, loadMoreSize: 12 });
-
-  const {
-    displayedItems: displayedSearchResults,
-    observerTarget: searchObserverTarget,
-  } = useInfiniteScroll(searchResults, { initialSize: 12, loadMoreSize: 12 });
 
   useEffect(() => {
     setHydrated(true);
@@ -193,10 +174,7 @@ export default function HomePage() {
             {loading && activeTab === 'tv' ? (
               <SkeletonGrid count={12} columns={3} />
             ) : (
-              <>
-                <MediaGrid items={displayedTvShows} type="tv" />
-                {hasMoreTvShows && <div ref={tvShowsObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
-              </>
+              <MediaGrid items={tvShows} type="tv" />
             )}
           </TabsContent>
 
@@ -205,10 +183,7 @@ export default function HomePage() {
               {loading && activeTab === 'search' ? (
                 <SkeletonGrid count={12} columns={3} />
               ) : (
-                <>
-                  <SearchResults results={displayedSearchResults} />
-                  {searchResults.length > displayedSearchResults.length && <div ref={searchObserverTarget} className="py-8 text-center text-gray-400">Loading more...</div>}
-                </>
+                <SearchResults results={searchResults} />
               )}
             </TabsContent>
           )}
