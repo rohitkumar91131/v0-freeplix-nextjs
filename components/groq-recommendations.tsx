@@ -34,12 +34,19 @@ export function GroqRecommendations() {
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
   const [filterType, setFilterType] = useState<FilterType>('all');
 
+  // Filter recommendations based on selected filter
+  const filteredRecommendations = recommendations.filter((rec) => {
+    if (filterType === 'movies') return rec.type === 'movie';
+    if (filterType === 'tv') return rec.type === 'tv';
+    return true;
+  });
+
   // Infinite scroll hook
   const {
     displayedItems: displayedRecommendations,
     hasMore: hasMoreRecommendations,
     observerTarget: recommendationsObserverTarget,
-  } = useInfiniteScroll(recommendations, { initialSize: 8, loadMoreSize: 8 });
+  } = useInfiniteScroll(filteredRecommendations, { initialSize: 8, loadMoreSize: 8 });
 
   useEffect(() => {
     const loadRecommendations = async () => {
@@ -240,13 +247,6 @@ export function GroqRecommendations() {
 
   const tmdbClient = getTMDBClient();
 
-  // Filter recommendations based on selected filter
-  const filteredRecommendations = recommendations.filter((rec) => {
-    if (filterType === 'movies') return rec.type === 'movie';
-    if (filterType === 'tv') return rec.type === 'tv';
-    return true;
-  });
-
   return (
     <div>
       {loading && (
@@ -294,7 +294,7 @@ export function GroqRecommendations() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredRecommendations.map((rec) => {
+              {displayedRecommendations.map((rec) => {
               const key = `${rec.type}-${rec.id}`;
               const media = mediaDetails.get(key);
 
@@ -396,9 +396,9 @@ export function GroqRecommendations() {
               );
               })}
             </div>
-          {filteredRecommendations.length < recommendations.length && (
-            <div className="py-8 text-center text-gray-400">
-              Showing {filteredRecommendations.length} of {recommendations.length}
+          {hasMoreRecommendations && (
+            <div ref={recommendationsObserverTarget} className="py-8 text-center text-gray-400">
+              Loading more...
             </div>
           )}
         </>
