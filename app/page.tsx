@@ -9,12 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import SearchResults from '@/components/search-results';
 import MediaGrid from '@/components/media-grid';
+import AllMoviesSection from '@/components/all-movies-section';
 import Header from '@/components/header';
 import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 
-type MediaType = 'movies' | 'tv' | 'search';
+type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 type FilterType = 'all' | 'movies' | 'tv';
 
 export default function HomePage() {
@@ -162,12 +163,17 @@ export default function HomePage() {
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
           <TabsList className="mb-6">
             <TabsTrigger value="movies">AI Recommendations</TabsTrigger>
+            <TabsTrigger value="all-movies">All Movies</TabsTrigger>
             <TabsTrigger value="tv">All Shows</TabsTrigger>
             {searchQuery && <TabsTrigger value="search">Search Results</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="movies">
             <GroqRecommendations />
+          </TabsContent>
+
+          <TabsContent value="all-movies">
+            <AllMoviesSection />
           </TabsContent>
 
           <TabsContent value="tv">
