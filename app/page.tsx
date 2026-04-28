@@ -18,10 +18,17 @@ import { GroqRecommendations } from '@/components/groq-recommendations';
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 type FilterType = 'all' | 'movies' | 'tv';
 
+const TAB_TITLES: Record<string, string> = {
+  movies: 'FreePlix – AI Recommendations',
+  'all-movies': 'FreePlix – All Movies',
+  tv: 'FreePlix – All Shows',
+  search: 'FreePlix – Search Results',
+};
+
 export default function HomePage() {
   const router = useRouter();
-  const { apiKey } = useAppStore();
-  const [activeTab, setActiveTab] = useState<MediaType>('movies');
+  const { apiKey, activeHomeTab, setActiveHomeTab } = useAppStore();
+  const [activeTab, setActiveTab] = useState<MediaType>(activeHomeTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState<FilterType>('all');
   const [sortBy, setSortBy] = useState<SortType>('popularity');
@@ -47,6 +54,14 @@ export default function HomePage() {
       initializeTMDBClient(apiKey);
     }
   }, [apiKey, router, hydrated]);
+
+  // Update document title and persist tab when activeTab changes
+  useEffect(() => {
+    document.title = TAB_TITLES[activeTab] ?? 'FreePlix';
+    if (activeTab !== 'search') {
+      setActiveHomeTab(activeTab as 'movies' | 'all-movies' | 'tv');
+    }
+  }, [activeTab, setActiveHomeTab]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();

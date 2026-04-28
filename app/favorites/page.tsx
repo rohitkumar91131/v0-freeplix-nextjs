@@ -16,6 +16,7 @@ export default function FavoritesPage() {
   const { apiKey, favorites, removeFavorite } = useAppStore();
 
   useEffect(() => {
+    document.title = 'FreePlix – My Favorites';
     if (!apiKey) {
       router.push('/setup');
     }

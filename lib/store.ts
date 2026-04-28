@@ -23,6 +23,8 @@ interface WatchHistoryItem {
 interface AppStore {
   apiKey: string;
   setApiKey: (key: string) => void;
+  activeHomeTab: 'movies' | 'all-movies' | 'tv';
+  setActiveHomeTab: (tab: 'movies' | 'all-movies' | 'tv') => void;
   favorites: FavoriteItem[];
   addFavorite: (item: FavoriteItem) => void;
   removeFavorite: (id: number, type: 'movie' | 'tv') => void;
@@ -38,6 +40,8 @@ export const useAppStore = create<AppStore>()(
     (set, get) => ({
       apiKey: '',
       setApiKey: (key: string) => set({ apiKey: key }),
+      activeHomeTab: 'movies',
+      setActiveHomeTab: (tab) => set({ activeHomeTab: tab }),
       favorites: [],
       addFavorite: (item: FavoriteItem) =>
         set((state) => {

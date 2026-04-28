@@ -17,6 +17,7 @@ export default function HistoryPage() {
   const { apiKey, watchHistory, removeFromWatchHistory } = useAppStore();
 
   useEffect(() => {
+    document.title = 'FreePlix – Watch History';
     if (!apiKey) {
       router.push('/setup');
     }
