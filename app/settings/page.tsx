@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
-import { Trash2, Key, LogIn, UserPlus, LogOut, Sparkles } from 'lucide-react';
+import { Trash2, Key, LogIn, LogOut, Sparkles } from 'lucide-react';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -276,16 +276,10 @@ export default function SettingsPage() {
                   </p>
                 </>
               ) : (
-                <>
-                  <Button onClick={() => signIn('google')} className="w-full">
-                    <LogIn className="w-4 h-4 mr-2" />
-                    Sign in with Google
-                  </Button>
-                  <Button variant="outline" onClick={() => signIn('google')} className="w-full">
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Sign up with Google
-                  </Button>
-                </>
+                <Button onClick={() => signIn('google')} className="w-full">
+                  <LogIn className="w-4 h-4 mr-2" />
+                  Sign in / Sign up with Google
+                </Button>
               )}
             </CardContent>
           </Card>

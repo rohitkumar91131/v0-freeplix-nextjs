@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { signIn, signOut, useSession } from 'next-auth/react';
-import { Heart, History, Settings, LogOut, Key, Shield, LogIn, UserPlus, User } from 'lucide-react';
+import { Heart, History, Settings, LogOut, Key, Shield, LogIn, User } from 'lucide-react';
 
 export default function Header() {
   const router = useRouter();
@@ -80,16 +80,10 @@ export default function Header() {
                 </DropdownMenuItem>
               )}
               {!session && (
-                <>
-                  <DropdownMenuItem onClick={() => signIn('google')}>
-                    <LogIn className="w-4 h-4 mr-2" />
-                    Sign in with Google
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => signIn('google')}>
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Sign up with Google
-                  </DropdownMenuItem>
-                </>
+                <DropdownMenuItem onClick={() => signIn('google')}>
+                  <LogIn className="w-4 h-4 mr-2" />
+                  Sign in / Sign up with Google
+                </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={() => router.push('/api-keys')}>
                 <Key className="w-4 h-4 mr-2" />

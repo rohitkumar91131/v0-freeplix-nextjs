@@ -97,12 +97,13 @@ export function GroqRecommendations() {
                 : `Because you liked ${seed.title}`;
 
             result.value.forEach((rec) => {
-              const key = `${seed.type}-${rec.id}`;
+              const recType = 'title' in rec ? 'movie' : 'tv';
+              const key = `${recType}-${rec.id}`;
               if (seenKeys.has(key) || personalizedMap.has(key)) return;
               personalizedMap.set(key, {
                 id: rec.id,
                 title: 'title' in rec ? rec.title : rec.name,
-                type: seed.type,
+                type: recType,
                 reason,
                 source: 'personalized',
               });
