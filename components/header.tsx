@@ -19,7 +19,7 @@ export default function Header() {
   const router = useRouter();
   const { data: session } = useSession();
   const { setApiKey, resetUserData } = useAppStore();
-  const [avatarError, setAvatarError] = useState(false);
+  const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
 
   const handleLogout = async () => {
     resetUserData();
@@ -63,14 +63,14 @@ export default function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-2">
-                {session?.user?.image && !avatarError ? (
+                {session?.user?.image && !hasAvatarLoadError ? (
                   <Image
                     src={session.user.image}
                     alt={session.user.name || 'User avatar'}
                     width={24}
                     height={24}
                     className="h-6 w-6 rounded-full"
-                    onError={() => setAvatarError(true)}
+                    onError={() => setHasAvatarLoadError(true)}
                   />
                 ) : (
                   <Settings className="w-4 h-4" />
@@ -81,7 +81,7 @@ export default function Header() {
               {session && (
                 <DropdownMenuItem disabled>
                   <User className="w-4 h-4 mr-2" />
-                  {session.user?.name || session.user?.email || 'Signed in'}
+                  {session.user?.name || session.user?.email || 'Signed-in account'}
                 </DropdownMenuItem>
               )}
               {!session && (

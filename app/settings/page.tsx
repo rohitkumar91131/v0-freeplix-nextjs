@@ -187,7 +187,9 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-medium">Use watch history</p>
-                  <p className="text-xs text-muted-foreground">Include recent plays in the model</p>
+                  <p className="text-xs text-muted-foreground">
+                    Include recently watched items for recommendations
+                  </p>
                 </div>
                 <Switch
                   checked={feedSettings.includeWatchHistory}
@@ -219,7 +221,9 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-medium">Trending fallback</p>
-                  <p className="text-xs text-muted-foreground">Use trending picks if no data yet</p>
+                  <p className="text-xs text-muted-foreground">
+                    Show trending content when no personalized data is available
+                  </p>
                 </div>
                 <Switch
                   checked={feedSettings.includeTrending}

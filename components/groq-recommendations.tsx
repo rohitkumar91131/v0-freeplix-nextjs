@@ -64,15 +64,19 @@ export function GroqRecommendations() {
         setError('');
 
         const tmdbClient = getTMDBClient();
-        const historySeeds = feedSettings.includeWatchHistory ? watchHistory : [];
-        const favoriteSeeds = feedSettings.includeFavorites ? favorites : [];
+        const watchHistoryForSeeds = feedSettings.includeWatchHistory ? watchHistory : [];
+        const favoritesForSeeds = feedSettings.includeFavorites ? favorites : [];
         const seenKeys = new Set(
-          [...historySeeds, ...favoriteSeeds].map((item) => `${item.type}-${item.id}`)
+          [...watchHistoryForSeeds, ...favoritesForSeeds].map((item) => `${item.type}-${item.id}`)
         );
 
         const seedItems = [
-          ...historySeeds.slice(0, 3).map((item) => ({ ...item, source: 'history' as const })),
-          ...favoriteSeeds.slice(0, 3).map((item) => ({ ...item, source: 'favorite' as const })),
+          ...watchHistoryForSeeds
+            .slice(0, 3)
+            .map((item) => ({ ...item, source: 'history' as const })),
+          ...favoritesForSeeds
+            .slice(0, 3)
+            .map((item) => ({ ...item, source: 'favorite' as const })),
         ];
 
         if (feedSettings.includePersonalized && seedItems.length > 0) {
