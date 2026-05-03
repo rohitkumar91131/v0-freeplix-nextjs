@@ -198,7 +198,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-medium">Use likes</p>
-                  <p className="text-xs text-muted-foreground">Include items you&apos;ve favorited</p>
+                  <p className="text-xs text-muted-foreground">Include items you've favorited</p>
                 </div>
                 <Switch
                   checked={feedSettings.includeFavorites}

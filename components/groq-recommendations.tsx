@@ -19,6 +19,8 @@ interface Recommendation {
   source: 'ai' | 'personalized' | 'trending';
 }
 
+type AiRecommendation = Omit<Recommendation, 'source'>;
+
 type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
   reason?: string;
 }
@@ -139,8 +141,7 @@ export function GroqRecommendations() {
                 const data = await response.json();
                 if (data.recommendations && data.recommendations.length > 0) {
                   setCachedRecommendations(data.recommendations);
-                  aiRecommendations = data.recommendations.map(
-                    (item: { id: number; title: string; type: 'movie' | 'tv'; reason: string }) => ({
+                  aiRecommendations = data.recommendations.map((item: AiRecommendation) => ({
                     ...item,
                     source: 'ai',
                   }));

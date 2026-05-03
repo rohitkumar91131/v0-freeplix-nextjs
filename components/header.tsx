@@ -64,9 +64,11 @@ export default function Header() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-2">
                 {session?.user?.image && !avatarError ? (
-                  <img
+                  <Image
                     src={session.user.image}
                     alt={session.user.name || 'User avatar'}
+                    width={24}
+                    height={24}
                     className="h-6 w-6 rounded-full"
                     onError={() => setAvatarError(true)}
                   />
