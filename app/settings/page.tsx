@@ -3,16 +3,28 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import Header from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Trash2, Key } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Trash2, Key, LogIn, UserPlus, LogOut, Sparkles } from 'lucide-react';
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { apiKey, setApiKey, favorites, watchHistory } = useAppStore();
+  const { data: session } = useSession();
+  const {
+    apiKey,
+    setApiKey,
+    favorites,
+    watchHistory,
+    clearWatchHistory,
+    feedSettings,
+    updateFeedSettings,
+    resetUserData,
+  } = useAppStore();
   const [showApiKey, setShowApiKey] = useState(false);
   const [newApiKey, setNewApiKey] = useState('');
   const [message, setMessage] = useState('');
@@ -39,14 +51,20 @@ export default function SettingsPage() {
 
   const handleClearHistory = () => {
     if (window.confirm('Are you sure you want to clear your watch history?')) {
-      // Clear history via store reset
-      router.refresh();
+      clearWatchHistory();
+      setMessage('Watch history cleared.');
+      setTimeout(() => setMessage(''), 3000);
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (window.confirm('Are you sure you want to logout?')) {
+      resetUserData();
       setApiKey('');
+      if (session) {
+        await signOut({ callbackUrl: '/setup' });
+        return;
+      }
       router.push('/setup');
     }
   };
@@ -135,13 +153,78 @@ export default function SettingsPage() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Favorites</p>
+                  <p className="text-sm text-muted-foreground">Likes</p>
                   <p className="text-2xl font-bold">{favorites.length}</p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Watch History</p>
                   <p className="text-2xl font-bold">{watchHistory.length}</p>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Recommendation Feed */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5" />
+                Recommendation Feed
+              </CardTitle>
+              <CardDescription>Control what powers your personalized feed</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Personalized recommendations</p>
+                  <p className="text-xs text-muted-foreground">Based on your watch history and likes</p>
+                </div>
+                <Switch
+                  checked={feedSettings.includePersonalized}
+                  onCheckedChange={(checked) => updateFeedSettings({ includePersonalized: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Use watch history</p>
+                  <p className="text-xs text-muted-foreground">Include recent plays in the model</p>
+                </div>
+                <Switch
+                  checked={feedSettings.includeWatchHistory}
+                  onCheckedChange={(checked) => updateFeedSettings({ includeWatchHistory: checked })}
+                  disabled={!feedSettings.includePersonalized}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Use likes</p>
+                  <p className="text-xs text-muted-foreground">Include favorites you have liked</p>
+                </div>
+                <Switch
+                  checked={feedSettings.includeFavorites}
+                  onCheckedChange={(checked) => updateFeedSettings({ includeFavorites: checked })}
+                  disabled={!feedSettings.includePersonalized}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">AI recommendations</p>
+                  <p className="text-xs text-muted-foreground">Generate AI picks when available</p>
+                </div>
+                <Switch
+                  checked={feedSettings.includeAi}
+                  onCheckedChange={(checked) => updateFeedSettings({ includeAi: checked })}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Trending fallback</p>
+                  <p className="text-xs text-muted-foreground">Use trending picks if no data yet</p>
+                </div>
+                <Switch
+                  checked={feedSettings.includeTrending}
+                  onCheckedChange={(checked) => updateFeedSettings({ includeTrending: checked })}
+                />
               </div>
             </CardContent>
           </Card>
@@ -176,19 +259,34 @@ export default function SettingsPage() {
           <Card className="border-red-200">
             <CardHeader>
               <CardTitle className="text-red-600">Account</CardTitle>
-              <CardDescription>Account management options</CardDescription>
+              <CardDescription>Sign in to sync your profile</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Button
-                variant="destructive"
-                onClick={handleLogout}
-                className="w-full"
-              >
-                Logout
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                You&apos;ll be returned to the setup page and will need to enter your API key again
-              </p>
+              {session ? (
+                <>
+                  <div className="text-sm text-muted-foreground">
+                    Signed in as <span className="font-semibold">{session.user?.name || session.user?.email}</span>
+                  </div>
+                  <Button variant="destructive" onClick={handleLogout} className="w-full">
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Logout
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    You&apos;ll be returned to the setup page and will need to enter your API key again
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Button onClick={() => signIn('google')} className="w-full">
+                    <LogIn className="w-4 h-4 mr-2" />
+                    Sign in with Google
+                  </Button>
+                  <Button variant="outline" onClick={() => signIn('google')} className="w-full">
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Sign up with Google
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
 

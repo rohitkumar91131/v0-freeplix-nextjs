@@ -16,6 +16,7 @@ interface Recommendation {
   title: string;
   type: 'movie' | 'tv';
   reason: string;
+  source: 'ai' | 'personalized' | 'trending';
 }
 
 type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
@@ -25,7 +26,7 @@ type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
 type FilterType = 'all' | 'movies' | 'tv';
 
 export function GroqRecommendations() {
-  const { watchHistory, favorites, addFavorite, removeFavorite, isFavorite } = useAppStore();
+  const { watchHistory, favorites, addFavorite, removeFavorite, isFavorite, feedSettings } = useAppStore();
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [mediaDetails, setMediaDetails] = useState<Map<string, RecommendedMedia>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -60,13 +61,67 @@ export function GroqRecommendations() {
         setLoading(true);
         setError('');
 
-        // Check if we have cached AI recommendations
-        const cachedAI = getCachedRecommendations();
-        let aiRecommendations = cachedAI;
+        const tmdbClient = getTMDBClient();
+        const historySeeds = feedSettings.includeWatchHistory ? watchHistory : [];
+        const favoriteSeeds = feedSettings.includeFavorites ? favorites : [];
+        const seenKeys = new Set(
+          [...historySeeds, ...favoriteSeeds].map((item) => `${item.type}-${item.id}`)
+        );
 
-        // If user has watch history or favorites, try to get AI recommendations
-        if (watchHistory.length > 0 || favorites.length > 0) {
-          if (!cachedAI) {
+        const seedItems = [
+          ...historySeeds.slice(0, 3).map((item) => ({ ...item, source: 'history' as const })),
+          ...favoriteSeeds.slice(0, 3).map((item) => ({ ...item, source: 'favorite' as const })),
+        ];
+
+        if (feedSettings.includePersonalized && seedItems.length > 0) {
+          if (!tmdbClient) {
+            setError('Failed to initialize TMDB client');
+            return;
+          }
+
+          const personalizedMap = new Map<string, Recommendation>();
+          const results = await Promise.allSettled(
+            seedItems.map((seed) =>
+              seed.type === 'movie'
+                ? tmdbClient.getMovieRecommendations(seed.id)
+                : tmdbClient.getTVRecommendations(seed.id)
+            )
+          );
+
+          results.forEach((result, index) => {
+            if (result.status !== 'fulfilled') return;
+            const seed = seedItems[index];
+            const reason =
+              seed.source === 'history'
+                ? `Because you watched ${seed.title}`
+                : `Because you liked ${seed.title}`;
+
+            result.value.forEach((rec) => {
+              const key = `${seed.type}-${rec.id}`;
+              if (seenKeys.has(key) || personalizedMap.has(key)) return;
+              personalizedMap.set(key, {
+                id: rec.id,
+                title: 'title' in rec ? rec.title : rec.name,
+                type: seed.type,
+                reason,
+                source: 'personalized',
+              });
+            });
+          });
+
+          const personalizedRecommendations = Array.from(personalizedMap.values()).slice(0, 12);
+          if (personalizedRecommendations.length > 0) {
+            setRecommendations(personalizedRecommendations);
+            return;
+          }
+        }
+
+        let aiRecommendations: Recommendation[] | null = null;
+        if (feedSettings.includeAi) {
+          const cachedAI = getCachedRecommendations();
+          if (cachedAI) {
+            aiRecommendations = cachedAI.map((item) => ({ ...item, source: 'ai' }));
+          } else if (watchHistory.length > 0 || favorites.length > 0) {
             try {
               const response = await fetch('/api/recommendations', {
                 method: 'POST',
@@ -82,8 +137,12 @@ export function GroqRecommendations() {
               if (response.ok) {
                 const data = await response.json();
                 if (data.recommendations && data.recommendations.length > 0) {
-                  aiRecommendations = data.recommendations;
                   setCachedRecommendations(data.recommendations);
+                  aiRecommendations = data.recommendations.map(
+                    (item: { id: number; title: string; type: 'movie' | 'tv'; reason: string }) => ({
+                    ...item,
+                    source: 'ai',
+                  }));
                 }
               }
             } catch (err) {
@@ -92,14 +151,16 @@ export function GroqRecommendations() {
           }
         }
 
-        // If we have AI recommendations, use those
         if (aiRecommendations && aiRecommendations.length > 0) {
           setRecommendations(aiRecommendations);
           return;
         }
 
-        // Otherwise, load trending content
-        const tmdbClient = getTMDBClient();
+        if (!feedSettings.includeTrending) {
+          setRecommendations([]);
+          return;
+        }
+
         if (!tmdbClient) {
           setError('Failed to initialize TMDB client');
           return;
@@ -116,12 +177,14 @@ export function GroqRecommendations() {
                 title: m.title,
                 type: 'movie' as const,
                 reason: '🔥 Currently Trending',
+                source: 'trending' as const,
               })),
               ...trendingData.tvShows.slice(0, 6).map((t: TMDBTVShow) => ({
                 id: t.id,
                 title: t.name,
                 type: 'tv' as const,
                 reason: '🔥 Currently Trending',
+                source: 'trending' as const,
               })),
             ];
             setRecommendations(trendingRecs);
@@ -143,12 +206,14 @@ export function GroqRecommendations() {
             title: m.title,
             type: 'movie' as const,
             reason: '🔥 Currently Trending',
+            source: 'trending' as const,
           })),
           ...trendingShows.slice(0, 6).map((t) => ({
             id: t.id,
             title: t.name,
             type: 'tv' as const,
             reason: '🔥 Currently Trending',
+            source: 'trending' as const,
           })),
         ];
 
@@ -163,7 +228,7 @@ export function GroqRecommendations() {
     };
 
     loadRecommendations();
-  }, [watchHistory, favorites]);
+  }, [watchHistory, favorites, feedSettings]);
 
   // Fetch full media details for recommendations
   useEffect(() => {
@@ -286,7 +351,7 @@ export function GroqRecommendations() {
               className="flex items-center gap-2"
             >
               <TrendingUp className="w-4 h-4" />
-              Trending Movies
+              Movies
             </Button>
             <Button
               variant={filterType === 'tv' ? 'default' : 'outline'}
@@ -295,7 +360,7 @@ export function GroqRecommendations() {
               className="flex items-center gap-2"
             >
               <TrendingUp className="w-4 h-4" />
-              Trending Web Series
+              TV Shows
             </Button>
           </div>
 
@@ -319,6 +384,12 @@ export function GroqRecommendations() {
               const isFav = favoriteIds.has(media.id);
               const year =
                 'release_date' in media ? media.release_date?.slice(0, 4) : media.first_air_date?.slice(0, 4);
+              const badge =
+                rec.source === 'ai'
+                  ? { label: 'AI Pick', className: 'bg-blue-600/80' }
+                  : rec.source === 'personalized'
+                  ? { label: 'For You', className: 'bg-purple-600/80' }
+                  : { label: 'Trending', className: 'bg-amber-500/80' };
 
               return (
                 <div key={key} className="group h-full">
@@ -371,11 +442,11 @@ export function GroqRecommendations() {
                           <span className="text-xs font-semibold text-white">{media.vote_average.toFixed(1)}</span>
                         </div>
 
-                        {/* AI Recommendation Badge */}
-                        <div className="absolute top-3 left-3 bg-blue-600/80 backdrop-blur-sm px-2 py-1 rounded-lg">
+                        {/* Recommendation Badge */}
+                        <div className={`absolute top-3 left-3 ${badge.className} backdrop-blur-sm px-2 py-1 rounded-lg`}>
                           <span className="text-xs font-semibold text-white flex items-center gap-1">
                             <Lightbulb className="w-3 h-3" />
-                            AI Pick
+                            {badge.label}
                           </span>
                         </div>
                       </div>

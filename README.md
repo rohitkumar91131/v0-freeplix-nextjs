@@ -24,6 +24,16 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Environment Variables
+
+Create a `.env.local` file with the following values for Google sign-in and recommendations:
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `NEXTAUTH_SECRET`
+- `NEXTAUTH_URL` (optional but recommended in production)
+- `GROQ_API_KEY` (required for AI recommendations)
+
 ## Learn More
 
 To learn more, take a look at the following resources:

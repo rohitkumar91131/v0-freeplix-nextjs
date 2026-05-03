@@ -117,11 +117,31 @@ class TMDBClient {
     return response.data;
   }
 
+  async getMovieRecommendations(movieId: number, page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[] }>(
+      `/movie/${movieId}/recommendations`,
+      {
+        params: { page },
+      }
+    );
+    return response.data.results;
+  }
+
   async getTVShowDetails(tvId: number) {
     const response = await this.client.get<TMDBTVShow>(`/tv/${tvId}`, {
       params: { append_to_response: 'credits' },
     });
     return response.data;
+  }
+
+  async getTVRecommendations(tvId: number, page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[] }>(
+      `/tv/${tvId}/recommendations`,
+      {
+        params: { page },
+      }
+    );
+    return response.data.results;
   }
 
   async getSeasonDetails(tvId: number, seasonNumber: number) {

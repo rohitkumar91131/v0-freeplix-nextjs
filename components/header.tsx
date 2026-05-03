@@ -11,14 +11,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Heart, History, Settings, LogOut, Key, Shield } from 'lucide-react';
+import { signIn, signOut, useSession } from 'next-auth/react';
+import { Heart, History, Settings, LogOut, Key, Shield, LogIn, UserPlus, User } from 'lucide-react';
 
 export default function Header() {
   const router = useRouter();
-  const { setApiKey } = useAppStore();
+  const { data: session } = useSession();
+  const { setApiKey, resetUserData } = useAppStore();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    resetUserData();
     setApiKey('');
+    if (session) {
+      await signOut({ callbackUrl: '/setup' });
+      return;
+    }
     router.push('/setup');
   };
 
@@ -53,11 +60,37 @@ export default function Header() {
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm">
-                <Settings className="w-4 h-4" />
+              <Button variant="ghost" size="sm" className="gap-2">
+                {session?.user?.image ? (
+                  <img
+                    src={session.user.image}
+                    alt={session.user.name || 'User avatar'}
+                    className="h-6 w-6 rounded-full"
+                  />
+                ) : (
+                  <Settings className="w-4 h-4" />
+                )}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {session && (
+                <DropdownMenuItem disabled>
+                  <User className="w-4 h-4 mr-2" />
+                  {session.user?.name || session.user?.email || 'Signed in'}
+                </DropdownMenuItem>
+              )}
+              {!session && (
+                <>
+                  <DropdownMenuItem onClick={() => signIn('google')}>
+                    <LogIn className="w-4 h-4 mr-2" />
+                    Sign in with Google
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => signIn('google')}>
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Sign up with Google
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuItem onClick={() => router.push('/api-keys')}>
                 <Key className="w-4 h-4 mr-2" />
                 API Keys
@@ -66,10 +99,12 @@ export default function Header() {
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleLogout} className="text-red-600">
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-              </DropdownMenuItem>
+              {session && (
+                <DropdownMenuItem onClick={handleLogout} className="text-red-600">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Logout
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>

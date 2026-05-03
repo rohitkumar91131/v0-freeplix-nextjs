@@ -4,12 +4,14 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { initializeTMDBClient, getTMDBClient } from '@/lib/tmdb';
+import { signIn, useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export default function SetupPage() {
+  const { data: session } = useSession();
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -90,40 +92,59 @@ export default function SetupPage() {
           <CardDescription>Enter your TMDB API key to get started</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+          <div className="space-y-6">
             <div className="space-y-2">
-              <label htmlFor="apikey" className="block text-sm font-medium">
-                TMDB API Key
-              </label>
-              <Input
-                id="apikey"
-                type="password"
-                placeholder="Enter your TMDB API v3 key"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                disabled={loading}
-              />
-              <p className="text-xs text-muted-foreground">
-                Get your free API key at{' '}
-                <a
-                  href="https://www.themoviedb.org/settings/api"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:text-foreground"
-                >
-                  themoviedb.org
-                </a>
+              <p className="text-sm text-muted-foreground">
+                Optional: sign in to sync your watch history and likes.
               </p>
+              {session ? (
+                <Alert>
+                  <AlertDescription>
+                    Signed in as <span className="font-semibold">{session.user?.name || session.user?.email}</span>
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <Button onClick={() => signIn('google')} variant="outline" className="w-full">
+                  Continue with Google
+                </Button>
+              )}
             </div>
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? 'Setting up...' : 'Continue'}
-            </Button>
-          </form>
+
+            <form onSubmit={handleSubmit} className="space-y-4 border-t border-muted pt-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              <div className="space-y-2">
+                <label htmlFor="apikey" className="block text-sm font-medium">
+                  TMDB API Key
+                </label>
+                <Input
+                  id="apikey"
+                  type="password"
+                  placeholder="Enter your TMDB API v3 key"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  disabled={loading}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Get your free API key at{' '}
+                  <a
+                    href="https://www.themoviedb.org/settings/api"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-foreground"
+                  >
+                    themoviedb.org
+                  </a>
+                </p>
+              </div>
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? 'Setting up...' : 'Continue'}
+              </Button>
+            </form>
+          </div>
         </CardContent>
       </Card>
     </div>
