@@ -78,6 +78,7 @@ export function GroqRecommendations() {
         if (feedSettings.includePersonalized && seedItems.length > 0) {
           if (!tmdbClient) {
             setError('Failed to initialize TMDB client');
+            setLoading(false);
             return;
           }
 
@@ -115,6 +116,7 @@ export function GroqRecommendations() {
           const personalizedRecommendations = Array.from(personalizedMap.values()).slice(0, 12);
           if (personalizedRecommendations.length > 0) {
             setRecommendations(personalizedRecommendations);
+            setLoading(false);
             return;
           }
         }
@@ -155,16 +157,19 @@ export function GroqRecommendations() {
 
         if (aiRecommendations && aiRecommendations.length > 0) {
           setRecommendations(aiRecommendations);
+          setLoading(false);
           return;
         }
 
         if (!feedSettings.includeTrending) {
           setRecommendations([]);
+          setLoading(false);
           return;
         }
 
         if (!tmdbClient) {
           setError('Failed to initialize TMDB client');
+          setLoading(false);
           return;
         }
 
@@ -190,6 +195,7 @@ export function GroqRecommendations() {
               })),
             ];
             setRecommendations(trendingRecs);
+            setLoading(false);
             return;
           } catch (err) {
             console.error('[v0] Cache parse error:', err);
