@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -18,6 +19,7 @@ export default function Header() {
   const router = useRouter();
   const { data: session } = useSession();
   const { setApiKey, resetUserData } = useAppStore();
+  const [avatarError, setAvatarError] = useState(false);
 
   const handleLogout = async () => {
     resetUserData();
@@ -61,11 +63,12 @@ export default function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-2">
-                {session?.user?.image ? (
+                {session?.user?.image && !avatarError ? (
                   <img
                     src={session.user.image}
                     alt={session.user.name || 'User avatar'}
                     className="h-6 w-6 rounded-full"
+                    onError={() => setAvatarError(true)}
                   />
                 ) : (
                   <Settings className="w-4 h-4" />

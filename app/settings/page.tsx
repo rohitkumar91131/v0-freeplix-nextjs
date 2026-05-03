@@ -153,7 +153,7 @@ export default function SettingsPage() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Likes</p>
+                  <p className="text-sm text-muted-foreground">Favorites</p>
                   <p className="text-2xl font-bold">{favorites.length}</p>
                 </div>
                 <div>
@@ -198,7 +198,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-medium">Use likes</p>
-                  <p className="text-xs text-muted-foreground">Include favorites you have liked</p>
+                  <p className="text-xs text-muted-foreground">Include items you&apos;ve favorited</p>
                 </div>
                 <Switch
                   checked={feedSettings.includeFavorites}
