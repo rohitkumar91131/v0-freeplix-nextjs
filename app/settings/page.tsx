@@ -186,7 +186,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium">Use watch history</p>
+                  <p className="font-medium">Include watch history</p>
                   <p className="text-xs text-muted-foreground">
                     Include recently watched items for recommendations
                   </p>
@@ -199,7 +199,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium">Use likes</p>
+                  <p className="font-medium">Include favorites</p>
                   <p className="text-xs text-muted-foreground">Include items you've favorited</p>
                 </div>
                 <Switch

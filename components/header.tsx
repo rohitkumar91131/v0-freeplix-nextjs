@@ -66,7 +66,7 @@ export default function Header() {
                 {session?.user?.image && !hasAvatarLoadError ? (
                   <Image
                     src={session.user.image}
-                    alt={session.user.name || 'User avatar'}
+                    alt={session.user.name || session.user.email || 'User avatar'}
                     width={24}
                     height={24}
                     className="h-6 w-6 rounded-full"

@@ -323,7 +323,7 @@ export function GroqRecommendations() {
     return (
       <div className="text-center py-12 text-gray-400">
         <Lightbulb className="w-8 h-8 mx-auto mb-2 opacity-50" />
-        <p>No recommendations available yet. Watch or favorite some shows to get started!</p>
+        <p>No recommendations available. Update your feed settings or watch/like content to get started.</p>
       </div>
     );
   }
