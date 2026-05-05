@@ -17,12 +17,12 @@ export default function HistoryPage() {
   const { apiKey, watchHistory, removeFromWatchHistory } = useAppStore();
 
   useEffect(() => {
-    if (!apiKey) {
+    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
       router.push('/setup');
     }
   }, [apiKey, router]);
 
-  if (!apiKey) return null;
+  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
 
   const tmdbClient = getTMDBClient();
 

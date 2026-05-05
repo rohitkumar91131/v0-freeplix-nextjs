@@ -20,6 +20,14 @@ interface WatchHistoryItem {
   progress?: number;
 }
 
+interface AlreadyWatchedItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  addedAt: number;
+}
+
 interface FeedSettings {
   includePersonalized: boolean;
   includeAi: boolean;
@@ -48,6 +56,10 @@ interface AppStore {
   removeFromWatchHistory: (id: number, type: 'movie' | 'tv') => void;
   updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) => void;
   clearWatchHistory: () => void;
+  alreadyWatched: AlreadyWatchedItem[];
+  addToAlreadyWatched: (item: AlreadyWatchedItem) => void;
+  removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') => void;
+  isAlreadyWatched: (id: number, type: 'movie' | 'tv') => boolean;
   feedSettings: FeedSettings;
   updateFeedSettings: (settings: Partial<FeedSettings>) => void;
   resetUserData: () => void;
@@ -104,6 +116,24 @@ export const useAppStore = create<AppStore>()(
           ),
         })),
       clearWatchHistory: () => set({ watchHistory: [] }),
+      alreadyWatched: [],
+      addToAlreadyWatched: (item: AlreadyWatchedItem) =>
+        set((state) => {
+          const exists = state.alreadyWatched.some(
+            (w) => w.id === item.id && w.type === item.type
+          );
+          if (exists) return state;
+          return { alreadyWatched: [item, ...state.alreadyWatched] };
+        }),
+      removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') =>
+        set((state) => ({
+          alreadyWatched: state.alreadyWatched.filter(
+            (w) => !(w.id === id && w.type === type)
+          ),
+        })),
+      isAlreadyWatched: (id: number, type: 'movie' | 'tv') => {
+        return get().alreadyWatched.some((w) => w.id === id && w.type === type);
+      },
       feedSettings: { ...defaultFeedSettings },
       updateFeedSettings: (settings: Partial<FeedSettings>) =>
         set((state) => ({
@@ -113,6 +143,7 @@ export const useAppStore = create<AppStore>()(
         set({
           favorites: [],
           watchHistory: [],
+          alreadyWatched: [],
           feedSettings: { ...defaultFeedSettings },
         }),
     }),

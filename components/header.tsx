@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { signIn, signOut, useSession } from 'next-auth/react';
-import { Heart, History, Settings, LogOut, Key, Shield, LogIn, User } from 'lucide-react';
+import { Heart, History, Settings, LogOut, Key, Shield, LogIn, User, CheckCircle } from 'lucide-react';
 import AppleSearchBar from '@/components/apple-search-bar';
 
 interface HeaderProps {
@@ -72,6 +72,13 @@ export default function Header({ onSearch }: HeaderProps) {
           >
             <History className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">History</span>
+          </Link>
+          <Link
+            href="/?tab=watched"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white/60 hover:text-white hover:bg-white/8 transition-all duration-200 text-sm font-medium"
+          >
+            <CheckCircle className="w-4 h-4" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Watched</span>
           </Link>
           <Link
             href="/disclaimer"

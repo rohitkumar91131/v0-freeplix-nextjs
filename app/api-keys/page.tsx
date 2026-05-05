@@ -102,7 +102,17 @@ export default function ApiKeysPage() {
           </div>
 
           {/* Current TMDB Key Status */}
-          {tmdbKey && (
+          {process.env.NEXT_PUBLIC_TMDB_API_KEY ? (
+            <Card className="mb-8 p-6 border-l-4 border-l-green-500">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold text-green-600 mb-1">✓ TMDB API Key Configured</h3>
+                  <p className="text-sm text-gray-400">TMDB API key is set via server environment variable. No manual setup needed.</p>
+                </div>
+                <div className="text-2xl font-bold text-green-600">✓</div>
+              </div>
+            </Card>
+          ) : tmdbKey && (
             <Card className="mb-8 p-6 border-l-4 border-l-green-500">
               <div className="flex items-center justify-between">
                 <div>

@@ -11,8 +11,9 @@ import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
+import WatchedSection from '@/components/watched-section';
 
-type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
+type MediaType = 'movies' | 'tv' | 'all-movies' | 'search' | 'watched';
 
 function HomeContent() {
   const router = useRouter();
@@ -27,16 +28,25 @@ function HomeContent() {
 
   useEffect(() => {
     setHydrated(true);
+    // Set initial tab from URL param
+    const tab = searchParams.get('tab') as MediaType | null;
+    if (tab && ['movies', 'tv', 'all-movies', 'watched'].includes(tab)) {
+      setActiveTab(tab);
+    }
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    if (!apiKey) {
+
+    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+    const activeKey = envKey || apiKey;
+
+    if (!activeKey) {
       router.push('/setup');
       return;
     }
     if (!getTMDBClient()) {
-      initializeTMDBClient(apiKey);
+      initializeTMDBClient(activeKey);
     }
   }, [apiKey, router, hydrated]);
 
@@ -45,7 +55,9 @@ function HomeContent() {
     const q = searchParams.get('q') || '';
     setSearchQuery(q);
 
-    if (!q.trim() || !hydrated || !apiKey) return;
+    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+    const activeKey = envKey || apiKey;
+    if (!q.trim() || !hydrated || !activeKey) return;
 
     const runSearch = async () => {
       try {
@@ -76,7 +88,8 @@ function HomeContent() {
     return <div className="min-h-screen bg-background" />;
   }
 
-  if (!apiKey) {
+  const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  if (!envKey && !apiKey) {
     return null;
   }
 
@@ -112,6 +125,12 @@ function HomeContent() {
             >
               📺 Shows
             </TabsTrigger>
+            <TabsTrigger
+              value="watched"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              ✅ Watched
+            </TabsTrigger>
             {searchQuery && (
               <TabsTrigger
                 value="search"
@@ -132,6 +151,10 @@ function HomeContent() {
 
           <TabsContent value="tv">
             <AllShowsSection />
+          </TabsContent>
+
+          <TabsContent value="watched">
+            <WatchedSection />
           </TabsContent>
 
           {searchQuery && (

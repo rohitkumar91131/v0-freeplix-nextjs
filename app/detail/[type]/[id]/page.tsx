@@ -9,7 +9,7 @@ import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heart, Play, ArrowLeft } from 'lucide-react';
+import { Heart, Play, ArrowLeft, CheckCircle } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
@@ -19,11 +19,12 @@ export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const { apiKey } = useAppStore();
-  const { addFavorite, removeFavorite, isFavorite, addToWatchHistory } = useAppStore();
+  const { addFavorite, removeFavorite, isFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isFav, setIsFav] = useState(false);
+  const [isWatched, setIsWatched] = useState(false);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -40,7 +41,10 @@ export default function DetailPage() {
     // Wait for hydration before proceeding
     if (!hydrated) return;
 
-    if (!apiKey) {
+    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+    const activeKey = envKey || apiKey;
+
+    if (!activeKey) {
       router.push('/setup');
       return;
     }
@@ -52,7 +56,7 @@ export default function DetailPage() {
         // Initialize TMDB client if not already initialized
         let client = getTMDBClient();
         if (!client) {
-          client = initializeTMDBClient(apiKey);
+          client = initializeTMDBClient(activeKey);
         }
 
         if (!client) {
@@ -67,6 +71,7 @@ export default function DetailPage() {
 
         setItem(data);
         setIsFav(isFavorite(parseInt(params.id), params.type));
+        setIsWatched(isAlreadyWatched(parseInt(params.id), params.type));
         setError('');
       } catch (err: any) {
         console.error('[v0] Detail load error:', err.message, err.response?.data);
@@ -118,7 +123,7 @@ export default function DetailPage() {
     router.push(`/player/${params.type}/${params.id}`);
   };
 
-  if (!hydrated || !apiKey) return null;
+  if (!hydrated || (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey)) return null;
 
   if (loading) {
     return (
@@ -143,8 +148,9 @@ export default function DetailPage() {
   }
 
   let client = getTMDBClient();
-  if (!client && apiKey) {
-    client = initializeTMDBClient(apiKey);
+  if (!client) {
+    const activeKey = process.env.NEXT_PUBLIC_TMDB_API_KEY || apiKey;
+    if (activeKey) client = initializeTMDBClient(activeKey);
   }
   
   const title = 'title' in item ? item.title : item.name;
@@ -209,7 +215,7 @@ export default function DetailPage() {
                 </div>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <Button 
                   size="lg" 
                   onClick={handlePlayClick} 
@@ -230,6 +236,31 @@ export default function DetailPage() {
                     color={isFav ? '#ef4444' : 'currentColor'}
                   />
                   {isFav ? 'Favorited' : 'Add to Favorites'}
+                </Button>
+                <Button
+                  size="lg"
+                  variant={isWatched ? 'default' : 'outline'}
+                  onClick={() => {
+                    if (!item) return;
+                    const t = 'title' in item ? item.title : item.name;
+                    if (isWatched) {
+                      removeFromAlreadyWatched(item.id, params.type);
+                      setIsWatched(false);
+                    } else {
+                      addToAlreadyWatched({
+                        id: item.id,
+                        type: params.type,
+                        title: t,
+                        poster_path: item.poster_path,
+                        addedAt: Date.now(),
+                      });
+                      setIsWatched(true);
+                    }
+                  }}
+                  className={`gap-2 ${isWatched ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' : ''}`}
+                >
+                  <CheckCircle className="w-5 h-5" />
+                  {isWatched ? 'Already Watched' : 'Mark as Watched'}
                 </Button>
               </div>
 

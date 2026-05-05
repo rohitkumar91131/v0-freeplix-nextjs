@@ -28,7 +28,7 @@ type RecommendedMedia = (TMDBMovie | TMDBTVShow) & {
 type FilterType = 'all' | 'movies' | 'tv';
 
 export function GroqRecommendations() {
-  const { watchHistory, favorites, addFavorite, removeFavorite, isFavorite, feedSettings } = useAppStore();
+  const { watchHistory, favorites, alreadyWatched, addFavorite, removeFavorite, isFavorite, feedSettings } = useAppStore();
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [mediaDetails, setMediaDetails] = useState<Map<string, RecommendedMedia>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -67,10 +67,13 @@ export function GroqRecommendations() {
         const watchHistoryForSeeds = feedSettings.includeWatchHistory ? watchHistory : [];
         const favoritesForSeeds = feedSettings.includeFavorites ? favorites : [];
         const seenKeys = new Set(
-          [...watchHistoryForSeeds, ...favoritesForSeeds].map((item) => `${item.type}-${item.id}`)
+          [...watchHistoryForSeeds, ...favoritesForSeeds, ...alreadyWatched].map((item) => `${item.type}-${item.id}`)
         );
 
         const seedItems = [
+          ...alreadyWatched
+            .slice(0, 3)
+            .map((item) => ({ ...item, source: 'watched' as const })),
           ...watchHistoryForSeeds
             .slice(0, 3)
             .map((item) => ({ ...item, source: 'history' as const })),
@@ -99,7 +102,9 @@ export function GroqRecommendations() {
             if (result.status !== 'fulfilled') return;
             const seed = seedItems[index];
             const reason =
-              seed.source === 'history'
+              seed.source === 'watched'
+                ? `Because you watched ${seed.title}`
+                : seed.source === 'history'
                 ? `Because you watched ${seed.title}`
                 : `Because you liked ${seed.title}`;
 
@@ -240,7 +245,7 @@ export function GroqRecommendations() {
     };
 
     loadRecommendations();
-  }, [watchHistory, favorites, feedSettings]);
+  }, [watchHistory, favorites, alreadyWatched, feedSettings]);
 
   // Fetch full media details for recommendations
   useEffect(() => {
