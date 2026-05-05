@@ -151,7 +151,7 @@ function HomeContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center text-white/40 text-sm">Loading…</div>}>
       <HomeContent />
     </Suspense>
   );

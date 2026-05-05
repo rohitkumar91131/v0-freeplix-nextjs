@@ -8,6 +8,9 @@ import Image from 'next/image';
 
 type SuggestionItem = (TMDBMovie | TMDBTVShow) & { mediaType: 'movie' | 'tv' };
 
+/** Delay (ms) before focusing the input — gives the CSS expand animation time to start */
+const FOCUS_DELAY_MS = 60;
+
 interface AppleSearchBarProps {
   onSearchSubmit?: (query: string) => void;
 }
@@ -18,25 +21,27 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsError, setSuggestionsError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
   const openSearch = useCallback(() => {
     setIsOpen(true);
-    // Slight delay to let the animation start before focusing
-    setTimeout(() => inputRef.current?.focus(), 60);
+    setTimeout(() => inputRef.current?.focus(), FOCUS_DELAY_MS);
   }, []);
 
   const closeSearch = useCallback(() => {
     setIsOpen(false);
     setQuery('');
     setSuggestions([]);
+    setSuggestionsError(false);
   }, []);
 
-  // Fetch suggestions with debounce
+  // Fetch suggestions with 300 ms debounce
   useEffect(() => {
     clearTimeout(debounceRef.current);
+    setSuggestionsError(false);
 
     if (!isOpen || !query.trim()) {
       setSuggestions([]);
@@ -57,6 +62,7 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
         setSuggestions(combined);
       } catch {
         setSuggestions([]);
+        setSuggestionsError(true);
       } finally {
         setSuggestionsLoading(false);
       }
@@ -92,7 +98,10 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
   };
 
   const tmdbClient = getTMDBClient();
-  const showDropdown = isOpen && (suggestions.length > 0 || suggestionsLoading) && query.trim().length > 0;
+  const showDropdown =
+    isOpen &&
+    (suggestions.length > 0 || suggestionsLoading || suggestionsError) &&
+    query.trim().length > 0;
 
   return (
     <>
@@ -114,7 +123,7 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
         }`}
       >
         {!isOpen ? (
-          /* Collapsed: icon button */
+          /* Collapsed state: magnifying glass icon button */
           <button
             onClick={openSearch}
             aria-label="Open search"
@@ -123,10 +132,15 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
             <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </button>
         ) : (
-          /* Expanded: full search field */
+          /* Expanded state: full frosted-glass input */
           <form onSubmit={handleSubmit} className="apple-search-enter">
-            <div className="flex items-center gap-2.5 bg-white/10 rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg"
-              style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}
+            <div
+              className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg"
+              style={{
+                background: 'rgba(255,255,255,0.10)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+              }}
             >
               <Search className="w-4 h-4 text-white/50 shrink-0" strokeWidth={1.75} />
               <input
@@ -152,7 +166,8 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
               <button
                 type="button"
                 onClick={closeSearch}
-                className="flex-none text-[#007AFF] text-sm font-medium hover:opacity-80 transition-opacity pl-1"
+                className="flex-none text-sm font-medium hover:opacity-80 transition-opacity pl-1"
+                style={{ color: 'var(--apple-blue)' }}
               >
                 Cancel
               </button>
@@ -160,7 +175,8 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
 
             {/* ── Suggestions dropdown ─────────────────────── */}
             {showDropdown && (
-              <div className="apple-suggestions-enter absolute top-full left-0 right-0 mt-2 rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
+              <div
+                className="apple-suggestions-enter absolute top-full left-0 right-0 mt-2 rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
                 style={{
                   background: 'rgba(28,28,30,0.96)',
                   backdropFilter: 'blur(40px)',
@@ -170,72 +186,90 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
               >
                 {suggestionsLoading && (
                   <div className="flex items-center gap-2 px-4 py-3 text-white/40 text-sm">
-                    <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-[#007AFF] rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
                     Searching…
                   </div>
                 )}
-                {!suggestionsLoading && suggestions.map((item, idx) => {
-                  const title = 'title' in item ? item.title : item.name;
-                  const year = 'release_date' in item
-                    ? item.release_date?.slice(0, 4)
-                    : item.first_air_date?.slice(0, 4);
-                  const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w92');
+                {!suggestionsLoading && suggestionsError && (
+                  <div className="px-4 py-3 text-white/40 text-sm">
+                    Could not load suggestions. Press Enter to search.
+                  </div>
+                )}
+                {!suggestionsLoading && !suggestionsError &&
+                  suggestions.map((item, idx) => {
+                    const title = 'title' in item ? item.title : item.name;
+                    const year =
+                      'release_date' in item
+                        ? item.release_date?.slice(0, 4)
+                        : item.first_air_date?.slice(0, 4);
+                    const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w92');
 
-                  return (
-                    <button
-                      key={`${item.mediaType}-${item.id}`}
-                      type="button"
-                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
-                      style={{ borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}
-                      onClick={() => handleSuggestionClick(item)}
-                    >
-                      {/* Poster thumbnail */}
-                      <div className="flex-none w-8 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
-                        {imageUrl ? (
-                          <Image
-                            src={imageUrl}
-                            alt={title}
-                            width={32}
-                            height={48}
-                            className="object-cover w-full h-full"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-white/20">
-                            {item.mediaType === 'movie' ? (
-                              <Film className="w-4 h-4" strokeWidth={1.5} />
-                            ) : (
-                              <Tv className="w-4 h-4" strokeWidth={1.5} />
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Text */}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-white text-sm font-medium truncate group-hover:text-[#007AFF] transition-colors">
-                          {title}
-                        </p>
-                        <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
-                          <span>{item.mediaType === 'movie' ? 'Movie' : 'TV Show'}</span>
-                          {year && <><span className="opacity-40">·</span><span>{year}</span></>}
-                          <span className="opacity-40">·</span>
-                          <span>★ {item.vote_average.toFixed(1)}</span>
-                        </p>
-                      </div>
-
-                      {/* Type pill */}
-                      <span
-                        className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                    return (
+                      <button
+                        key={`${item.mediaType}-${item.id}`}
+                        type="button"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
                         style={{
-                          background: item.mediaType === 'movie' ? 'rgba(0,122,255,0.18)' : 'rgba(175,82,222,0.18)',
-                          color: item.mediaType === 'movie' ? '#007AFF' : '#AF52DE',
+                          borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
                         }}
+                        onClick={() => handleSuggestionClick(item)}
                       >
-                        {item.mediaType === 'movie' ? 'Film' : 'Series'}
-                      </span>
-                    </button>
-                  );
-                })}
+                        {/* Poster thumbnail */}
+                        <div className="flex-none w-8 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
+                          {imageUrl ? (
+                            <Image
+                              src={imageUrl}
+                              alt={title}
+                              width={32}
+                              height={48}
+                              className="object-cover w-full h-full"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white/20">
+                              {item.mediaType === 'movie' ? (
+                                <Film className="w-4 h-4" strokeWidth={1.5} />
+                              ) : (
+                                <Tv className="w-4 h-4" strokeWidth={1.5} />
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Text */}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white text-sm font-medium truncate group-hover:text-blue-400 transition-colors">
+                            {title}
+                          </p>
+                          <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
+                            <span>{item.mediaType === 'movie' ? 'Movie' : 'TV Show'}</span>
+                            {year && (
+                              <>
+                                <span className="opacity-40">·</span>
+                                <span>{year}</span>
+                              </>
+                            )}
+                            <span className="opacity-40">·</span>
+                            <span>★ {item.vote_average.toFixed(1)}</span>
+                          </p>
+                        </div>
+
+                        {/* Type pill */}
+                        <span
+                          className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{
+                            background:
+                              item.mediaType === 'movie'
+                                ? 'rgba(0,122,255,0.18)'
+                                : 'rgba(175,82,222,0.18)',
+                            color:
+                              item.mediaType === 'movie' ? 'var(--apple-blue)' : '#AF52DE',
+                          }}
+                        >
+                          {item.mediaType === 'movie' ? 'Film' : 'Series'}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             )}
           </form>
