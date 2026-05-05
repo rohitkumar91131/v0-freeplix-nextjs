@@ -20,6 +20,22 @@ interface WatchHistoryItem {
   progress?: number;
 }
 
+interface FeedSettings {
+  includePersonalized: boolean;
+  includeAi: boolean;
+  includeTrending: boolean;
+  includeWatchHistory: boolean;
+  includeFavorites: boolean;
+}
+
+const defaultFeedSettings: FeedSettings = {
+  includePersonalized: true,
+  includeAi: true,
+  includeTrending: true,
+  includeWatchHistory: true,
+  includeFavorites: true,
+};
+
 interface AppStore {
   apiKey: string;
   setApiKey: (key: string) => void;
@@ -31,6 +47,10 @@ interface AppStore {
   addToWatchHistory: (item: WatchHistoryItem) => void;
   removeFromWatchHistory: (id: number, type: 'movie' | 'tv') => void;
   updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) => void;
+  clearWatchHistory: () => void;
+  feedSettings: FeedSettings;
+  updateFeedSettings: (settings: Partial<FeedSettings>) => void;
+  resetUserData: () => void;
 }
 
 export const useAppStore = create<AppStore>()(
@@ -83,6 +103,18 @@ export const useAppStore = create<AppStore>()(
             h.id === id && h.type === type ? { ...h, progress } : h
           ),
         })),
+      clearWatchHistory: () => set({ watchHistory: [] }),
+      feedSettings: { ...defaultFeedSettings },
+      updateFeedSettings: (settings: Partial<FeedSettings>) =>
+        set((state) => ({
+          feedSettings: { ...state.feedSettings, ...settings },
+        })),
+      resetUserData: () =>
+        set({
+          favorites: [],
+          watchHistory: [],
+          feedSettings: { ...defaultFeedSettings },
+        }),
     }),
     {
       name: 'freeplix-store',
