@@ -1,30 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import SearchResults from '@/components/search-results';
 import AllMoviesSection from '@/components/all-movies-section';
 import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
-import AdvancedSearchFilters, { type SortType } from '@/components/advanced-search-filters';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
-type FilterType = 'all' | 'movies' | 'tv';
 
-export default function HomePage() {
+function HomeContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { apiKey } = useAppStore();
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchFilter, setSearchFilter] = useState<FilterType>('all');
-  const [sortBy, setSortBy] = useState<SortType>('popularity');
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -36,63 +31,49 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!hydrated) return;
-
     if (!apiKey) {
       router.push('/setup');
       return;
     }
-
-    // Initialize TMDB client if not already initialized
     if (!getTMDBClient()) {
       initializeTMDBClient(apiKey);
     }
   }, [apiKey, router, hydrated]);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
+  // Run search when URL ?q param changes
+  useEffect(() => {
+    const q = searchParams.get('q') || '';
+    setSearchQuery(q);
 
-    try {
-      setLoading(true);
-      setActiveTab('search');
-      const client = getTMDBClient();
-      if (!client) return;
+    if (!q.trim() || !hydrated || !apiKey) return;
 
-      const mediaType = searchFilter === 'all' ? 'all' : (searchFilter === 'movies' ? 'movie' : 'tv');
-      const results = await client.searchMulti(searchQuery, mediaType as 'movie' | 'tv' | 'all');
+    const runSearch = async () => {
+      try {
+        setLoading(true);
+        setActiveTab('search');
+        const client = getTMDBClient();
+        if (!client) return;
 
-      let combined = [...results.movies, ...results.tvShows];
-      
-      // Apply sorting
-      combined.sort((a, b) => {
-        if (sortBy === 'rating') {
-          return b.vote_average - a.vote_average;
-        } else if (sortBy === 'newest') {
-          const dateA = 'release_date' in a ? a.release_date : a.first_air_date;
-          const dateB = 'release_date' in b ? b.release_date : b.first_air_date;
-          return new Date(dateB || '').getTime() - new Date(dateA || '').getTime();
-        }
-        // popularity (default)
-        return 0;
-      });
+        const results = await client.searchMulti(q, 'all');
+        const combined = [...results.movies, ...results.tvShows];
+        setSearchResults(combined);
+        setError('');
+      } catch {
+        setError('Search failed. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-      setSearchResults(combined);
-      setError('');
-    } catch (err) {
-      setError('Search failed. Please try again.');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    runSearch();
+  }, [searchParams, hydrated, apiKey]);
 
-  const handleResetFilters = () => {
-    setSearchFilter('all');
-    setSortBy('popularity');
-  };
+  const handleSearch = useCallback((query: string) => {
+    router.push(`/?q=${encodeURIComponent(query)}`);
+  }, [router]);
 
   if (!hydrated) {
-    return <div className="min-h-screen bg-background"></div>;
+    return <div className="min-h-screen bg-background" />;
   }
 
   if (!apiKey) {
@@ -101,41 +82,44 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
-        <form onSubmit={handleSearch} className="mb-6">
-          <div className="flex gap-2 mb-4">
-            <Input
-              placeholder="Search movies or TV shows..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1"
-            />
-            <Button type="submit" disabled={loading}>
-              Search
-            </Button>
-          </div>
-          {searchQuery && (
-            <AdvancedSearchFilters
-              activeFilter={searchFilter}
-              sortBy={sortBy}
-              onFilterChange={setSearchFilter}
-              onSortChange={setSortBy}
-              onReset={handleResetFilters}
-            />
-          )}
-        </form>
+      <Header onSearch={handleSearch} />
 
+      <main className="container mx-auto px-4 py-8">
         {error && (
-          <div className="rounded-lg bg-red-50 p-4 text-red-800 mb-6">{error}</div>
+          <div className="rounded-2xl bg-red-500/10 border border-red-500/20 px-5 py-4 text-red-400 mb-6 text-sm">
+            {error}
+          </div>
         )}
 
+        {/* ── Apple-style segmented tabs ──────────────────── */}
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
-          <TabsList className="mb-6">
-            <TabsTrigger value="movies">AI Recommendations</TabsTrigger>
-            <TabsTrigger value="all-movies">All Movies</TabsTrigger>
-            <TabsTrigger value="tv">All Shows</TabsTrigger>
-            {searchQuery && <TabsTrigger value="search">Search Results</TabsTrigger>}
+          <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
+            <TabsTrigger
+              value="movies"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              ✦ For You
+            </TabsTrigger>
+            <TabsTrigger
+              value="all-movies"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              🎬 Movies
+            </TabsTrigger>
+            <TabsTrigger
+              value="tv"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              📺 Shows
+            </TabsTrigger>
+            {searchQuery && (
+              <TabsTrigger
+                value="search"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                🔍 Results
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="movies">
@@ -162,5 +146,13 @@ export default function HomePage() {
         </Tabs>
       </main>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <HomeContent />
+    </Suspense>
   );
 }
