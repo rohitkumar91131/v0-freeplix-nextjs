@@ -1,139 +1,217 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  forwardRef,
+  useImperativeHandle,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X, Film, Tv } from 'lucide-react';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import Image from 'next/image';
+import gsap from 'gsap';
 
 type SuggestionItem = (TMDBMovie | TMDBTVShow) & { mediaType: 'movie' | 'tv' };
 
-/** Delay (ms) before focusing the input — gives the CSS expand animation time to start */
-const FOCUS_DELAY_MS = 60;
+export interface AppleSearchBarHandle {
+  openSearch: () => void;
+  closeSearch: () => void;
+  isOpen: boolean;
+}
 
 interface AppleSearchBarProps {
   onSearchSubmit?: (query: string) => void;
+  /** Refs to elements in the parent (logo, nav links) that should fade out when search opens */
+  logoRef?: React.RefObject<HTMLElement | null>;
+  navLinksRef?: React.RefObject<HTMLElement | null>;
+  /** Overlay element ref so this component can drive it */
+  overlayRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) {
-  const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
-  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
-  const [suggestionsError, setSuggestionsError] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
+  function AppleSearchBar({ onSearchSubmit, logoRef, navLinksRef, overlayRef }, ref) {
+    const router = useRouter();
+    const [isOpen, setIsOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
+    const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+    const [suggestionsError, setSuggestionsError] = useState(false);
 
-  const openSearch = useCallback(() => {
-    setIsOpen(true);
-    setTimeout(() => inputRef.current?.focus(), FOCUS_DELAY_MS);
-  }, []);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    const searchIconBtnRef = useRef<HTMLButtonElement>(null);
+    const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const timelineRef = useRef<gsap.core.Timeline | null>(null);
+    // track whether the search is open to avoid double-calls
+    const isOpenRef = useRef(false);
 
-  const closeSearch = useCallback(() => {
-    setIsOpen(false);
-    setQuery('');
-    setSuggestions([]);
-    setSuggestionsError(false);
-  }, []);
+    // ── Build & play the open GSAP timeline ───────────────────────
+    const openSearch = useCallback(() => {
+      if (isOpenRef.current) return;
+      isOpenRef.current = true;
+      setIsOpen(true);
 
-  // Fetch suggestions with 300 ms debounce
-  useEffect(() => {
-    clearTimeout(debounceRef.current);
-    setSuggestionsError(false);
+      // Kill any in-progress timeline
+      timelineRef.current?.kill();
 
-    if (!isOpen || !query.trim()) {
-      setSuggestions([]);
-      return;
-    }
+      const tl = gsap.timeline({
+        defaults: { ease: 'power4.inOut' },
+        onComplete: () => {
+          inputRef.current?.focus();
+        },
+      });
+      timelineRef.current = tl;
 
-    debounceRef.current = setTimeout(async () => {
-      const client = getTMDBClient();
-      if (!client) return;
-
-      setSuggestionsLoading(true);
-      try {
-        const results = await client.searchMulti(query.trim(), 'all');
-        const combined: SuggestionItem[] = [
-          ...results.movies.slice(0, 4).map((m) => ({ ...m, mediaType: 'movie' as const })),
-          ...results.tvShows.slice(0, 4).map((t) => ({ ...t, mediaType: 'tv' as const })),
-        ].slice(0, 7);
-        setSuggestions(combined);
-      } catch {
-        setSuggestions([]);
-        setSuggestionsError(true);
-      } finally {
-        setSuggestionsLoading(false);
+      // Seq 1: fade out logo + nav links
+      const fadeTargets: HTMLElement[] = [];
+      if (logoRef?.current) fadeTargets.push(logoRef.current);
+      if (navLinksRef?.current) fadeTargets.push(navLinksRef.current);
+      if (fadeTargets.length) {
+        tl.to(fadeTargets, { opacity: 0, y: -6, duration: 0.22, stagger: 0.04 });
       }
-    }, 300);
 
-    return () => clearTimeout(debounceRef.current);
-  }, [query, isOpen]);
+      // Seq 2 (overlap): search icon fades out, form fades/expands in
+      tl.to(searchIconBtnRef.current, { opacity: 0, scale: 0.8, duration: 0.18 }, '-=0.1');
+      // The form is rendered only when isOpen=true; we animate it in next tick via useEffect
 
-  // Close on Escape key
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeSearch();
+      // Seq 3 (overlap): fade in blur overlay
+      if (overlayRef?.current) {
+        gsap.set(overlayRef.current, { display: 'block', opacity: 0 });
+        tl.to(overlayRef.current, { opacity: 1, duration: 0.28 }, '-=0.15');
+      }
+    }, [logoRef, navLinksRef, overlayRef]);
+
+    // Animate the form in after it mounts
+    useEffect(() => {
+      if (isOpen && formRef.current) {
+        gsap.fromTo(
+          formRef.current,
+          { opacity: 0, scaleX: 0.85, transformOrigin: 'right center' },
+          { opacity: 1, scaleX: 1, duration: 0.32, ease: 'power4.inOut' }
+        );
+      }
+    }, [isOpen]);
+
+    // ── Build & play the close GSAP timeline ──────────────────────
+    const closeSearch = useCallback(() => {
+      if (!isOpenRef.current) return;
+
+      timelineRef.current?.kill();
+
+      const tl = gsap.timeline({
+        defaults: { ease: 'power4.inOut' },
+        onComplete: () => {
+          isOpenRef.current = false;
+          setIsOpen(false);
+          setQuery('');
+          setSuggestions([]);
+          setSuggestionsError(false);
+          // restore logo/nav visibility instantly (GSAP cleaned up)
+          if (logoRef?.current) gsap.set(logoRef.current, { opacity: 1, y: 0 });
+          if (navLinksRef?.current) gsap.set(navLinksRef.current, { opacity: 1, y: 0 });
+          if (searchIconBtnRef.current) gsap.set(searchIconBtnRef.current, { opacity: 1, scale: 1 });
+          if (overlayRef?.current) gsap.set(overlayRef.current, { display: 'none', opacity: 0 });
+        },
+      });
+      timelineRef.current = tl;
+
+      // Shrink the form first
+      if (formRef.current) {
+        tl.to(formRef.current, { opacity: 0, scaleX: 0.85, transformOrigin: 'right center', duration: 0.22 });
+      }
+
+      // Fade out overlay
+      if (overlayRef?.current) {
+        tl.to(overlayRef.current, { opacity: 0, duration: 0.2 }, '-=0.1');
+      }
+
+      // Fade logo + nav back in
+      const fadeTargets: HTMLElement[] = [];
+      if (logoRef?.current) fadeTargets.push(logoRef.current);
+      if (navLinksRef?.current) fadeTargets.push(navLinksRef.current);
+      if (fadeTargets.length) {
+        tl.to(fadeTargets, { opacity: 1, y: 0, duration: 0.24, stagger: 0.05 }, '-=0.05');
+      }
+    }, [logoRef, navLinksRef, overlayRef]);
+
+    // Expose handle to parent
+    useImperativeHandle(ref, () => ({ openSearch, closeSearch, isOpen }), [openSearch, closeSearch, isOpen]);
+
+    // Fetch suggestions with 300 ms debounce
+    useEffect(() => {
+      clearTimeout(debounceRef.current);
+      setSuggestionsError(false);
+      if (!isOpen || !query.trim()) {
+        setSuggestions([]);
+        return;
+      }
+      debounceRef.current = setTimeout(async () => {
+        const client = getTMDBClient();
+        if (!client) return;
+        setSuggestionsLoading(true);
+        try {
+          const results = await client.searchMulti(query.trim(), 'all');
+          const combined: SuggestionItem[] = [
+            ...results.movies.slice(0, 4).map((m) => ({ ...m, mediaType: 'movie' as const })),
+            ...results.tvShows.slice(0, 4).map((t) => ({ ...t, mediaType: 'tv' as const })),
+          ].slice(0, 7);
+          setSuggestions(combined);
+        } catch {
+          setSuggestions([]);
+          setSuggestionsError(true);
+        } finally {
+          setSuggestionsLoading(false);
+        }
+      }, 300);
+      return () => clearTimeout(debounceRef.current);
+    }, [query, isOpen]);
+
+    // Close on Escape
+    useEffect(() => {
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSearch(); };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, [closeSearch]);
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = query.trim();
+      if (!trimmed) return;
+      if (onSearchSubmit) onSearchSubmit(trimmed);
+      else router.push(`/?q=${encodeURIComponent(trimmed)}`);
+      closeSearch();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [closeSearch]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    if (onSearchSubmit) {
-      onSearchSubmit(trimmed);
-    } else {
-      router.push(`/?q=${encodeURIComponent(trimmed)}`);
-    }
-    closeSearch();
-  };
+    const handleSuggestionClick = (item: SuggestionItem) => {
+      router.push(`/detail/${item.mediaType}/${item.id}`);
+      closeSearch();
+    };
 
-  const handleSuggestionClick = (item: SuggestionItem) => {
-    router.push(`/detail/${item.mediaType}/${item.id}`);
-    closeSearch();
-  };
+    const tmdbClient = getTMDBClient();
+    const showDropdown =
+      isOpen &&
+      (suggestions.length > 0 || suggestionsLoading || suggestionsError) &&
+      query.trim().length > 0;
 
-  const tmdbClient = getTMDBClient();
-  const showDropdown =
-    isOpen &&
-    (suggestions.length > 0 || suggestionsLoading || suggestionsError) &&
-    query.trim().length > 0;
+    return (
+      /* Search container — grows into available space when open */
+      <div className={`relative z-50 ${isOpen ? 'flex-1 min-w-0' : 'flex-none'}`}>
+        {/* Collapsed: magnifying-glass icon button */}
+        <button
+          ref={searchIconBtnRef}
+          onClick={openSearch}
+          aria-label="Open search"
+          className={`w-9 h-9 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors ${isOpen ? 'pointer-events-none absolute' : ''}`}
+        >
+          <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
+        </button>
 
-  return (
-    <>
-      {/* ── Frosted glass backdrop overlay ────────────────── */}
-      {isOpen && (
-        <div
-          className="apple-overlay-enter fixed inset-0 z-40 bg-black/50"
-          style={{ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}
-          onClick={closeSearch}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* ── Search container ───────────────────────────────── */}
-      <div
-        ref={containerRef}
-        className={`relative z-50 transition-all duration-300 ease-out ${
-          isOpen ? 'flex-1 min-w-0' : 'flex-none'
-        }`}
-      >
-        {!isOpen ? (
-          /* Collapsed state: magnifying glass icon button */
-          <button
-            onClick={openSearch}
-            aria-label="Open search"
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-all duration-200"
-          >
-            <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </button>
-        ) : (
-          /* Expanded state: full frosted-glass input */
-          <form onSubmit={handleSubmit} className="apple-search-enter">
+        {/* Expanded: full frosted-glass input */}
+        {isOpen && (
+          <form ref={formRef} onSubmit={handleSubmit}>
             <div
               className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg"
               style={{
@@ -173,14 +251,15 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
               </button>
             </div>
 
-            {/* ── Suggestions dropdown ─────────────────────── */}
+            {/* Suggestions dropdown */}
             {showDropdown && (
               <div
-                className="apple-suggestions-enter absolute top-full left-0 right-0 mt-2 rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
+                className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-hidden"
                 style={{
-                  background: 'rgba(28,28,30,0.96)',
+                  background: 'rgba(22,22,24,0.97)',
                   backdropFilter: 'blur(40px)',
                   WebkitBackdropFilter: 'blur(40px)',
+                  border: '1px solid rgba(255,255,255,0.08)',
                   zIndex: 60,
                 }}
               >
@@ -195,15 +274,15 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
                     Could not load suggestions. Press Enter to search.
                   </div>
                 )}
-                {!suggestionsLoading && !suggestionsError &&
+                {!suggestionsLoading &&
+                  !suggestionsError &&
                   suggestions.map((item, idx) => {
                     const title = 'title' in item ? item.title : item.name;
                     const year =
                       'release_date' in item
                         ? item.release_date?.slice(0, 4)
                         : item.first_air_date?.slice(0, 4);
-                    const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w92');
-
+                    const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
                     return (
                       <button
                         key={`${item.mediaType}-${item.id}`}
@@ -214,7 +293,6 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
                         }}
                         onClick={() => handleSuggestionClick(item)}
                       >
-                        {/* Poster thumbnail */}
                         <div className="flex-none w-8 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
                           {imageUrl ? (
                             <Image
@@ -234,8 +312,6 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
                             </div>
                           )}
                         </div>
-
-                        {/* Text */}
                         <div className="flex-1 min-w-0">
                           <p className="text-white text-sm font-medium truncate group-hover:text-blue-400 transition-colors">
                             {title}
@@ -252,8 +328,6 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
                             <span>★ {item.vote_average.toFixed(1)}</span>
                           </p>
                         </div>
-
-                        {/* Type pill */}
                         <span
                           className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
                           style={{
@@ -261,8 +335,7 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
                               item.mediaType === 'movie'
                                 ? 'rgba(0,122,255,0.18)'
                                 : 'rgba(175,82,222,0.18)',
-                            color:
-                              item.mediaType === 'movie' ? 'var(--apple-blue)' : '#AF52DE',
+                            color: item.mediaType === 'movie' ? 'var(--apple-blue)' : '#AF52DE',
                           }}
                         >
                           {item.mediaType === 'movie' ? 'Film' : 'Series'}
@@ -275,6 +348,8 @@ export default function AppleSearchBar({ onSearchSubmit }: AppleSearchBarProps) 
           </form>
         )}
       </div>
-    </>
-  );
-}
+    );
+  }
+);
+
+export default AppleSearchBar;

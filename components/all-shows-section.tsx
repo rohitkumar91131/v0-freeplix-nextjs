@@ -9,18 +9,19 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchPopularTVShows } from '@/lib/api';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { Button } from '@/components/ui/button';
-import { Heart } from 'lucide-react';
+import { Heart, CheckCircle } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
 
 export default function AllShowsSection() {
   const { isFavorite } = useAppStore();
-  const { addFavorite, removeFavorite } = useBackendActions();
+  const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useBackendActions();
 
   const [shows, setShows] = useState<TMDBTVShow[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
+  const [watchedIds, setWatchedIds] = useState<Set<number>>(new Set());
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
@@ -46,6 +47,13 @@ export default function AllShowsSection() {
           });
           return updated;
         });
+        setWatchedIds((prev) => {
+          const updated = new Set(prev);
+          results.forEach((s: TMDBTVShow) => {
+            if (isAlreadyWatched(s.id, 'tv')) updated.add(s.id);
+          });
+          return updated;
+        });
       }
     } catch (err) {
       console.error('[AllShowsSection] Failed to fetch shows:', err);
@@ -54,7 +62,7 @@ export default function AllShowsSection() {
       setInitialLoading(false);
       isFetching.current = false;
     }
-  }, [isFavorite]);
+  }, [isFavorite, isAlreadyWatched]);
 
   useEffect(() => {
     fetchShows(1);
@@ -87,6 +95,19 @@ export default function AllShowsSection() {
     }
   };
 
+  const handleWatchedClick = (e: React.MouseEvent, item: TMDBTVShow) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isWatched = watchedIds.has(item.id);
+    if (isWatched) {
+      removeFromAlreadyWatched(item.id, 'tv');
+      setWatchedIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
+    } else {
+      addToAlreadyWatched({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, addedAt: Date.now() });
+      setWatchedIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
   return (
     <>
       {initialLoading ? (
@@ -96,6 +117,7 @@ export default function AllShowsSection() {
           {shows.map((item) => {
             const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const isFav = favoriteIds.has(item.id);
+            const isWatched = watchedIds.has(item.id);
             const year = item.first_air_date?.slice(0, 4);
             return (
               <div key={`tv-${item.id}`} className="group h-full">
@@ -120,6 +142,16 @@ export default function AllShowsSection() {
                         onClick={(e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
                       >
                         <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
+                      </Button>
+                      {/* Watched Button */}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="absolute top-3 left-3 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
+                        title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
+                      >
+                        <CheckCircle className="w-5 h-5" fill={isWatched ? 'currentColor' : 'none'} color={isWatched ? '#22c55e' : 'white'} />
                       </Button>
                       <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1">
                         <span className="text-xs font-bold text-yellow-400">★</span>
