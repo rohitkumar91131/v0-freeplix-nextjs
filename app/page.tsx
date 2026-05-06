@@ -11,9 +11,8 @@ import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
-import WatchedSection from '@/components/watched-section';
 
-type MediaType = 'movies' | 'tv' | 'all-movies' | 'search' | 'watched';
+type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 
 function HomeContent() {
   const router = useRouter();
@@ -30,7 +29,7 @@ function HomeContent() {
     setHydrated(true);
     // Set initial tab from URL param
     const tab = searchParams.get('tab') as MediaType | null;
-    if (tab && ['movies', 'tv', 'all-movies', 'watched'].includes(tab)) {
+    if (tab && ['movies', 'tv', 'all-movies'].includes(tab)) {
       setActiveTab(tab);
     }
   }, []);
@@ -125,12 +124,6 @@ function HomeContent() {
             >
               📺 Shows
             </TabsTrigger>
-            <TabsTrigger
-              value="watched"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
-            >
-              ✅ Watched
-            </TabsTrigger>
             {searchQuery && (
               <TabsTrigger
                 value="search"
@@ -151,10 +144,6 @@ function HomeContent() {
 
           <TabsContent value="tv">
             <AllShowsSection />
-          </TabsContent>
-
-          <TabsContent value="watched">
-            <WatchedSection />
           </TabsContent>
 
           {searchQuery && (

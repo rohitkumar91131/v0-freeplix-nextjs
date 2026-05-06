@@ -10,16 +10,20 @@ export async function GET() {
     }
 
     const db = await getDb();
-    const user = await db.collection('users').findOne({ email: session.user.email });
+    const userId = session.user.email;
 
-    if (!user) {
-      return Response.json({ favorites: [], watchHistory: [], alreadyWatched: [] });
-    }
+    const [favDocs, historyDocs, watchedDocs] = await Promise.all([
+      db.collection('favorites').find({ userId }).toArray(),
+      db.collection('watchHistory').find({ userId }).sort({ watchedAt: -1 }).toArray(),
+      db.collection('alreadyWatched').find({ userId }).sort({ addedAt: -1 }).toArray(),
+    ]);
+
+    const strip = (arr: any[]) => arr.map(({ _id, userId: _uid, updatedAt: _u, ...rest }) => rest);
 
     return Response.json({
-      favorites: user.favorites || [],
-      watchHistory: user.watchHistory || [],
-      alreadyWatched: user.alreadyWatched || [],
+      favorites: strip(favDocs),
+      watchHistory: strip(historyDocs),
+      alreadyWatched: strip(watchedDocs),
     });
   } catch (error: any) {
     console.error('[freeplix] GET /api/user/data error:', error.message);
@@ -38,20 +42,34 @@ export async function POST(request: Request) {
     const { favorites, watchHistory, alreadyWatched } = body;
 
     const db = await getDb();
-    await db.collection('users').updateOne(
-      { email: session.user.email },
-      {
-        $set: {
-          email: session.user.email,
-          name: session.user.name,
-          favorites: favorites ?? [],
-          watchHistory: watchHistory ?? [],
-          alreadyWatched: alreadyWatched ?? [],
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
+    const userId = session.user.email;
+
+    await Promise.all([
+      (async () => {
+        await db.collection('favorites').deleteMany({ userId });
+        if (favorites?.length) {
+          await db.collection('favorites').insertMany(
+            favorites.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+          );
+        }
+      })(),
+      (async () => {
+        await db.collection('watchHistory').deleteMany({ userId });
+        if (watchHistory?.length) {
+          await db.collection('watchHistory').insertMany(
+            watchHistory.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+          );
+        }
+      })(),
+      (async () => {
+        await db.collection('alreadyWatched').deleteMany({ userId });
+        if (alreadyWatched?.length) {
+          await db.collection('alreadyWatched').insertMany(
+            alreadyWatched.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+          );
+        }
+      })(),
+    ]);
 
     return Response.json({ success: true });
   } catch (error: any) {
