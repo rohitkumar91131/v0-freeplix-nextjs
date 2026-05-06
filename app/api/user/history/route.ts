@@ -5,6 +5,7 @@ import { getDb } from '@/lib/mongodb';
 /**
  * POST /api/user/history
  * Body: { action: 'add' | 'remove' | 'clear', item?: WatchHistoryItem }
+ * Uses a dedicated `watchHistory` collection with `userId` as reference.
  */
 export async function POST(request: Request) {
   try {
@@ -19,39 +20,20 @@ export async function POST(request: Request) {
     }
 
     const db = await getDb();
-    const email = session.user.email;
+    const userId = session.user.email;
 
     if (action === 'add') {
       if (!item) return Response.json({ error: 'Missing item' }, { status: 400 });
-      // Remove existing entry for same id+type, then push to front
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $pull: { watchHistory: { id: item.id, type: item.type } } as any,
-          $set: { updatedAt: new Date() },
-        },
+      await db.collection('watchHistory').updateOne(
+        { userId, id: item.id, type: item.type },
+        { $set: { userId, ...item, updatedAt: new Date() } },
         { upsert: true }
-      );
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $push: { watchHistory: { $each: [item], $position: 0 } } as any,
-        }
       );
     } else if (action === 'remove') {
       if (!item) return Response.json({ error: 'Missing item' }, { status: 400 });
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $pull: { watchHistory: { id: item.id, type: item.type } } as any,
-          $set: { updatedAt: new Date() },
-        }
-      );
+      await db.collection('watchHistory').deleteOne({ userId, id: item.id, type: item.type });
     } else if (action === 'clear') {
-      await db.collection('users').updateOne(
-        { email },
-        { $set: { watchHistory: [], updatedAt: new Date() } }
-      );
+      await db.collection('watchHistory').deleteMany({ userId });
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
     }

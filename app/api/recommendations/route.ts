@@ -20,12 +20,12 @@ export async function POST(request: Request) {
     const recentWatches = watchHistory.slice(0, 5).map((item: any) => item.title).join(', ');
     const favList = favorites.slice(0, 5).map((item: any) => item.title).join(', ');
 
-    const prompt = `Based on the following watch history and favorite movies/TV shows, recommend 5 movies or TV shows that the user might enjoy. Provide recommendations in JSON format.
+    const prompt = `Based on the following watch history and favorite movies/TV shows, recommend 10 titles that the user might enjoy. The list must include BOTH movies and TV shows — include at least 4 movies and at least 4 TV shows; the remaining 2 can be either type. Provide recommendations in JSON format.
 
 Watch History (recent): ${recentWatches || 'None'}
 Favorites: ${favList || 'None'}
 
-Return a JSON array with exactly 5 recommendations. Each item should have:
+Return a JSON array with exactly 10 recommendations. Each item should have:
 - title (string): the movie or TV show title
 - type (string): "movie" or "tv"
 - reason (string): brief reason why they'd like it
@@ -34,6 +34,7 @@ Return a JSON array with exactly 5 recommendations. Each item should have:
 Example format:
 [
   {"title": "Inception", "type": "movie", "reason": "Mind-bending sci-fi like your watches", "id": 27205},
+  {"title": "Dark", "type": "tv", "reason": "Complex thriller similar to your favorites", "id": 70523},
   ...
 ]
 

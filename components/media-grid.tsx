@@ -3,12 +3,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
-import { useAppStore } from '@/lib/store';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Heart } from 'lucide-react';
+import { Heart, CheckCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
+import { useBackendActions } from '@/lib/hooks/useBackendActions';
 
 interface MediaGridProps {
   items: (TMDBMovie | TMDBTVShow)[];
@@ -17,9 +16,12 @@ interface MediaGridProps {
 
 export default function MediaGrid({ items, type }: MediaGridProps) {
   const tmdbClient = getTMDBClient();
-  const { addFavorite, removeFavorite, isFavorite } = useAppStore();
+  const { addFavorite, removeFavorite, isFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useBackendActions();
   const [favoriteIds, setFavoriteIds] = useState(
     new Set(items.filter((item) => isFavorite(item.id, type)).map((item) => item.id))
+  );
+  const [watchedIds, setWatchedIds] = useState(
+    new Set(items.filter((item) => isAlreadyWatched(item.id, type)).map((item) => item.id))
   );
 
   // Infinite scroll hook
@@ -53,6 +55,25 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
     }
   };
 
+  const handleWatchedClick = (e: React.MouseEvent, item: TMDBMovie | TMDBTVShow) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isWatched = watchedIds.has(item.id);
+    if (isWatched) {
+      removeFromAlreadyWatched(item.id, type);
+      setWatchedIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
+    } else {
+      addToAlreadyWatched({
+        id: item.id,
+        type,
+        title: 'title' in item ? item.title : item.name,
+        poster_path: item.poster_path,
+        addedAt: Date.now(),
+      });
+      setWatchedIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -60,6 +81,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         const title = 'title' in item ? item.title : item.name;
         const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
         const isFav = favoriteIds.has(item.id);
+        const isWatched = watchedIds.has(item.id);
         const year = 'release_date' in item ? item.release_date?.slice(0, 4) : item.first_air_date?.slice(0, 4);
 
         return (
@@ -108,6 +130,21 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
                       className="w-5 h-5"
                       fill={isFav ? 'currentColor' : 'none'}
                       color={isFav ? '#ef4444' : 'white'}
+                    />
+                  </Button>
+
+                  {/* Watched Button */}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute top-3 left-3 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                    onClick={(e) => handleWatchedClick(e, item)}
+                    title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
+                  >
+                    <CheckCircle
+                      className="w-5 h-5"
+                      fill={isWatched ? 'currentColor' : 'none'}
+                      color={isWatched ? '#22c55e' : 'white'}
                     />
                   </Button>
 

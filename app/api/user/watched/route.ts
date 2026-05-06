@@ -5,6 +5,7 @@ import { getDb } from '@/lib/mongodb';
 /**
  * POST /api/user/watched
  * Body: { action: 'add' | 'remove', item: AlreadyWatchedItem }
+ * Uses a dedicated `alreadyWatched` collection with `userId` as reference.
  */
 export async function POST(request: Request) {
   try {
@@ -19,26 +20,16 @@ export async function POST(request: Request) {
     }
 
     const db = await getDb();
-    const email = session.user.email;
+    const userId = session.user.email;
 
     if (action === 'add') {
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $addToSet: { alreadyWatched: item },
-          $setOnInsert: { email, favorites: [], watchHistory: [] },
-          $set: { updatedAt: new Date() },
-        },
+      await db.collection('alreadyWatched').updateOne(
+        { userId, id: item.id, type: item.type },
+        { $set: { userId, ...item, updatedAt: new Date() } },
         { upsert: true }
       );
     } else if (action === 'remove') {
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $pull: { alreadyWatched: { id: item.id, type: item.type } } as any,
-          $set: { updatedAt: new Date() },
-        }
-      );
+      await db.collection('alreadyWatched').deleteOne({ userId, id: item.id, type: item.type });
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
     }

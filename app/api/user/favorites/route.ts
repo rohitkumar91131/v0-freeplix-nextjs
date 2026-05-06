@@ -5,6 +5,7 @@ import { getDb } from '@/lib/mongodb';
 /**
  * POST /api/user/favorites
  * Body: { action: 'add' | 'remove', item: FavoriteItem }
+ * Uses a dedicated `favorites` collection with `userId` as reference.
  */
 export async function POST(request: Request) {
   try {
@@ -19,26 +20,16 @@ export async function POST(request: Request) {
     }
 
     const db = await getDb();
-    const email = session.user.email;
+    const userId = session.user.email;
 
     if (action === 'add') {
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $addToSet: { favorites: item },
-          $setOnInsert: { email, watchHistory: [], alreadyWatched: [] },
-          $set: { updatedAt: new Date() },
-        },
+      await db.collection('favorites').updateOne(
+        { userId, id: item.id, type: item.type },
+        { $set: { userId, ...item, updatedAt: new Date() } },
         { upsert: true }
       );
     } else if (action === 'remove') {
-      await db.collection('users').updateOne(
-        { email },
-        {
-          $pull: { favorites: { id: item.id, type: item.type } } as any,
-          $set: { updatedAt: new Date() },
-        }
-      );
+      await db.collection('favorites').deleteOne({ userId, id: item.id, type: item.type });
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
     }
