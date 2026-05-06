@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getTMDBClient } from '@/lib/tmdb';
+import { fetchSeasonDetails } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Play } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -38,13 +38,10 @@ export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorPro
       try {
         setLoading(true);
         setError('');
-        const client = getTMDBClient();
-        if (!client) return;
-
-        const seasonData = await client.getSeasonDetails(tvId, selectedSeason);
+        const seasonData = await fetchSeasonDetails(tvId, selectedSeason);
         setEpisodes(seasonData.episodes || []);
       } catch (err) {
-        console.error('[v0] Error loading episodes:', err);
+        console.error('[SeasonSelector] Error loading episodes:', err);
         setError('Failed to load episodes');
       } finally {
         setLoading(false);
@@ -60,7 +57,6 @@ export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorPro
 
   return (
     <div className="w-full">
-      {/* Season Selector */}
       <div className="mb-8">
         <h3 className="text-lg font-semibold mb-4">Select Season</h3>
         <div className="flex flex-wrap gap-2">
@@ -77,24 +73,18 @@ export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorPro
         </div>
       </div>
 
-      {/* Episodes List */}
       <div>
         <h3 className="text-lg font-semibold mb-4">Episodes</h3>
         {loading && <div className="text-center py-8">Loading episodes...</div>}
         {error && <div className="text-red-500 text-center py-8">{error}</div>}
-        
+
         {!loading && !error && episodes.length === 0 && (
-          <div className="text-center py-8 text-muted-foreground">
-            No episodes available
-          </div>
+          <div className="text-center py-8 text-muted-foreground">No episodes available</div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {episodes.map((episode) => (
-            <div
-              key={episode.episode_number}
-              className="border rounded-lg overflow-hidden bg-card hover:bg-card/80 transition"
-            >
+            <div key={episode.episode_number} className="border rounded-lg overflow-hidden bg-card hover:bg-card/80 transition">
               {episode.still_path && (
                 <img
                   src={`https://image.tmdb.org/t/p/w500${episode.still_path}`}
@@ -114,13 +104,7 @@ export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorPro
                     Aired: {new Date(episode.air_date).toLocaleDateString()}
                   </p>
                 )}
-                <Button
-                  onClick={() =>
-                    handlePlayEpisode(selectedSeason, episode.episode_number)
-                  }
-                  className="w-full gap-2"
-                  size="sm"
-                >
+                <Button onClick={() => handlePlayEpisode(selectedSeason, episode.episode_number)} className="w-full gap-2" size="sm">
                   <Play className="w-4 h-4" />
                   Play Episode
                 </Button>

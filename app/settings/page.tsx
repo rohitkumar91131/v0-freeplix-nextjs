@@ -20,6 +20,7 @@ export default function SettingsPage() {
     setApiKey,
     favorites,
     watchHistory,
+    alreadyWatched,
     clearWatchHistory,
     feedSettings,
     updateFeedSettings,
@@ -30,12 +31,12 @@ export default function SettingsPage() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (!apiKey) {
+    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
       router.push('/setup');
     }
   }, [apiKey, router]);
 
-  if (!apiKey) return null;
+  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
 
   const handleApiKeyUpdate = () => {
     if (!newApiKey.trim()) {
@@ -94,52 +95,62 @@ export default function SettingsPage() {
                 <Key className="w-5 h-5" />
                 API Configuration
               </CardTitle>
-              <CardDescription>Manage your TMDB API key</CardDescription>
+              <CardDescription>TMDB API key configuration</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Current API Key</label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type={showApiKey ? 'text' : 'password'}
-                    value={showApiKey ? apiKey : maskApiKey(apiKey)}
-                    readOnly
-                    className="bg-muted"
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowApiKey(!showApiKey)}
-                  >
-                    {showApiKey ? 'Hide' : 'Show'}
-                  </Button>
-                </div>
-              </div>
-
-              {!showApiKey && (
-                <div>
-                  <label className="block text-sm font-medium mb-2">Update API Key</label>
-                  <div className="flex gap-2">
-                    <Input
-                      type="password"
-                      placeholder="Enter new TMDB API key"
-                      value={newApiKey}
-                      onChange={(e) => setNewApiKey(e.target.value)}
-                    />
-                    <Button onClick={handleApiKeyUpdate}>Update</Button>
+              {process.env.NEXT_PUBLIC_TMDB_API_KEY ? (
+                <Alert>
+                  <AlertDescription>
+                    ✅ TMDB API key is configured from the server environment. No manual setup required.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Current API Key</label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type={showApiKey ? 'text' : 'password'}
+                        value={showApiKey ? apiKey : maskApiKey(apiKey)}
+                        readOnly
+                        className="bg-muted"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowApiKey(!showApiKey)}
+                      >
+                        {showApiKey ? 'Hide' : 'Show'}
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Get your free API key at{' '}
-                    <a
-                      href="https://www.themoviedb.org/settings/api"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline hover:text-foreground"
-                    >
-                      themoviedb.org
-                    </a>
-                  </p>
-                </div>
+
+                  {!showApiKey && (
+                    <div>
+                      <label className="block text-sm font-medium mb-2">Update API Key</label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="password"
+                          placeholder="Enter new TMDB API key"
+                          value={newApiKey}
+                          onChange={(e) => setNewApiKey(e.target.value)}
+                        />
+                        <Button onClick={handleApiKeyUpdate}>Update</Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Get your free API key at{' '}
+                        <a
+                          href="https://www.themoviedb.org/settings/api"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-foreground"
+                        >
+                          themoviedb.org
+                        </a>
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
@@ -151,7 +162,7 @@ export default function SettingsPage() {
               <CardDescription>Overview of your activity</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Favorites</p>
                   <p className="text-2xl font-bold">{favorites.length}</p>
@@ -159,6 +170,10 @@ export default function SettingsPage() {
                 <div>
                   <p className="text-sm text-muted-foreground">Watch History</p>
                   <p className="text-2xl font-bold">{watchHistory.length}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Already Watched</p>
+                  <p className="text-2xl font-bold">{alreadyWatched.length}</p>
                 </div>
               </div>
             </CardContent>

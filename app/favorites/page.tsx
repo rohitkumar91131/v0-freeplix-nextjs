@@ -16,12 +16,12 @@ export default function FavoritesPage() {
   const { apiKey, favorites, removeFavorite } = useAppStore();
 
   useEffect(() => {
-    if (!apiKey) {
+    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
       router.push('/setup');
     }
   }, [apiKey, router]);
 
-  if (!apiKey) return null;
+  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
 
   const tmdbClient = getTMDBClient();
 
