@@ -4,8 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import { fetchMovieDetails, fetchTVShowDetails } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
+import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,13 +16,14 @@ import { Heart, Play, ArrowLeft, CheckCircle } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
-import { getWatchPosition, setWatchPosition } from '@/lib/cookies';
+import { getWatchPosition } from '@/lib/cookies';
 
 export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
-  const { apiKey } = useAppStore();
-  const { addFavorite, removeFavorite, isFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useAppStore();
+  const { apiKey, isFavorite, isAlreadyWatched } = useAppStore();
+  const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched } = useBackendActions();
+
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,21 +34,15 @@ export default function DetailPage() {
 
   useEffect(() => {
     setHydrated(true);
-    // Load watch position from cookies
     const position = getWatchPosition(parseInt(params.id));
-    if (position) {
-      setWatchPositionState(position);
-    }
+    if (position) setWatchPositionState(position);
   }, [params.id]);
 
   useEffect(() => {
-    // Wait for hydration before proceeding
     if (!hydrated) return;
 
     const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    const activeKey = envKey || apiKey;
-
-    if (!activeKey) {
+    if (!envKey && !apiKey) {
       router.push('/setup');
       return;
     }
@@ -52,58 +50,33 @@ export default function DetailPage() {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        
-        // Initialize TMDB client if not already initialized
-        let client = getTMDBClient();
-        if (!client) {
-          client = initializeTMDBClient(activeKey);
-        }
-
-        if (!client) {
-          setError('Failed to initialize TMDB client.');
-          return;
-        }
-
-        const data =
-          params.type === 'movie'
-            ? await client.getMovieDetails(parseInt(params.id))
-            : await client.getTVShowDetails(parseInt(params.id));
+        const data = params.type === 'movie'
+          ? await fetchMovieDetails(parseInt(params.id))
+          : await fetchTVShowDetails(parseInt(params.id));
 
         setItem(data);
         setIsFav(isFavorite(parseInt(params.id), params.type));
         setIsWatched(isAlreadyWatched(parseInt(params.id), params.type));
         setError('');
       } catch (err: any) {
-        console.error('[v0] Detail load error:', err.message, err.response?.data);
-        const errorMsg = err.response?.data?.status_message || 'Failed to load details. Please try again.';
-        setError(errorMsg);
+        console.error('[freeplix] Detail load error:', err.message);
+        setError(err.message || 'Failed to load details. Please try again.');
       } finally {
         setLoading(false);
       }
     };
 
     loadDetails();
-    // Added 'hydrated' and removed 'isFavorite' to fix the skeleton bug and prevent infinite loops
-  }, [apiKey, params?.id, params?.type, router, hydrated]);
+  }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched]);
 
   const handleFavoriteClick = () => {
     if (!item) return;
-
     const title = 'title' in item ? item.title : item.name;
     const date = 'release_date' in item ? item.release_date : item.first_air_date;
-
     if (isFav) {
       removeFavorite(item.id, params.type);
     } else {
-      addFavorite({
-        id: item.id,
-        type: params.type,
-        title,
-        poster_path: item.poster_path,
-        overview: item.overview,
-        vote_average: item.vote_average,
-        date,
-      });
+      addFavorite({ id: item.id, type: params.type, title, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date });
     }
     setIsFav(!isFav);
   };
@@ -111,15 +84,7 @@ export default function DetailPage() {
   const handlePlayClick = () => {
     if (!item) return;
     const title = 'title' in item ? item.title : item.name;
-
-    addToWatchHistory({
-      id: item.id,
-      type: params.type,
-      title,
-      poster_path: item.poster_path,
-      watchedAt: Date.now(),
-    });
-
+    addToWatchHistory({ id: item.id, type: params.type, title, poster_path: item.poster_path, watchedAt: Date.now() });
     router.push(`/player/${params.type}/${params.id}`);
   };
 
@@ -129,9 +94,7 @@ export default function DetailPage() {
     return (
       <div className="min-h-screen bg-background">
         <Header />
-        <main className="container mx-auto px-4 py-8">
-          <SkeletonDetail />
-        </main>
+        <main className="container mx-auto px-4 py-8"><SkeletonDetail /></main>
       </div>
     );
   }
@@ -147,30 +110,18 @@ export default function DetailPage() {
     );
   }
 
-  let client = getTMDBClient();
-  if (!client) {
-    const activeKey = process.env.NEXT_PUBLIC_TMDB_API_KEY || apiKey;
-    if (activeKey) client = initializeTMDBClient(activeKey);
-  }
-  
   const title = 'title' in item ? item.title : item.name;
-  const backdropUrl = client?.getImageUrl(item.backdrop_path, 'w500');
-  const posterUrl = client?.getImageUrl(item.poster_path, 'w342');
+  const backdropUrl = getTMDBImageUrl(item.backdrop_path, 'w780');
+  const posterUrl = getTMDBImageUrl(item.poster_path, 'w342');
   const releaseYear = ('release_date' in item ? item.release_date : item.first_air_date)?.slice(0, 4);
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="w-full">
-        {/* Backdrop Image */}
         {backdropUrl && (
           <div className="relative h-[400px] w-full overflow-hidden">
-            <Image
-              src={backdropUrl}
-              alt={title}
-              fill
-              className="object-cover"
-            />
+            <Image src={backdropUrl} alt={title} fill className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
           </div>
         )}
@@ -178,30 +129,19 @@ export default function DetailPage() {
         <div className="container mx-auto px-4 -mt-32 relative z-10 pb-8">
           <Link href="/">
             <Button variant="ghost" size="sm" className="mb-6 gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              Back
+              <ArrowLeft className="w-4 h-4" /> Back
             </Button>
           </Link>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            {/* Poster */}
             <div className="md:col-span-1">
               {posterUrl ? (
-                <Image
-                  src={posterUrl}
-                  alt={title}
-                  width={300}
-                  height={450}
-                  className="rounded-lg shadow-lg w-full h-auto"
-                />
+                <Image src={posterUrl} alt={title} width={300} height={450} className="rounded-lg shadow-lg w-full h-auto" />
               ) : (
-                <div className="rounded-lg bg-muted w-full aspect-[2/3] flex items-center justify-center">
-                  No Image
-                </div>
+                <div className="rounded-lg bg-muted w-full aspect-[2/3] flex items-center justify-center">No Image</div>
               )}
             </div>
 
-            {/* Details */}
             <div className="md:col-span-3 space-y-6">
               <div>
                 <h1 className="text-4xl font-bold mb-2">{title}</h1>
@@ -209,32 +149,21 @@ export default function DetailPage() {
                   <span>{releaseYear}</span>
                   <span>★ {item.vote_average.toFixed(1)}/10</span>
                   {'runtime' in item && item.runtime && <span>{item.runtime} min</span>}
-                  {'number_of_seasons' in item && item.number_of_seasons && (
-                    <span>{item.number_of_seasons} Seasons</span>
-                  )}
+                  {'number_of_seasons' in item && item.number_of_seasons && <span>{item.number_of_seasons} Seasons</span>}
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <Button 
-                  size="lg" 
-                  onClick={handlePlayClick} 
+                <Button
+                  size="lg"
+                  onClick={handlePlayClick}
                   className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
                 >
                   <Play className="w-6 h-6 fill-white" />
                   {params.type === 'tv' && watchPosition ? `Resume from Season ${watchPosition.season}` : 'Play Now'}
                 </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  onClick={handleFavoriteClick}
-                  className="gap-2"
-                >
-                  <Heart
-                    className="w-5 h-5"
-                    fill={isFav ? 'currentColor' : 'none'}
-                    color={isFav ? '#ef4444' : 'currentColor'}
-                  />
+                <Button size="lg" variant="outline" onClick={handleFavoriteClick} className="gap-2">
+                  <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'currentColor'} />
                   {isFav ? 'Favorited' : 'Add to Favorites'}
                 </Button>
                 <Button
@@ -247,13 +176,7 @@ export default function DetailPage() {
                       removeFromAlreadyWatched(item.id, params.type);
                       setIsWatched(false);
                     } else {
-                      addToAlreadyWatched({
-                        id: item.id,
-                        type: params.type,
-                        title: t,
-                        poster_path: item.poster_path,
-                        addedAt: Date.now(),
-                      });
+                      addToAlreadyWatched({ id: item.id, type: params.type, title: t, poster_path: item.poster_path, addedAt: Date.now() });
                       setIsWatched(true);
                     }
                   }}
@@ -264,52 +187,38 @@ export default function DetailPage() {
                 </Button>
               </div>
 
-              {/* Overview */}
               <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Overview</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground leading-relaxed">{item.overview}</p>
-                </CardContent>
+                <CardHeader><CardTitle className="text-lg">Overview</CardTitle></CardHeader>
+                <CardContent><p className="text-muted-foreground leading-relaxed">{item.overview}</p></CardContent>
               </Card>
 
-              {/* Seasons and Episodes (for TV shows) */}
               {'number_of_seasons' in item && item.number_of_seasons && item.number_of_seasons > 0 && (
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Seasons & Episodes</CardTitle>
-                  </CardHeader>
+                  <CardHeader><CardTitle className="text-lg">Seasons & Episodes</CardTitle></CardHeader>
                   <CardContent>
-                    <SeasonSelector 
+                    <SeasonSelector
                       tvId={item.id}
-                      seasons={
-                        // Create season objects from number_of_seasons
-                        Array.from({ length: item.number_of_seasons }, (_, i) => ({
-                          season_number: i + 1,
-                          name: `Season ${i + 1}`,
-                          episode_count: 0,
-                          poster_path: null,
-                        }))
-                      }
+                      seasons={Array.from({ length: item.number_of_seasons }, (_, i) => ({
+                        season_number: i + 1,
+                        name: `Season ${i + 1}`,
+                        episode_count: 0,
+                        poster_path: null,
+                      }))}
                     />
                   </CardContent>
                 </Card>
               )}
 
-              {/* Cast */}
               {item.credits && item.credits.cast.length > 0 && (
                 <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Cast</CardTitle>
-                  </CardHeader>
+                  <CardHeader><CardTitle className="text-lg">Cast</CardTitle></CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       {item.credits.cast.slice(0, 8).map((actor) => (
                         <div key={actor.id} className="text-center">
                           {actor.profile_path && (
                             <Image
-                              src={client?.getImageUrl(actor.profile_path, 'w342') || ''}
+                              src={getTMDBImageUrl(actor.profile_path, 'w342') || ''}
                               alt={actor.name}
                               width={150}
                               height={225}

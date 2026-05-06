@@ -1,0 +1,101 @@
+/**
+ * Client-side helpers that call our backend API routes.
+ * All TMDB data flows through these — the TMDB API key never reaches the browser.
+ */
+
+// ── TMDB ──────────────────────────────────────────────────────────────────
+
+export async function fetchPopularMovies(page = 1) {
+  const res = await fetch(`/api/tmdb/movies/popular?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch popular movies');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchTrendingMovies(page = 1) {
+  const res = await fetch(`/api/tmdb/movies/trending?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch trending movies');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchMovieDetails(id: number) {
+  const res = await fetch(`/api/tmdb/movies/${id}`);
+  if (!res.ok) throw new Error('Failed to fetch movie details');
+  return res.json();
+}
+
+export async function fetchMovieRecommendations(id: number, page = 1) {
+  const res = await fetch(`/api/tmdb/movies/${id}/recommendations?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch movie recommendations');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchPopularTVShows(page = 1) {
+  const res = await fetch(`/api/tmdb/tv/popular?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch popular TV shows');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchTrendingTVShows(page = 1) {
+  const res = await fetch(`/api/tmdb/tv/trending?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch trending TV shows');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchTVShowDetails(id: number) {
+  const res = await fetch(`/api/tmdb/tv/${id}`);
+  if (!res.ok) throw new Error('Failed to fetch TV show details');
+  return res.json();
+}
+
+export async function fetchTVRecommendations(id: number, page = 1) {
+  const res = await fetch(`/api/tmdb/tv/${id}/recommendations?page=${page}`);
+  if (!res.ok) throw new Error('Failed to fetch TV recommendations');
+  return res.json() as Promise<{ results: any[]; page: number }>;
+}
+
+export async function fetchSeasonDetails(tvId: number, season: number) {
+  const res = await fetch(`/api/tmdb/tv/${tvId}/season/${season}`);
+  if (!res.ok) throw new Error('Failed to fetch season details');
+  return res.json();
+}
+
+export async function fetchSearch(query: string, type: 'all' | 'movie' | 'tv' = 'all', page = 1) {
+  const params = new URLSearchParams({ q: query, type, page: String(page) });
+  const res = await fetch(`/api/tmdb/search?${params}`);
+  if (!res.ok) throw new Error('Search failed');
+  return res.json() as Promise<{ movies: any[]; tvShows: any[] }>;
+}
+
+// ── User data ──────────────────────────────────────────────────────────────
+
+export async function apiFavorite(action: 'add' | 'remove', item: any) {
+  await fetch('/api/user/favorites', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, item }),
+  });
+}
+
+export async function apiHistory(action: 'add' | 'remove' | 'clear', item?: any) {
+  await fetch('/api/user/history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, item }),
+  });
+}
+
+export async function apiWatched(action: 'add' | 'remove', item: any) {
+  await fetch('/api/user/watched', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, item }),
+  });
+}
+
+export async function apiSaveSettings(feedSettings: any) {
+  await fetch('/api/user/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedSettings }),
+  });
+}
