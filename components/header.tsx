@@ -49,6 +49,7 @@ export default function Header({ onSearch }: HeaderProps) {
 
   const handleLogout = async () => {
     resetUserData();
+    if (!session) return;
     await signOut({ callbackUrl: '/' });
   };
 
