@@ -1,37 +1,16 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
-import { getTMDBClient } from '@/lib/tmdb';
 import Header from '@/components/header';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Heart, Trash2 } from 'lucide-react';
-import SetupScreen from '@/components/setup-screen';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 export default function FavoritesPage() {
-  const router = useRouter();
-  const { apiKey, favorites, removeFavorite } = useAppStore();
-
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.replace('/setup');
-    }
-  }, [apiKey, router]);
-
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-    return (
-      <SetupScreen
-        title="Unlock your favorites"
-        description="Add your TMDB API key before opening your saved favorites."
-      />
-    );
-  }
-
-  const tmdbClient = getTMDBClient();
+  const { favorites, removeFavorite } = useAppStore();
 
   if (favorites.length === 0) {
     return (
@@ -60,11 +39,11 @@ export default function FavoritesPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {favorites.map((item) => {
-            const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
 
             return (
               <div key={`${item.type}-${item.id}`} className="group">
-                <Link href={`/detail/${item.type}/${item.id}`}>
+                <Link href={`/detail/${item.type}/${item.id}`} className="block h-full">
                   <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
                     <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                       {imageUrl ? (

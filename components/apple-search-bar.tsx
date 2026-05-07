@@ -10,10 +10,12 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X, Film, Tv, History, Trash2 } from 'lucide-react';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import Image from 'next/image';
 import gsap from 'gsap';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
+import { fetchSearch } from '@/lib/api';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 type SuggestionItem = (TMDBMovie | TMDBTVShow) & { mediaType: 'movie' | 'tv' };
 
@@ -151,11 +153,9 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
         return;
       }
       debounceRef.current = setTimeout(async () => {
-        const client = getTMDBClient();
-        if (!client) return;
         setSuggestionsLoading(true);
         try {
-          const results = await client.searchMulti(query.trim(), 'all');
+          const results = await fetchSearch(query.trim(), 'all');
           const combined: SuggestionItem[] = [
             ...results.movies.slice(0, 4).map((m) => ({ ...m, mediaType: 'movie' as const })),
             ...results.tvShows.slice(0, 4).map((t) => ({ ...t, mediaType: 'tv' as const })),
@@ -193,7 +193,6 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       closeSearch();
     };
 
-    const tmdbClient = getTMDBClient();
     const showDropdown =
       isOpen &&
       (suggestions.length > 0 || suggestionsLoading || suggestionsError) &&
@@ -288,7 +287,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                       'release_date' in item
                         ? item.release_date?.slice(0, 4)
                         : item.first_air_date?.slice(0, 4);
-                    const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+                    const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
                     return (
                       <button
                         key={`${item.mediaType}-${item.id}`}

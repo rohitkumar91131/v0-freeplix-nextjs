@@ -1,18 +1,16 @@
 'use client';
 
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
-import { getTMDBClient } from '@/lib/tmdb';
 import Header from '@/components/header';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Bookmark, Trash2 } from 'lucide-react';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 export default function WatchlistPage() {
   const { watchlist, removeFromWatchlist } = useBackendActions();
-
-  const tmdbClient = getTMDBClient();
 
   if (watchlist.length === 0) {
     return (
@@ -41,11 +39,11 @@ export default function WatchlistPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {watchlist.map((item) => {
-            const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
 
             return (
               <div key={`${item.type}-${item.id}`} className="group">
-                <Link href={`/detail/${item.type}/${item.id}`}>
+                <Link href={`/detail/${item.type}/${item.id}`} className="block h-full">
                   <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
                     <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                       {imageUrl ? (

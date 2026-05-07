@@ -1,16 +1,15 @@
 'use client';
 
 import { useAppStore } from '@/lib/store';
-import { getTMDBClient } from '@/lib/tmdb';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 export default function WatchedSection() {
   const { alreadyWatched, removeFromAlreadyWatched } = useAppStore();
-  const tmdbClient = getTMDBClient();
 
   if (alreadyWatched.length === 0) {
     return (
@@ -38,7 +37,7 @@ export default function WatchedSection() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {alreadyWatched.map((item) => {
-          const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+          const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
           const timeAgo = (() => {
             try {
               return formatDistanceToNow(new Date(item.addedAt), { addSuffix: true });
@@ -49,7 +48,7 @@ export default function WatchedSection() {
 
           return (
             <div key={`${item.type}-${item.id}`} className="group relative">
-              <Link href={`/detail/${item.type}/${item.id}`}>
+              <Link href={`/detail/${item.type}/${item.id}`} className="block h-full">
                 <div className="relative rounded-xl overflow-hidden bg-gray-800 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-gray-700/50 hover:border-gray-600">
                   <div className="aspect-[2/3] relative overflow-hidden">
                     {imageUrl ? (

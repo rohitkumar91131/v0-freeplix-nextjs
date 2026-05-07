@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback, Suspense } from 'react';
+import { useEffect, useState, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppStore } from '@/lib/store';
-import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SearchResults from '@/components/search-results';
 import AllMoviesSection from '@/components/all-movies-section';
@@ -12,14 +11,13 @@ import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { useMainPageState } from '@/lib/hooks/useMainPageState';
-import SetupScreen from '@/components/setup-screen';
+import { fetchSearch } from '@/lib/api';
 
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { apiKey } = useAppStore();
   const { state: mainPageState, setState: setMainPageState } = useMainPageState();
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,6 +25,7 @@ function HomeContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
+  const restoredScrollRef = useRef<string | null>(null);
 
   useEffect(() => {
     setHydrated(true);
@@ -40,37 +39,18 @@ function HomeContent() {
     setActiveTab(mainPageState.activeTab === 'search' ? 'movies' : mainPageState.activeTab);
   }, [searchParams, mainPageState.activeTab]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-
-    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    const activeKey = envKey || apiKey;
-
-    if (!activeKey) {
-      return;
-    }
-    if (!getTMDBClient()) {
-      initializeTMDBClient(activeKey);
-    }
-  }, [apiKey, router, hydrated]);
-
   // Run search when URL ?q param changes
   useEffect(() => {
     const q = searchParams.get('q') || '';
     setSearchQuery(q);
 
-    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    const activeKey = envKey || apiKey;
-    if (!q.trim() || !hydrated || !activeKey) return;
+    if (!q.trim() || !hydrated) return;
 
     const runSearch = async () => {
       try {
         setLoading(true);
         setActiveTab('search');
-        const client = getTMDBClient();
-        if (!client) return;
-
-        const results = await client.searchMulti(q, 'all');
+        const results = await fetchSearch(q, 'all');
         const combined = [...results.movies, ...results.tvShows];
         setSearchResults(combined);
         setError('');
@@ -82,7 +62,7 @@ function HomeContent() {
     };
 
     runSearch();
-  }, [searchParams, hydrated, apiKey]);
+  }, [searchParams, hydrated]);
 
   const handleSearch = useCallback((query: string) => {
     router.push(`/?q=${encodeURIComponent(query)}`);
@@ -95,13 +75,22 @@ function HomeContent() {
   useEffect(() => {
     if (!hydrated) return;
     const q = searchParams.get('q');
-    if (q) return;
+    const restoreKey = q ? `search:${q}` : `tab:${mainPageState.activeTab}`;
+
+    if (q) {
+      restoredScrollRef.current = restoreKey;
+      return;
+    }
+
+    if (restoredScrollRef.current === restoreKey) return;
+    restoredScrollRef.current = restoreKey;
+
     if (mainPageState.scrollY > 0) {
       requestAnimationFrame(() => {
         window.scrollTo({ top: mainPageState.scrollY, behavior: 'auto' });
       });
     }
-  }, [hydrated, mainPageState.scrollY, searchParams]);
+  }, [hydrated, mainPageState.activeTab, mainPageState.scrollY, searchParams]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -114,11 +103,6 @@ function HomeContent() {
 
   if (!hydrated) {
     return <div className="min-h-screen bg-background" />;
-  }
-
-  const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  if (!envKey && !apiKey) {
-    return <SetupScreen />;
   }
 
   return (

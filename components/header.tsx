@@ -39,7 +39,7 @@ const NAV_LINKS: NavLink[] = [
 export default function Header({ onSearch }: HeaderProps) {
   const router = useRouter();
   const { data: session } = useSession();
-  const { setApiKey, resetUserData } = useAppStore();
+  const { resetUserData } = useAppStore();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
 
   // Refs forwarded to AppleSearchBar for GSAP animations
@@ -50,12 +50,11 @@ export default function Header({ onSearch }: HeaderProps) {
 
   const handleLogout = async () => {
     resetUserData();
-    setApiKey('');
     if (session) {
-      await signOut({ callbackUrl: '/setup' });
+      await signOut({ callbackUrl: '/' });
       return;
     }
-    router.push('/setup');
+    router.push('/');
   };
 
   return (

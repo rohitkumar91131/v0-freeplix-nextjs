@@ -142,10 +142,10 @@ export default function AllMoviesSection() {
             const isFav = favoriteIds.has(item.id);
             const isWatched = watchedIds.has(item.id);
             const inWatchlist = watchlistIds.has(item.id);
-            const year = item.release_date?.slice(0, 4);
-            return (
-              <div key={`movie-${item.id}`} className="group h-full">
-                <Link href={`/detail/movie/${item.id}`} className="h-full">
+              const year = item.release_date?.slice(0, 4);
+              return (
+                <div key={`movie-${item.id}`} className="group h-full">
+                  <Link href={`/detail/movie/${item.id}`} className="block h-full">
                   <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
                     <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                       {imageUrl ? (

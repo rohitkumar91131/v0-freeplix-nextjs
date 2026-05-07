@@ -1,24 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useAppStore } from '@/lib/store';
 import { signIn, signOut, useSession } from 'next-auth/react';
 import Header from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
-import { Trash2, Key, LogIn, LogOut, Sparkles } from 'lucide-react';
-import SetupScreen from '@/components/setup-screen';
+import { Trash2, LogIn, LogOut, Sparkles, Server } from 'lucide-react';
 
 export default function SettingsPage() {
-  const router = useRouter();
   const { data: session } = useSession();
   const {
-    apiKey,
-    setApiKey,
     favorites,
     watchHistory,
     alreadyWatched,
@@ -27,36 +21,7 @@ export default function SettingsPage() {
     updateFeedSettings,
     resetUserData,
   } = useAppStore();
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [newApiKey, setNewApiKey] = useState('');
   const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.replace('/setup');
-    }
-  }, [apiKey, router]);
-
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-    return (
-      <SetupScreen
-        title="Set up FreePlix settings"
-        description="Add your TMDB API key before opening settings."
-      />
-    );
-  }
-
-  const handleApiKeyUpdate = () => {
-    if (!newApiKey.trim()) {
-      setMessage('Please enter a valid API key');
-      return;
-    }
-    setApiKey(newApiKey);
-    setNewApiKey('');
-    setShowApiKey(false);
-    setMessage('API key updated successfully!');
-    setTimeout(() => setMessage(''), 3000);
-  };
 
   const handleClearHistory = () => {
     if (window.confirm('Are you sure you want to clear your watch history?')) {
@@ -69,18 +34,11 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     if (window.confirm('Are you sure you want to logout?')) {
       resetUserData();
-      setApiKey('');
       if (session) {
-        await signOut({ callbackUrl: '/setup' });
+        await signOut({ callbackUrl: '/' });
         return;
       }
-      router.push('/setup');
     }
-  };
-
-  const maskApiKey = (key: string) => {
-    if (key.length <= 8) return key;
-    return key.substring(0, 4) + '*'.repeat(key.length - 8) + key.substring(key.length - 4);
   };
 
   return (
@@ -96,70 +54,21 @@ export default function SettingsPage() {
         )}
 
         <div className="max-w-2xl space-y-6">
-          {/* API Key Section */}
+          {/* Service configuration */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Key className="w-5 h-5" />
-                API Configuration
+                <Server className="w-5 h-5" />
+                Service Configuration
               </CardTitle>
-              <CardDescription>TMDB API key configuration</CardDescription>
+              <CardDescription>Streaming data is configured securely on the server</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {process.env.NEXT_PUBLIC_TMDB_API_KEY ? (
-                <Alert>
-                  <AlertDescription>
-                    ✅ TMDB API key is configured from the server environment. No manual setup required.
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Current API Key</label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type={showApiKey ? 'text' : 'password'}
-                        value={showApiKey ? apiKey : maskApiKey(apiKey)}
-                        readOnly
-                        className="bg-muted"
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setShowApiKey(!showApiKey)}
-                      >
-                        {showApiKey ? 'Hide' : 'Show'}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {!showApiKey && (
-                    <div>
-                      <label className="block text-sm font-medium mb-2">Update API Key</label>
-                      <div className="flex gap-2">
-                        <Input
-                          type="password"
-                          placeholder="Enter new TMDB API key"
-                          value={newApiKey}
-                          onChange={(e) => setNewApiKey(e.target.value)}
-                        />
-                        <Button onClick={handleApiKeyUpdate}>Update</Button>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Get your free API key at{' '}
-                        <a
-                          href="https://www.themoviedb.org/settings/api"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline hover:text-foreground"
-                        >
-                          themoviedb.org
-                        </a>
-                      </p>
-                    </div>
-                  )}
-                </>
-              )}
+              <Alert>
+                <AlertDescription>
+                  TMDB access is now handled entirely through backend environment variables. This app no longer asks viewers to enter or manage API keys in the UI.
+                </AlertDescription>
+              </Alert>
             </CardContent>
           </Card>
 
@@ -298,9 +207,6 @@ export default function SettingsPage() {
                     <LogOut className="w-4 h-4 mr-2" />
                     Logout
                   </Button>
-                  <p className="text-xs text-muted-foreground">
-                    You&apos;ll be returned to the setup page and will need to enter your API key again
-                  </p>
                 </>
               ) : (
                 <Button onClick={() => signIn('google')} className="w-full">
