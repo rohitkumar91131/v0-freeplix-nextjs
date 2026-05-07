@@ -10,13 +10,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export default function LoginPage() {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   useEffect(() => {
-    if (session) {
+    if (status === 'authenticated') {
       router.replace('/');
     }
-  }, [session, router]);
+  }, [status, router]);
+
+  if (status === 'loading' || session) {
+    return <main className="min-h-screen bg-background" />;
+  }
 
   return (
     <main className="min-h-screen bg-background flex items-center justify-center px-4">
