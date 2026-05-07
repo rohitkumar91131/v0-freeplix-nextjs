@@ -2,6 +2,10 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/mongodb';
 
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * POST /api/user/search-history
  * Body: { action: 'add' | 'remove' | 'clear', query?: string }
@@ -27,7 +31,7 @@ export async function POST(request: Request) {
       if (!normalized) return Response.json({ error: 'Missing query' }, { status: 400 });
       await db.collection('searchHistory').deleteMany({
         userId,
-        query: { $regex: `^${normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+        query: { $regex: `^${escapeRegex(normalized)}$`, $options: 'i' },
       });
       await db.collection('searchHistory').insertOne({
         userId,
@@ -51,7 +55,7 @@ export async function POST(request: Request) {
       if (!normalized) return Response.json({ error: 'Missing query' }, { status: 400 });
       await db.collection('searchHistory').deleteMany({
         userId,
-        query: { $regex: `^${normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+        query: { $regex: `^${escapeRegex(normalized)}$`, $options: 'i' },
       });
     } else if (action === 'clear') {
       await db.collection('searchHistory').deleteMany({ userId });

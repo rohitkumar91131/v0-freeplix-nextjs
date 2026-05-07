@@ -35,6 +35,7 @@ function HomeContent() {
       setActiveTab(tab);
       return;
     }
+    // "search" tab is URL-driven via `?q=` and should not be restored without a query.
     setActiveTab(mainPageState.activeTab === 'search' ? 'movies' : mainPageState.activeTab);
   }, []);
 
@@ -100,7 +101,7 @@ function HomeContent() {
         window.scrollTo({ top: mainPageState.scrollY, behavior: 'auto' });
       });
     }
-  }, [hydrated]);
+  }, [hydrated, mainPageState.scrollY, searchParams]);
 
   useEffect(() => {
     if (!hydrated) return;

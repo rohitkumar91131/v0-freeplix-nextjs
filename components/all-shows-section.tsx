@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
 
+const WATCHED_BUTTON_OFFSET_CLASS = 'left-14';
+
 export default function AllShowsSection() {
   const { isFavorite } = useAppStore();
   const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched, addToWatchlist, removeFromWatchlist, isInWatchlist } = useBackendActions();
@@ -178,7 +180,7 @@ export default function AllShowsSection() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 left-14 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        className={`absolute top-3 ${WATCHED_BUTTON_OFFSET_CLASS} bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10`}
                         onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
                         title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
                       >
