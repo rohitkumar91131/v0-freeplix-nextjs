@@ -1,7 +1,6 @@
 'use client';
 
 import { useAppStore } from '@/lib/store';
-import { getTMDBClient } from '@/lib/tmdb';
 import Header from '@/components/header';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -9,11 +8,10 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Clock, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 export default function HistoryPage() {
   const { watchHistory, removeFromWatchHistory } = useAppStore();
-
-  const tmdbClient = getTMDBClient();
 
   const formatTimeAgo = (timestamp: number) => {
     try {
@@ -50,12 +48,12 @@ export default function HistoryPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {watchHistory.map((item) => {
-            const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const timeAgo = formatTimeAgo(item.watchedAt);
 
             return (
               <div key={`${item.type}-${item.id}`} className="group">
-                <Link href={`/player/${item.type}/${item.id}`}>
+                <Link href={`/player/${item.type}/${item.id}`} className="block h-full">
                   <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
                     <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                       {imageUrl ? (

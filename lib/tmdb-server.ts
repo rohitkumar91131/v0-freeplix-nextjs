@@ -1,15 +1,14 @@
 /**
  * Server-side TMDB client factory.
- * Uses TMDB_API_KEY (no NEXT_PUBLIC_ prefix) so the key is never sent to the browser.
- * Falls back to NEXT_PUBLIC_TMDB_API_KEY for backward compatibility.
+ * Uses TMDB_API_KEY so the key never reaches the browser.
  */
 import { TMDBClient } from './tmdb';
 
 export function getServerTMDBClient(): TMDBClient {
-  const apiKey = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+  const apiKey = process.env.TMDB_API_KEY;
   if (!apiKey) {
     throw new Error(
-      'TMDB API key not configured. Set TMDB_API_KEY (or NEXT_PUBLIC_TMDB_API_KEY) in your environment variables.'
+      'TMDB API key not configured. Set TMDB_API_KEY in your environment variables.'
     );
   }
   return new TMDBClient(apiKey);

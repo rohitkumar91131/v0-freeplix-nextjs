@@ -65,8 +65,6 @@ const defaultFeedSettings: FeedSettings = {
 };
 
 interface AppStore {
-  apiKey: string;
-  setApiKey: (key: string) => void;
   favorites: FavoriteItem[];
   addFavorite: (item: FavoriteItem) => void;
   removeFavorite: (id: number, type: 'movie' | 'tv') => void;
@@ -99,8 +97,6 @@ interface AppStore {
 export const useAppStore = create<AppStore>()(
   persist(
     (set, get) => ({
-      apiKey: '',
-      setApiKey: (key: string) => set({ apiKey: key }),
       favorites: [],
       addFavorite: (item: FavoriteItem) =>
         set((state) => {

@@ -76,10 +76,10 @@ export default function SearchResults({ results }: SearchResultsProps) {
           const title = 'title' in item ? item.title : item.name;
           const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
           const isFav = favoriteIds.has(item.id);
-          const inWatchlist = watchlistIds.has(item.id);
-          return (
-            <div key={`${type}-${item.id}`} className="group">
-              <Link href={`/detail/${type}/${item.id}`}>
+            const inWatchlist = watchlistIds.has(item.id);
+            return (
+              <div key={`${type}-${item.id}`} className="group">
+                <Link href={`/detail/${type}/${item.id}`} className="block h-full">
                 <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
                   <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                     {imageUrl ? (

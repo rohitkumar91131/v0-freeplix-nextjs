@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
 import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { useState } from 'react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
+import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 interface MediaGridProps {
   items: (TMDBMovie | TMDBTVShow)[];
@@ -15,7 +16,6 @@ interface MediaGridProps {
 }
 
 export default function MediaGrid({ items, type }: MediaGridProps) {
-  const tmdbClient = getTMDBClient();
   const { addFavorite, removeFavorite, isFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched, addToWatchlist, removeFromWatchlist, isInWatchlist } = useBackendActions();
   const [favoriteIds, setFavoriteIds] = useState(
     new Set(items.filter((item) => isFavorite(item.id, type)).map((item) => item.id))
@@ -101,7 +101,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {displayedItems.map((item) => {
         const title = 'title' in item ? item.title : item.name;
-        const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
+        const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
         const isFav = favoriteIds.has(item.id);
         const isWatched = watchedIds.has(item.id);
         const inWatchlist = watchlistIds.has(item.id);
@@ -109,7 +109,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
 
         return (
           <div key={`${type}-${item.id}`} className="group h-full">
-            <Link href={`/detail/${type}/${item.id}`} className="h-full">
+            <Link href={`/detail/${type}/${item.id}`} className="block h-full">
               <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
                 {/* Image Container */}
                 <div className="relative aspect-[2/3] overflow-hidden bg-black/40">

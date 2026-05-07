@@ -23,7 +23,7 @@ import { applyBrowserMetadata } from '@/lib/browser-metadata';
 export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
-  const { apiKey, isFavorite, isAlreadyWatched, isInWatchlist } = useAppStore();
+  const { isFavorite, isAlreadyWatched, isInWatchlist } = useAppStore();
   const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, addToWatchlist, removeFromWatchlist } = useBackendActions();
 
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
@@ -66,7 +66,7 @@ export default function DetailPage() {
     };
 
     loadDetails();
-  }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
+  }, [params?.id, params?.type, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
 
   useEffect(() => {
     if (!item) return;

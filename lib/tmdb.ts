@@ -54,11 +54,9 @@ interface TMDBTVShow {
 }
 
 class TMDBClient {
-  private apiKey: string;
   private client: AxiosInstance;
 
   constructor(apiKey: string) {
-    this.apiKey = apiKey;
     this.client = axios.create({
       baseURL: TMDB_BASE_URL,
       headers: {
@@ -180,17 +178,6 @@ class TMDBClient {
     if (!path) return null;
     return `${TMDB_IMAGE_BASE}/${size}${path}`;
   }
-}
-
-let tmdbClient: TMDBClient | null = null;
-
-export function initializeTMDBClient(apiKey: string) {
-  tmdbClient = new TMDBClient(apiKey);
-  return tmdbClient;
-}
-
-export function getTMDBClient() {
-  return tmdbClient;
 }
 
 export { TMDBClient, TMDBMovie, TMDBTVShow };

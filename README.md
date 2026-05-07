@@ -28,8 +28,8 @@ Open [http://localhost:3000](http://localhost:3000).
 Create a `.env.local` file in the project root:
 
 ```env
-# TMDB — Required (no longer entered by users; set here)
-NEXT_PUBLIC_TMDB_API_KEY=your_tmdb_api_v3_key
+# TMDB — Required (backend only)
+TMDB_API_KEY=your_tmdb_api_v3_key
 
 # MongoDB — Required for cloud data sync
 MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/freeplix
@@ -50,12 +50,12 @@ GROQ_API_KEY=your_groq_api_key
 
 | Key | Where to get it |
 |-----|----------------|
-| `NEXT_PUBLIC_TMDB_API_KEY` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) — free account required |
+| `TMDB_API_KEY` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) — free account required |
 | `MONGODB_URI` | [MongoDB Atlas](https://www.mongodb.com/atlas) — free tier available |
 | `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) |
 | `GOOGLE_CLIENT_ID/SECRET` | [Google Cloud Console](https://console.cloud.google.com/) |
 
-> **Note:** `NEXT_PUBLIC_TMDB_API_KEY` is the TMDB key that was previously entered manually by users. It is now set once in `.env.local` — users no longer need to enter it.
+> **Note:** `TMDB_API_KEY` stays on the server. Users are never asked to paste TMDB keys into the frontend.
 
 ## How Data is Saved
 

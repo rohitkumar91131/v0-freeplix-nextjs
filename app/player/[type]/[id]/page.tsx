@@ -1,24 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { getTMDBClient, initializeTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
-import { useAppStore } from '@/lib/store';
+import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { SkeletonPlayer } from '@/components/skeletons';
 import { setWatchPosition } from '@/lib/cookies';
+import { fetchMovieDetails, fetchTVShowDetails } from '@/lib/api';
 
 export default function PlayerPage() {
-  const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const searchParams = useSearchParams();
-  const { apiKey } = useAppStore();
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isPlaying, setIsPlaying] = useState(false);
 
   const season = searchParams.get('season');
   const episode = searchParams.get('episode');
@@ -37,20 +34,10 @@ export default function PlayerPage() {
     const loadDetails = async () => {
       try {
         setLoading(true);
-        let client = getTMDBClient();
-        if (!client) {
-          client = initializeTMDBClient(apiKey);
-        }
-
-        if (!client) {
-          setError('Failed to initialize player');
-          return;
-        }
-
         const data =
           params.type === 'movie'
-            ? await client.getMovieDetails(parseInt(params.id))
-            : await client.getTVShowDetails(parseInt(params.id));
+            ? await fetchMovieDetails(parseInt(params.id))
+            : await fetchTVShowDetails(parseInt(params.id));
 
         setItem(data);
         setError('');
@@ -63,7 +50,7 @@ export default function PlayerPage() {
     };
 
     loadDetails();
-  }, [apiKey, params?.id, params?.type, router]);
+  }, [params?.id, params?.type]);
 
   if (loading) {
     return <SkeletonPlayer />;
