@@ -37,7 +37,7 @@ function HomeContent() {
     }
     // "search" tab is URL-driven via `?q=` and should not be restored without a query.
     setActiveTab(mainPageState.activeTab === 'search' ? 'movies' : mainPageState.activeTab);
-  }, []);
+  }, [searchParams, mainPageState.activeTab]);
 
   useEffect(() => {
     if (!hydrated) return;
