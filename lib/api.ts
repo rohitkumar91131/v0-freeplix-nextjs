@@ -92,6 +92,22 @@ export async function apiWatched(action: 'add' | 'remove', item: any) {
   });
 }
 
+export async function apiWatchlist(action: 'add' | 'remove', item: any) {
+  await fetch('/api/user/watchlist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, item }),
+  });
+}
+
+export async function apiSearchHistory(action: 'add' | 'remove' | 'clear', query?: string) {
+  await fetch('/api/user/search-history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, query }),
+  });
+}
+
 export async function apiSaveSettings(feedSettings: any) {
   await fetch('/api/user/settings', {
     method: 'PUT',

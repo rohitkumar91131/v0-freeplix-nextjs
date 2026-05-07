@@ -8,7 +8,7 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Heart } from 'lucide-react';
+import { Heart, Bookmark } from 'lucide-react';
 import { useState } from 'react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
@@ -17,12 +17,19 @@ interface SearchResultsProps {
 }
 
 export default function SearchResults({ results }: SearchResultsProps) {
-  const { isFavorite } = useAppStore();
-  const { addFavorite, removeFavorite } = useBackendActions();
+  const { isFavorite, isInWatchlist } = useAppStore();
+  const { addFavorite, removeFavorite, addToWatchlist, removeFromWatchlist } = useBackendActions();
   const [favoriteIds, setFavoriteIds] = useState(
     new Set(
       results
         .filter((item) => isFavorite(item.id, 'title' in item ? 'movie' : 'tv'))
+        .map((item) => item.id)
+    )
+  );
+  const [watchlistIds, setWatchlistIds] = useState(
+    new Set(
+      results
+        .filter((item) => isInWatchlist(item.id, 'title' in item ? 'movie' : 'tv'))
         .map((item) => item.id)
     )
   );
@@ -38,6 +45,18 @@ export default function SearchResults({ results }: SearchResultsProps) {
     } else {
       addFavorite({ id: item.id, type, title: 'title' in item ? item.title : item.name, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date: 'release_date' in item ? item.release_date : item.first_air_date });
       setFavoriteIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
+  const handleWatchlistClick = (item: TMDBMovie | TMDBTVShow) => {
+    const type = 'title' in item ? 'movie' : 'tv';
+    const inWatchlist = watchlistIds.has(item.id);
+    if (inWatchlist) {
+      removeFromWatchlist(item.id, type);
+      setWatchlistIds((prev) => { const newSet = new Set(prev); newSet.delete(item.id); return newSet; });
+    } else {
+      addToWatchlist({ id: item.id, type, title: 'title' in item ? item.title : item.name, poster_path: item.poster_path, addedAt: Date.now() });
+      setWatchlistIds((prev) => new Set([...prev, item.id]));
     }
   };
 
@@ -57,6 +76,7 @@ export default function SearchResults({ results }: SearchResultsProps) {
           const title = 'title' in item ? item.title : item.name;
           const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
           const isFav = favoriteIds.has(item.id);
+          const inWatchlist = watchlistIds.has(item.id);
           return (
             <div key={`${type}-${item.id}`} className="group">
               <Link href={`/detail/${type}/${item.id}`}>
@@ -74,6 +94,14 @@ export default function SearchResults({ results }: SearchResultsProps) {
                       onClick={(e) => { e.preventDefault(); handleFavoriteClick(item); }}
                     >
                       <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="absolute top-2 left-2 bg-black/50 hover:bg-purple-600/80"
+                      onClick={(e) => { e.preventDefault(); handleWatchlistClick(item); }}
+                    >
+                      <Bookmark className="w-5 h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
                     </Button>
                   </div>
                   <div className="p-4 flex-1 flex flex-col gap-2">

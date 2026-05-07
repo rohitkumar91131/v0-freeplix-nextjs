@@ -28,6 +28,19 @@ interface AlreadyWatchedItem {
   addedAt: number;
 }
 
+interface WatchlistItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  addedAt: number;
+}
+
+interface SearchHistoryItem {
+  query: string;
+  searchedAt: number;
+}
+
 interface FeedSettings {
   includePersonalized: boolean;
   includeAi: boolean;
@@ -60,6 +73,14 @@ interface AppStore {
   addToAlreadyWatched: (item: AlreadyWatchedItem) => void;
   removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') => void;
   isAlreadyWatched: (id: number, type: 'movie' | 'tv') => boolean;
+  watchlist: WatchlistItem[];
+  addToWatchlist: (item: WatchlistItem) => void;
+  removeFromWatchlist: (id: number, type: 'movie' | 'tv') => void;
+  isInWatchlist: (id: number, type: 'movie' | 'tv') => boolean;
+  searchHistory: SearchHistoryItem[];
+  addSearchHistory: (query: string) => void;
+  removeSearchHistory: (query: string) => void;
+  clearSearchHistory: () => void;
   feedSettings: FeedSettings;
   updateFeedSettings: (settings: Partial<FeedSettings>) => void;
   resetUserData: () => void;
@@ -134,6 +155,44 @@ export const useAppStore = create<AppStore>()(
       isAlreadyWatched: (id: number, type: 'movie' | 'tv') => {
         return get().alreadyWatched.some((w) => w.id === id && w.type === type);
       },
+      watchlist: [],
+      addToWatchlist: (item: WatchlistItem) =>
+        set((state) => {
+          const exists = state.watchlist.some(
+            (w) => w.id === item.id && w.type === item.type
+          );
+          if (exists) return state;
+          return { watchlist: [item, ...state.watchlist] };
+        }),
+      removeFromWatchlist: (id: number, type: 'movie' | 'tv') =>
+        set((state) => ({
+          watchlist: state.watchlist.filter((w) => !(w.id === id && w.type === type)),
+        })),
+      isInWatchlist: (id: number, type: 'movie' | 'tv') => {
+        return get().watchlist.some((w) => w.id === id && w.type === type);
+      },
+      searchHistory: [],
+      addSearchHistory: (query: string) =>
+        set((state) => {
+          const normalizedQuery = query.trim();
+          if (!normalizedQuery) return state;
+          const withoutExisting = state.searchHistory.filter(
+            (item) => item.query.toLowerCase() !== normalizedQuery.toLowerCase()
+          );
+          return {
+            searchHistory: [
+              { query: normalizedQuery, searchedAt: Date.now() },
+              ...withoutExisting,
+            ].slice(0, 20),
+          };
+        }),
+      removeSearchHistory: (query: string) =>
+        set((state) => ({
+          searchHistory: state.searchHistory.filter(
+            (item) => item.query.toLowerCase() !== query.trim().toLowerCase()
+          ),
+        })),
+      clearSearchHistory: () => set({ searchHistory: [] }),
       feedSettings: { ...defaultFeedSettings },
       updateFeedSettings: (settings: Partial<FeedSettings>) =>
         set((state) => ({
@@ -144,6 +203,8 @@ export const useAppStore = create<AppStore>()(
           favorites: [],
           watchHistory: [],
           alreadyWatched: [],
+          watchlist: [],
+          searchHistory: [],
           feedSettings: { ...defaultFeedSettings },
         }),
     }),

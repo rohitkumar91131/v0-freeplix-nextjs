@@ -11,6 +11,7 @@ import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
+import { useMainPageState } from '@/lib/hooks/useMainPageState';
 
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 
@@ -18,6 +19,7 @@ function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { apiKey } = useAppStore();
+  const { state: mainPageState, setState: setMainPageState } = useMainPageState();
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
@@ -31,7 +33,9 @@ function HomeContent() {
     const tab = searchParams.get('tab') as MediaType | null;
     if (tab && ['movies', 'tv', 'all-movies'].includes(tab)) {
       setActiveTab(tab);
+      return;
     }
+    setActiveTab(mainPageState.activeTab === 'search' ? 'movies' : mainPageState.activeTab);
   }, []);
 
   useEffect(() => {
@@ -82,6 +86,30 @@ function HomeContent() {
   const handleSearch = useCallback((query: string) => {
     router.push(`/?q=${encodeURIComponent(query)}`);
   }, [router]);
+
+  useEffect(() => {
+    setMainPageState({ activeTab });
+  }, [activeTab, setMainPageState]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const q = searchParams.get('q');
+    if (q) return;
+    if (mainPageState.scrollY > 0) {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: mainPageState.scrollY, behavior: 'auto' });
+      });
+    }
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const handleScroll = () => {
+      setMainPageState({ scrollY: window.scrollY });
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [hydrated, setMainPageState]);
 
   if (!hydrated) {
     return <div className="min-h-screen bg-background" />;

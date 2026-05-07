@@ -6,7 +6,7 @@ import { useAppStore } from '@/lib/store';
 
 export function useMongoSync() {
   const { data: session, status } = useSession();
-  const { favorites, watchHistory, alreadyWatched, addFavorite, addToWatchHistory, addToAlreadyWatched } =
+  const { favorites, watchHistory, alreadyWatched, watchlist, searchHistory, addFavorite, addToWatchHistory, addToAlreadyWatched, addToWatchlist, addSearchHistory } =
     useAppStore();
   const loadedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,6 +52,23 @@ export function useMongoSync() {
           });
         }
 
+        if (data.watchlist?.length) {
+          data.watchlist.forEach((item: any) => {
+            if (!store.isInWatchlist(item.id, item.type)) {
+              addToWatchlist(item);
+            }
+          });
+        }
+
+        if (data.searchHistory?.length) {
+          data.searchHistory
+            .slice()
+            .reverse()
+            .forEach((item: any) => {
+              addSearchHistory(item.query);
+            });
+        }
+
         loadedRef.current = true;
       } catch (error) {
         console.error('[freeplix] Failed to load user data from MongoDB:', error);
@@ -59,7 +76,7 @@ export function useMongoSync() {
     };
 
     loadFromMongo();
-  }, [status, session?.user?.email, addFavorite, addToWatchHistory, addToAlreadyWatched]);
+  }, [status, session?.user?.email, addFavorite, addToWatchHistory, addToAlreadyWatched, addToWatchlist, addSearchHistory]);
 
   // Save data to MongoDB whenever it changes (debounced, only when logged in)
   useEffect(() => {
@@ -74,7 +91,7 @@ export function useMongoSync() {
         await fetch('/api/user/data', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ favorites, watchHistory, alreadyWatched }),
+          body: JSON.stringify({ favorites, watchHistory, alreadyWatched, watchlist, searchHistory }),
         });
       } catch (error) {
         console.error('[freeplix] Failed to save user data to MongoDB:', error);
@@ -84,5 +101,5 @@ export function useMongoSync() {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [favorites, watchHistory, alreadyWatched, status]);
+  }, [favorites, watchHistory, alreadyWatched, watchlist, searchHistory, status]);
 }

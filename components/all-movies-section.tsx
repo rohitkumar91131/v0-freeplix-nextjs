@@ -9,12 +9,12 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchPopularMovies } from '@/lib/api';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle } from 'lucide-react';
+import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
 
 export default function AllMoviesSection() {
   const { isFavorite } = useAppStore();
-  const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useBackendActions();
+  const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched, addToWatchlist, removeFromWatchlist, isInWatchlist } = useBackendActions();
 
   const [movies, setMovies] = useState<TMDBMovie[]>([]);
   const [hasMore, setHasMore] = useState(true);
@@ -22,6 +22,7 @@ export default function AllMoviesSection() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
   const [watchedIds, setWatchedIds] = useState<Set<number>>(new Set());
+  const [watchlistIds, setWatchlistIds] = useState<Set<number>>(new Set());
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
@@ -54,6 +55,13 @@ export default function AllMoviesSection() {
           });
           return updated;
         });
+        setWatchlistIds((prev) => {
+          const updated = new Set(prev);
+          results.forEach((m: TMDBMovie) => {
+            if (isInWatchlist(m.id, 'movie')) updated.add(m.id);
+          });
+          return updated;
+        });
       }
     } catch (err) {
       console.error('[AllMoviesSection] Failed to fetch movies:', err);
@@ -62,7 +70,7 @@ export default function AllMoviesSection() {
       setInitialLoading(false);
       isFetching.current = false;
     }
-  }, [isFavorite, isAlreadyWatched]);
+  }, [isFavorite, isAlreadyWatched, isInWatchlist]);
 
   useEffect(() => {
     fetchMovies(1);
@@ -108,6 +116,19 @@ export default function AllMoviesSection() {
     }
   };
 
+  const handleWatchlistClick = (e: React.MouseEvent, item: TMDBMovie) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const inWatchlist = watchlistIds.has(item.id);
+    if (inWatchlist) {
+      removeFromWatchlist(item.id, 'movie');
+      setWatchlistIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
+    } else {
+      addToWatchlist({ id: item.id, type: 'movie', title: item.title, poster_path: item.poster_path, addedAt: Date.now() });
+      setWatchlistIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
   return (
     <>
       {initialLoading ? (
@@ -118,6 +139,7 @@ export default function AllMoviesSection() {
             const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const isFav = favoriteIds.has(item.id);
             const isWatched = watchedIds.has(item.id);
+            const inWatchlist = watchlistIds.has(item.id);
             const year = item.release_date?.slice(0, 4);
             return (
               <div key={`movie-${item.id}`} className="group h-full">
@@ -143,11 +165,20 @@ export default function AllMoviesSection() {
                       >
                         <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
                       </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="absolute top-3 left-3 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        onClick={(e: React.MouseEvent) => handleWatchlistClick(e, item)}
+                        title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                      >
+                        <Bookmark className="w-5 h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
+                      </Button>
                       {/* Watched Button */}
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 left-3 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        className="absolute top-3 left-14 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
                         onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
                         title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
                       >
