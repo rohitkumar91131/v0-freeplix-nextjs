@@ -9,10 +9,11 @@ import {
   useImperativeHandle,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, X, Film, Tv } from 'lucide-react';
+import { Search, X, Film, Tv, History, Trash2 } from 'lucide-react';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import Image from 'next/image';
 import gsap from 'gsap';
+import { useBackendActions } from '@/lib/hooks/useBackendActions';
 
 type SuggestionItem = (TMDBMovie | TMDBTVShow) & { mediaType: 'movie' | 'tv' };
 
@@ -34,6 +35,7 @@ interface AppleSearchBarProps {
 const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
   function AppleSearchBar({ onSearchSubmit, logoRef, navLinksRef, overlayRef }, ref) {
     const router = useRouter();
+    const { searchHistory, addSearchHistory, removeSearchHistory, clearSearchHistory } = useBackendActions();
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
@@ -180,6 +182,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       e.preventDefault();
       const trimmed = query.trim();
       if (!trimmed) return;
+      addSearchHistory(trimmed);
       if (onSearchSubmit) onSearchSubmit(trimmed);
       else router.push(`/?q=${encodeURIComponent(trimmed)}`);
       closeSearch();
@@ -195,6 +198,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       isOpen &&
       (suggestions.length > 0 || suggestionsLoading || suggestionsError) &&
       query.trim().length > 0;
+    const showHistoryDropdown = isOpen && !query.trim() && searchHistory.length > 0;
 
     return (
       /* Search container — grows into available space when open */
@@ -343,6 +347,57 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                       </button>
                     );
                   })}
+              </div>
+            )}
+
+            {showHistoryDropdown && (
+              <div
+                className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-hidden"
+                style={{
+                  background: 'rgba(22,22,24,0.97)',
+                  backdropFilter: 'blur(40px)',
+                  WebkitBackdropFilter: 'blur(40px)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  zIndex: 60,
+                }}
+              >
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+                  <div className="text-white/60 text-xs font-medium">Recent searches</div>
+                  <button
+                    type="button"
+                    onClick={clearSearchHistory}
+                    className="text-white/45 hover:text-white/80 text-xs"
+                  >
+                    Clear all
+                  </button>
+                </div>
+                {searchHistory.map((item, idx) => (
+                  <div
+                    key={`${item.query}-${idx}`}
+                    className="flex items-center border-t border-white/6 first:border-t-0"
+                  >
+                    <button
+                      type="button"
+                      className="flex-1 flex items-center gap-2.5 px-4 py-2.5 hover:bg-white/6 transition-colors text-left"
+                      onClick={() => {
+                        addSearchHistory(item.query);
+                        if (onSearchSubmit) onSearchSubmit(item.query);
+                        else router.push(`/?q=${encodeURIComponent(item.query)}`);
+                        closeSearch();
+                      }}
+                    >
+                      <History className="w-3.5 h-3.5 text-white/35 shrink-0" />
+                      <span className="text-sm text-white/80 truncate">{item.query}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 text-white/35 hover:text-red-400"
+                      onClick={() => removeSearchHistory(item.query)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </form>

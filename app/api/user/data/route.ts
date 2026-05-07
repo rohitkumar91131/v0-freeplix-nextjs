@@ -12,10 +12,12 @@ export async function GET() {
     const db = await getDb();
     const userId = session.user.email;
 
-    const [favDocs, historyDocs, watchedDocs] = await Promise.all([
+    const [favDocs, historyDocs, watchedDocs, watchlistDocs, searchHistoryDocs] = await Promise.all([
       db.collection('favorites').find({ userId }).toArray(),
       db.collection('watchHistory').find({ userId }).sort({ watchedAt: -1 }).toArray(),
       db.collection('alreadyWatched').find({ userId }).sort({ addedAt: -1 }).toArray(),
+      db.collection('watchlist').find({ userId }).sort({ addedAt: -1 }).toArray(),
+      db.collection('searchHistory').find({ userId }).sort({ searchedAt: -1 }).toArray(),
     ]);
 
     const strip = (arr: any[]) => arr.map(({ _id, userId: _uid, updatedAt: _u, ...rest }) => rest);
@@ -24,6 +26,8 @@ export async function GET() {
       favorites: strip(favDocs),
       watchHistory: strip(historyDocs),
       alreadyWatched: strip(watchedDocs),
+      watchlist: strip(watchlistDocs),
+      searchHistory: strip(searchHistoryDocs),
     });
   } catch (error: any) {
     console.error('[freeplix] GET /api/user/data error:', error.message);
@@ -39,7 +43,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { favorites, watchHistory, alreadyWatched } = body;
+    const { favorites, watchHistory, alreadyWatched, watchlist, searchHistory } = body;
 
     const db = await getDb();
     const userId = session.user.email;
@@ -66,6 +70,22 @@ export async function POST(request: Request) {
         if (alreadyWatched?.length) {
           await db.collection('alreadyWatched').insertMany(
             alreadyWatched.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+          );
+        }
+      })(),
+      (async () => {
+        await db.collection('watchlist').deleteMany({ userId });
+        if (watchlist?.length) {
+          await db.collection('watchlist').insertMany(
+            watchlist.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+          );
+        }
+      })(),
+      (async () => {
+        await db.collection('searchHistory').deleteMany({ userId });
+        if (searchHistory?.length) {
+          await db.collection('searchHistory').insertMany(
+            searchHistory.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
           );
         }
       })(),

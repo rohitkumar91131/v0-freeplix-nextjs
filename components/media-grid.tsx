@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getTMDBClient, TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle } from 'lucide-react';
+import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { useState } from 'react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
@@ -16,12 +16,15 @@ interface MediaGridProps {
 
 export default function MediaGrid({ items, type }: MediaGridProps) {
   const tmdbClient = getTMDBClient();
-  const { addFavorite, removeFavorite, isFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useBackendActions();
+  const { addFavorite, removeFavorite, isFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched, addToWatchlist, removeFromWatchlist, isInWatchlist } = useBackendActions();
   const [favoriteIds, setFavoriteIds] = useState(
     new Set(items.filter((item) => isFavorite(item.id, type)).map((item) => item.id))
   );
   const [watchedIds, setWatchedIds] = useState(
     new Set(items.filter((item) => isAlreadyWatched(item.id, type)).map((item) => item.id))
+  );
+  const [watchlistIds, setWatchlistIds] = useState(
+    new Set(items.filter((item) => isInWatchlist(item.id, type)).map((item) => item.id))
   );
 
   // Infinite scroll hook
@@ -74,6 +77,25 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
     }
   };
 
+  const handleWatchlistClick = (e: React.MouseEvent, item: TMDBMovie | TMDBTVShow) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const inWatchlist = watchlistIds.has(item.id);
+    if (inWatchlist) {
+      removeFromWatchlist(item.id, type);
+      setWatchlistIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
+    } else {
+      addToWatchlist({
+        id: item.id,
+        type,
+        title: 'title' in item ? item.title : item.name,
+        poster_path: item.poster_path,
+        addedAt: Date.now(),
+      });
+      setWatchlistIds((prev) => new Set([...prev, item.id]));
+    }
+  };
+
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -82,6 +104,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         const imageUrl = tmdbClient?.getImageUrl(item.poster_path, 'w342');
         const isFav = favoriteIds.has(item.id);
         const isWatched = watchedIds.has(item.id);
+        const inWatchlist = watchlistIds.has(item.id);
         const year = 'release_date' in item ? item.release_date?.slice(0, 4) : item.first_air_date?.slice(0, 4);
 
         return (
@@ -145,6 +168,19 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
                       className="w-5 h-5"
                       fill={isWatched ? 'currentColor' : 'none'}
                       color={isWatched ? '#22c55e' : 'white'}
+                    />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute top-3 left-14 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                    onClick={(e) => handleWatchlistClick(e, item)}
+                    title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                  >
+                    <Bookmark
+                      className="w-5 h-5"
+                      fill={inWatchlist ? 'currentColor' : 'none'}
+                      color={inWatchlist ? '#c084fc' : 'white'}
                     />
                   </Button>
 

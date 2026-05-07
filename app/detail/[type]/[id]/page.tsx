@@ -12,23 +12,26 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heart, Play, ArrowLeft, CheckCircle } from 'lucide-react';
+import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
 import { getWatchPosition } from '@/lib/cookies';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
-  const { apiKey, isFavorite, isAlreadyWatched } = useAppStore();
-  const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched } = useBackendActions();
+  const { apiKey, isFavorite, isAlreadyWatched, isInWatchlist } = useAppStore();
+  const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, addToWatchlist, removeFromWatchlist } = useBackendActions();
 
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isFav, setIsFav] = useState(false);
   const [isWatched, setIsWatched] = useState(false);
+  const [isInList, setIsInList] = useState(false);
+  const [isTrailerOpen, setIsTrailerOpen] = useState(false);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -57,6 +60,7 @@ export default function DetailPage() {
         setItem(data);
         setIsFav(isFavorite(parseInt(params.id), params.type));
         setIsWatched(isAlreadyWatched(parseInt(params.id), params.type));
+        setIsInList(isInWatchlist(parseInt(params.id), params.type));
         setError('');
       } catch (err: any) {
         console.error('[freeplix] Detail load error:', err.message);
@@ -67,7 +71,7 @@ export default function DetailPage() {
     };
 
     loadDetails();
-  }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched]);
+  }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
 
   const handleFavoriteClick = () => {
     if (!item) return;
@@ -114,6 +118,13 @@ export default function DetailPage() {
   const backdropUrl = getTMDBImageUrl(item.backdrop_path, 'w780');
   const posterUrl = getTMDBImageUrl(item.poster_path, 'w342');
   const releaseYear = ('release_date' in item ? item.release_date : item.first_air_date)?.slice(0, 4);
+  const trailer = item.videos?.results?.find(
+    (video) =>
+      video.site === 'YouTube' &&
+      (video.type === 'Trailer' || video.type === 'Teaser') &&
+      (video.official || video.type === 'Trailer')
+  ) || item.videos?.results?.find((video) => video.site === 'YouTube');
+  const trailerUrl = trailer ? `https://www.youtube.com/embed/${trailer.key}?autoplay=1&rel=0` : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -185,6 +196,36 @@ export default function DetailPage() {
                   <CheckCircle className="w-5 h-5" />
                   {isWatched ? 'Already Watched' : 'Mark as Watched'}
                 </Button>
+                <Button
+                  size="lg"
+                  variant={isInList ? 'default' : 'outline'}
+                  onClick={() => {
+                    if (!item) return;
+                    const t = 'title' in item ? item.title : item.name;
+                    if (isInList) {
+                      removeFromWatchlist(item.id, params.type);
+                      setIsInList(false);
+                    } else {
+                      addToWatchlist({ id: item.id, type: params.type, title: t, poster_path: item.poster_path, addedAt: Date.now() });
+                      setIsInList(true);
+                    }
+                  }}
+                  className={`gap-2 ${isInList ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-600' : ''}`}
+                >
+                  <Bookmark className="w-5 h-5" />
+                  {isInList ? 'In Watchlist' : 'Add to Watchlist'}
+                </Button>
+                {trailerUrl && (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setIsTrailerOpen(true)}
+                  >
+                    <Clapperboard className="w-5 h-5" />
+                    Watch Trailer
+                  </Button>
+                )}
               </div>
 
               <Card>
@@ -237,6 +278,25 @@ export default function DetailPage() {
           </div>
         </div>
       </main>
+      <Dialog open={isTrailerOpen} onOpenChange={setIsTrailerOpen}>
+        <DialogContent className="max-w-4xl p-2 sm:p-4">
+          <DialogHeader className="px-2">
+            <DialogTitle>{title} Trailer</DialogTitle>
+          </DialogHeader>
+          {trailerUrl && (
+            <div className="w-full aspect-video overflow-hidden rounded-lg">
+              <iframe
+                src={trailerUrl}
+                title={`${title} Trailer`}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

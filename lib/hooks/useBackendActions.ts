@@ -2,7 +2,7 @@
 
 import { useSession } from 'next-auth/react';
 import { useAppStore } from '@/lib/store';
-import { apiFavorite, apiHistory, apiWatched, apiSaveSettings } from '@/lib/api';
+import { apiFavorite, apiHistory, apiWatched, apiWatchlist, apiSearchHistory, apiSaveSettings } from '@/lib/api';
 
 /**
  * Wraps Zustand store mutations with optional backend API calls.
@@ -78,6 +78,51 @@ export function useBackendActions() {
     }
   };
 
+  const addToWatchlist = (item: Parameters<typeof store.addToWatchlist>[0]) => {
+    store.addToWatchlist(item);
+    if (isAuthenticated) {
+      apiWatchlist('add', item).catch((err) =>
+        console.error('[freeplix] addToWatchlist API error:', err)
+      );
+    }
+  };
+
+  const removeFromWatchlist = (id: number, type: 'movie' | 'tv') => {
+    store.removeFromWatchlist(id, type);
+    if (isAuthenticated) {
+      apiWatchlist('remove', { id, type }).catch((err) =>
+        console.error('[freeplix] removeFromWatchlist API error:', err)
+      );
+    }
+  };
+
+  const addSearchHistory = (query: string) => {
+    store.addSearchHistory(query);
+    if (isAuthenticated) {
+      apiSearchHistory('add', query).catch((err) =>
+        console.error('[freeplix] addSearchHistory API error:', err)
+      );
+    }
+  };
+
+  const removeSearchHistory = (query: string) => {
+    store.removeSearchHistory(query);
+    if (isAuthenticated) {
+      apiSearchHistory('remove', query).catch((err) =>
+        console.error('[freeplix] removeSearchHistory API error:', err)
+      );
+    }
+  };
+
+  const clearSearchHistory = () => {
+    store.clearSearchHistory();
+    if (isAuthenticated) {
+      apiSearchHistory('clear').catch((err) =>
+        console.error('[freeplix] clearSearchHistory API error:', err)
+      );
+    }
+  };
+
   const updateFeedSettings = (settings: Parameters<typeof store.updateFeedSettings>[0]) => {
     store.updateFeedSettings(settings);
     if (isAuthenticated) {
@@ -93,9 +138,12 @@ export function useBackendActions() {
     favorites: store.favorites,
     watchHistory: store.watchHistory,
     alreadyWatched: store.alreadyWatched,
+    watchlist: store.watchlist,
+    searchHistory: store.searchHistory,
     feedSettings: store.feedSettings,
     isFavorite: store.isFavorite,
     isAlreadyWatched: store.isAlreadyWatched,
+    isInWatchlist: store.isInWatchlist,
     // Wrapped mutations
     addFavorite,
     removeFavorite,
@@ -104,6 +152,11 @@ export function useBackendActions() {
     clearWatchHistory,
     addToAlreadyWatched,
     removeFromAlreadyWatched,
+    addToWatchlist,
+    removeFromWatchlist,
+    addSearchHistory,
+    removeSearchHistory,
+    clearSearchHistory,
     updateFeedSettings,
   };
 }

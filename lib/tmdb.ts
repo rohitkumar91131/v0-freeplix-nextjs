@@ -16,6 +16,16 @@ interface TMDBMovie {
   credits?: {
     cast: Array<{ id: number; name: string; character: string; profile_path: string | null }>;
   };
+  videos?: {
+    results: Array<{
+      id: string;
+      key: string;
+      site: string;
+      type: string;
+      official?: boolean;
+      name: string;
+    }>;
+  };
 }
 
 interface TMDBTVShow {
@@ -30,6 +40,16 @@ interface TMDBTVShow {
   number_of_seasons?: number;
   credits?: {
     cast: Array<{ id: number; name: string; character: string; profile_path: string | null }>;
+  };
+  videos?: {
+    results: Array<{
+      id: string;
+      key: string;
+      site: string;
+      type: string;
+      official?: boolean;
+      name: string;
+    }>;
   };
 }
 
@@ -112,7 +132,7 @@ class TMDBClient {
 
   async getMovieDetails(movieId: number) {
     const response = await this.client.get<TMDBMovie>(`/movie/${movieId}`, {
-      params: { append_to_response: 'credits' },
+      params: { append_to_response: 'credits,videos' },
     });
     return response.data;
   }
@@ -129,7 +149,7 @@ class TMDBClient {
 
   async getTVShowDetails(tvId: number) {
     const response = await this.client.get<TMDBTVShow>(`/tv/${tvId}`, {
-      params: { append_to_response: 'credits' },
+      params: { append_to_response: 'credits,videos' },
     });
     return response.data;
   }

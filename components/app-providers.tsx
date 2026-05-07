@@ -5,6 +5,7 @@ import { SessionProvider } from 'next-auth/react';
 import { useAppStore } from '@/lib/store';
 import { initializeTMDBClient, getTMDBClient } from '@/lib/tmdb';
 import { useMongoSync } from '@/lib/hooks/useMongoSync';
+import { MainPageStateProvider } from '@/lib/hooks/useMainPageState';
 
 function InnerProviders({ children }: { children: React.ReactNode }) {
   const { apiKey, setApiKey } = useAppStore();
@@ -30,7 +31,9 @@ function InnerProviders({ children }: { children: React.ReactNode }) {
 export default function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <InnerProviders>{children}</InnerProviders>
+      <MainPageStateProvider>
+        <InnerProviders>{children}</InnerProviders>
+      </MainPageStateProvider>
     </SessionProvider>
   );
 }
