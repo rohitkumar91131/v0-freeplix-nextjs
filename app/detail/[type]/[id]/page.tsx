@@ -44,12 +44,6 @@ export default function DetailPage() {
   useEffect(() => {
     if (!hydrated) return;
 
-    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    if (!envKey && !apiKey) {
-      router.push('/setup');
-      return;
-    }
-
     const loadDetails = async () => {
       try {
         setLoading(true);
@@ -73,7 +67,7 @@ export default function DetailPage() {
     loadDetails();
   }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
 
-  const handleFavoriteClick = () => {
+
     if (!item) return;
     const title = 'title' in item ? item.title : item.name;
     const date = 'release_date' in item ? item.release_date : item.first_air_date;
@@ -92,9 +86,7 @@ export default function DetailPage() {
     router.push(`/player/${params.type}/${params.id}`);
   };
 
-  if (!hydrated || (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey)) return null;
-
-  if (loading) {
+  if (!hydrated || loading) {
     return (
       <div className="min-h-screen bg-background">
         <Header />

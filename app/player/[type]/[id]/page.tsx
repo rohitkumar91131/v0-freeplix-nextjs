@@ -34,11 +34,6 @@ export default function PlayerPage() {
   }, [season, episode, params?.id, params?.type]);
 
   useEffect(() => {
-    if (!apiKey) {
-      router.push('/setup');
-      return;
-    }
-
     const loadDetails = async () => {
       try {
         setLoading(true);
@@ -69,8 +64,6 @@ export default function PlayerPage() {
 
     loadDetails();
   }, [apiKey, params?.id, params?.type, router]);
-
-  if (!apiKey) return null;
 
   if (loading) {
     return <SkeletonPlayer />;

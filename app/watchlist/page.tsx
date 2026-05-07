@@ -1,8 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAppStore } from '@/lib/store';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBClient } from '@/lib/tmdb';
 import Header from '@/components/header';
@@ -13,17 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Bookmark, Trash2 } from 'lucide-react';
 
 export default function WatchlistPage() {
-  const router = useRouter();
-  const { apiKey } = useAppStore();
   const { watchlist, removeFromWatchlist } = useBackendActions();
-
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.push('/setup');
-    }
-  }, [apiKey, router]);
-
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
 
   const tmdbClient = getTMDBClient();
 

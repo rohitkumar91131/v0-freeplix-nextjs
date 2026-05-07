@@ -41,6 +41,13 @@ interface SearchHistoryItem {
   searchedAt: number;
 }
 
+interface EpisodeState {
+  watched?: boolean;
+  liked?: boolean;
+  inWatchlist?: boolean;
+  watchedAt?: number;
+}
+
 interface FeedSettings {
   includePersonalized: boolean;
   includeAi: boolean;
@@ -81,6 +88,9 @@ interface AppStore {
   addSearchHistory: (query: string) => void;
   removeSearchHistory: (query: string) => void;
   clearSearchHistory: () => void;
+  episodeStates: Record<string, EpisodeState>;
+  setEpisodeState: (tvId: number, season: number, episode: number, state: Partial<EpisodeState>) => void;
+  getEpisodeState: (tvId: number, season: number, episode: number) => EpisodeState;
   feedSettings: FeedSettings;
   updateFeedSettings: (settings: Partial<FeedSettings>) => void;
   resetUserData: () => void;
@@ -193,6 +203,21 @@ export const useAppStore = create<AppStore>()(
           ),
         })),
       clearSearchHistory: () => set({ searchHistory: [] }),
+      episodeStates: {},
+      setEpisodeState: (tvId: number, season: number, episode: number, state: Partial<EpisodeState>) =>
+        set((prev) => {
+          const key = `${tvId}-${season}-${episode}`;
+          return {
+            episodeStates: {
+              ...prev.episodeStates,
+              [key]: { ...prev.episodeStates[key], ...state },
+            },
+          };
+        }),
+      getEpisodeState: (tvId: number, season: number, episode: number): EpisodeState => {
+        const key = `${tvId}-${season}-${episode}`;
+        return get().episodeStates[key] || {};
+      },
       feedSettings: { ...defaultFeedSettings },
       updateFeedSettings: (settings: Partial<FeedSettings>) =>
         set((state) => ({
@@ -205,6 +230,7 @@ export const useAppStore = create<AppStore>()(
           alreadyWatched: [],
           watchlist: [],
           searchHistory: [],
+          episodeStates: {},
           feedSettings: { ...defaultFeedSettings },
         }),
     }),

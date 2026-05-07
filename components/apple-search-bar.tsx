@@ -215,6 +215,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
 
         {/* Expanded: full frosted-glass input */}
         {isOpen && (
+          <>
           <form ref={formRef} onSubmit={handleSubmit}>
             <div
               className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg"
@@ -254,9 +255,10 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 Cancel
               </button>
             </div>
+          </form>
 
-            {/* Suggestions dropdown */}
-            {showDropdown && (
+          {/* Suggestions dropdown — outside form so GSAP form-opacity doesn't hide it */}
+          {showDropdown && (
               <div
                 className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-hidden"
                 style={{
@@ -400,7 +402,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 ))}
               </div>
             )}
-          </form>
+          </>
         )}
       </div>
     );
