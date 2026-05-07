@@ -3,7 +3,6 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import {
   DropdownMenu,
@@ -11,8 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { signIn, signOut, useSession } from 'next-auth/react';
-import { Heart, History, Settings, LogOut, Shield, LogIn, User, CheckCircle, Bookmark } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { signOut, useSession } from 'next-auth/react';
+import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark } from 'lucide-react';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 
 interface HeaderProps {
@@ -37,7 +37,6 @@ const NAV_LINKS: NavLink[] = [
 ];
 
 export default function Header({ onSearch }: HeaderProps) {
-  const router = useRouter();
   const { data: session } = useSession();
   const { resetUserData } = useAppStore();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
@@ -50,11 +49,8 @@ export default function Header({ onSearch }: HeaderProps) {
 
   const handleLogout = async () => {
     resetUserData();
-    if (session) {
-      await signOut({ callbackUrl: '/' });
-      return;
-    }
-    router.push('/');
+    if (!session) return;
+    await signOut({ callbackUrl: '/' });
   };
 
   return (
@@ -121,62 +117,55 @@ export default function Header({ onSearch }: HeaderProps) {
               </Link>
             ))}
 
-            {/* ── User dropdown ── */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/10 transition-all duration-200 ml-1">
-                  {session?.user?.image && !hasAvatarLoadError ? (
-                    <Image
-                      src={session.user.image}
-                      alt={session.user.name || session.user.email || 'User avatar'}
-                      width={28}
-                      height={28}
-                      className="h-7 w-7 rounded-full ring-2 ring-white/20"
-                      onError={() => setHasAvatarLoadError(true)}
-                    />
-                  ) : (
-                    <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center">
-                      <Settings className="w-3.5 h-3.5 text-white/60" strokeWidth={1.75} />
-                    </div>
-                  )}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="rounded-2xl border-white/10 shadow-2xl"
-                style={{
-                  background: 'rgba(28,28,30,0.96)',
-                  backdropFilter: 'blur(40px)',
-                  WebkitBackdropFilter: 'blur(40px)',
-                }}
-              >
-                {session && (
+            {/* ── Auth action / Profile ── */}
+            {session ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/10 transition-all duration-200 ml-1">
+                    {session.user?.image && !hasAvatarLoadError ? (
+                      <Image
+                        src={session.user.image}
+                        alt={session.user.name || session.user.email || 'User avatar'}
+                        width={28}
+                        height={28}
+                        className="h-7 w-7 rounded-full ring-2 ring-white/20"
+                        onError={() => setHasAvatarLoadError(true)}
+                      />
+                    ) : (
+                      <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center">
+                        <User className="w-3.5 h-3.5 text-white/60" strokeWidth={1.75} />
+                      </div>
+                    )}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="rounded-2xl border-white/10 shadow-2xl"
+                  style={{
+                    background: 'rgba(28,28,30,0.96)',
+                    backdropFilter: 'blur(40px)',
+                    WebkitBackdropFilter: 'blur(40px)',
+                  }}
+                >
                   <DropdownMenuItem disabled className="text-white/60 text-sm">
                     <User className="w-4 h-4 mr-2" strokeWidth={1.75} />
                     {session.user?.name || session.user?.email || 'Signed-in account'}
                   </DropdownMenuItem>
-                )}
-                {!session && (
-                  <DropdownMenuItem
-                    onClick={() => signIn('google')}
-                    className="text-white hover:text-[#007AFF] focus:text-[#007AFF]"
-                  >
-                    <LogIn className="w-4 h-4 mr-2" strokeWidth={1.75} />
-                    Sign in with Google
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => router.push('/settings')} className="text-white">
-                  <Settings className="w-4 h-4 mr-2" strokeWidth={1.75} />
-                  Settings
-                </DropdownMenuItem>
-                {session && (
                   <DropdownMenuItem onClick={handleLogout} className="text-red-400">
                     <LogOut className="w-4 h-4 mr-2" strokeWidth={1.75} />
                     Logout
                   </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                className="ml-1 rounded-full bg-[#007AFF] hover:bg-[#0062cc] text-white"
+              >
+                <Link href="/login">Login</Link>
+              </Button>
+            )}
           </nav>
         </div>
       </header>
