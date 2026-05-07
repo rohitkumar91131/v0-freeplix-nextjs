@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { signIn, signOut, useSession } from 'next-auth/react';
-import { Heart, History, Settings, LogOut, Key, Shield, LogIn, User, CheckCircle, Bookmark } from 'lucide-react';
+import { Heart, History, Settings, LogOut, Shield, LogIn, User, CheckCircle, Bookmark } from 'lucide-react';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 
 interface HeaderProps {
@@ -166,10 +166,6 @@ export default function Header({ onSearch }: HeaderProps) {
                     Sign in with Google
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => router.push('/api-keys')} className="text-white">
-                  <Key className="w-4 h-4 mr-2" strokeWidth={1.75} />
-                  API Keys
-                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push('/settings')} className="text-white">
                   <Settings className="w-4 h-4 mr-2" strokeWidth={1.75} />
                   Settings

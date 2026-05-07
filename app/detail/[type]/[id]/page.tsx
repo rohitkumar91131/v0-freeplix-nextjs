@@ -18,6 +18,7 @@ import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
 import { getWatchPosition } from '@/lib/cookies';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { applyBrowserMetadata } from '@/lib/browser-metadata';
 
 export default function DetailPage() {
   const router = useRouter();
@@ -44,12 +45,6 @@ export default function DetailPage() {
   useEffect(() => {
     if (!hydrated) return;
 
-    const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    if (!envKey && !apiKey) {
-      router.push('/setup');
-      return;
-    }
-
     const loadDetails = async () => {
       try {
         setLoading(true);
@@ -73,6 +68,16 @@ export default function DetailPage() {
     loadDetails();
   }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
 
+  useEffect(() => {
+    if (!item) return;
+
+    const title = 'title' in item ? item.title : item.name;
+    applyBrowserMetadata({
+      title,
+      emoji: params.type === 'movie' ? '🎬' : '📺',
+    });
+  }, [item, params.type]);
+
   const handleFavoriteClick = () => {
     if (!item) return;
     const title = 'title' in item ? item.title : item.name;
@@ -92,9 +97,7 @@ export default function DetailPage() {
     router.push(`/player/${params.type}/${params.id}`);
   };
 
-  if (!hydrated || (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey)) return null;
-
-  if (loading) {
+  if (!hydrated || loading) {
     return (
       <div className="min-h-screen bg-background">
         <Header />

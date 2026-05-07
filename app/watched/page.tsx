@@ -1,8 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAppStore } from '@/lib/store';
 import Header from '@/components/header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -10,16 +7,6 @@ import { CheckCircle } from 'lucide-react';
 import WatchedSection from '@/components/watched-section';
 
 export default function WatchedPage() {
-  const router = useRouter();
-  const { apiKey } = useAppStore();
-
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.push('/setup');
-    }
-  }, [apiKey, router]);
-
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
 
   return (
     <div className="min-h-screen bg-background">

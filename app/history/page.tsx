@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { getTMDBClient } from '@/lib/tmdb';
 import Header from '@/components/header';
@@ -13,16 +11,7 @@ import { Clock, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function HistoryPage() {
-  const router = useRouter();
-  const { apiKey, watchHistory, removeFromWatchHistory } = useAppStore();
-
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.push('/setup');
-    }
-  }, [apiKey, router]);
-
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
+  const { watchHistory, removeFromWatchHistory } = useAppStore();
 
   const tmdbClient = getTMDBClient();
 
