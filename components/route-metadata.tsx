@@ -25,6 +25,14 @@ function resolveRouteMetadata(pathname: string) {
     return { title: 'Settings', emoji: '⚙️' };
   }
 
+  if (pathname.startsWith('/login')) {
+    return { title: 'Login', emoji: '🔐' };
+  }
+
+  if (pathname.startsWith('/signup')) {
+    return { title: 'Sign Up', emoji: '📝' };
+  }
+
   if (pathname.startsWith('/setup') || pathname.startsWith('/api-keys')) {
     return { title: 'Setup', emoji: '🔑' };
   }
