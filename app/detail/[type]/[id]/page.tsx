@@ -18,6 +18,7 @@ import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
 import { getWatchPosition } from '@/lib/cookies';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { applyBrowserMetadata } from '@/lib/browser-metadata';
 
 export default function DetailPage() {
   const router = useRouter();
@@ -67,7 +68,17 @@ export default function DetailPage() {
     loadDetails();
   }, [apiKey, params?.id, params?.type, router, hydrated, isFavorite, isAlreadyWatched, isInWatchlist]);
 
+  useEffect(() => {
+    if (!item) return;
 
+    const title = 'title' in item ? item.title : item.name;
+    applyBrowserMetadata({
+      title,
+      emoji: params.type === 'movie' ? '🎬' : '📺',
+    });
+  }, [item, params.type]);
+
+  const handleFavoriteClick = () => {
     if (!item) return;
     const title = 'title' in item ? item.title : item.name;
     const date = 'release_date' in item ? item.release_date : item.first_air_date;

@@ -12,6 +12,7 @@ import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { useMainPageState } from '@/lib/hooks/useMainPageState';
+import SetupScreen from '@/components/setup-screen';
 
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 
@@ -46,7 +47,6 @@ function HomeContent() {
     const activeKey = envKey || apiKey;
 
     if (!activeKey) {
-      router.push('/setup');
       return;
     }
     if (!getTMDBClient()) {
@@ -118,7 +118,7 @@ function HomeContent() {
 
   const envKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
   if (!envKey && !apiKey) {
-    return null;
+    return <SetupScreen />;
   }
 
   return (

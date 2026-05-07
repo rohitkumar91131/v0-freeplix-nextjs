@@ -1,14 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import SetupScreen from '@/components/setup-screen';
 
 export default function SetupPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace('/');
-  }, [router]);
-
-  return <div className="min-h-screen bg-background" />;
+  return <SetupScreen />;
 }

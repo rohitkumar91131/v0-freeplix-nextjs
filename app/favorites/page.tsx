@@ -10,6 +10,7 @@ import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Heart, Trash2 } from 'lucide-react';
+import SetupScreen from '@/components/setup-screen';
 
 export default function FavoritesPage() {
   const router = useRouter();
@@ -17,11 +18,18 @@ export default function FavoritesPage() {
 
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.push('/setup');
+      router.replace('/setup');
     }
   }, [apiKey, router]);
 
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
+  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
+    return (
+      <SetupScreen
+        title="Unlock your favorites"
+        description="Add your TMDB API key before opening your saved favorites."
+      />
+    );
+  }
 
   const tmdbClient = getTMDBClient();
 

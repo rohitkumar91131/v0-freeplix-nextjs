@@ -52,10 +52,10 @@ export default function Header({ onSearch }: HeaderProps) {
     resetUserData();
     setApiKey('');
     if (session) {
-      await signOut({ callbackUrl: '/' });
+      await signOut({ callbackUrl: '/setup' });
       return;
     }
-    router.push('/');
+    router.push('/setup');
   };
 
   return (

@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import SetupScreen from '@/components/setup-screen';
 
 export default function ApiKeysPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace('/');
-  }, [router]);
-
-  return <div className="min-h-screen bg-background" />;
+  return (
+    <SetupScreen
+      title="Update your API key"
+      description="Save a TMDB API key to restore your personalized FreePlix experience."
+    />
+  );
 }

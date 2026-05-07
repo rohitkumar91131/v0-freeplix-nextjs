@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { Trash2, Key, LogIn, LogOut, Sparkles } from 'lucide-react';
+import SetupScreen from '@/components/setup-screen';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -32,11 +33,18 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
-      router.push('/setup');
+      router.replace('/setup');
     }
   }, [apiKey, router]);
 
-  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) return null;
+  if (!process.env.NEXT_PUBLIC_TMDB_API_KEY && !apiKey) {
+    return (
+      <SetupScreen
+        title="Set up FreePlix settings"
+        description="Add your TMDB API key before opening settings."
+      />
+    );
+  }
 
   const handleApiKeyUpdate = () => {
     if (!newApiKey.trim()) {
