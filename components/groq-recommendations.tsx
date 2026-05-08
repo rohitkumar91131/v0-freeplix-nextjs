@@ -367,7 +367,7 @@ export function GroqRecommendations() {
 
                 return (
                   <div key={key} className="group h-full">
-                    <Link href={`/detail/${rec.type}/${media.id}`} className="h-full">
+                    <Link href={`/detail/${rec.type}/${media.id}`} className="block h-full">
                       <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
                         <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                           {imageUrl ? (
@@ -375,8 +375,8 @@ export function GroqRecommendations() {
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-muted-foreground">No Image</div>
                           )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                             <div className="bg-white/30 backdrop-blur-sm p-4 rounded-full hover:bg-white/50 transition-all">
                               <svg className="w-8 h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                             </div>
