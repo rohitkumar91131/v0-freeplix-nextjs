@@ -297,7 +297,6 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                         href={`/detail/${item.mediaType}/${item.id}`}
                         className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
                         style={{
-                          display: 'flex',
                           borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
                         }}
                         onClick={handleSuggestionClick}
