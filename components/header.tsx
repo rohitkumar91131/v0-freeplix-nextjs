@@ -40,6 +40,7 @@ export default function Header({ onSearch }: HeaderProps) {
   const { data: session } = useSession();
   const { resetUserData } = useAppStore();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Refs forwarded to AppleSearchBar for GSAP animations
   const logoRef = useRef<HTMLAnchorElement>(null);
@@ -64,6 +65,7 @@ export default function Header({ onSearch }: HeaderProps) {
           WebkitBackdropFilter: 'blur(15px)',
           display: 'none',
           opacity: 0,
+          pointerEvents: isSearchOpen ? 'auto' : 'none',
         }}
         onClick={() => searchBarRef.current?.closeSearch()}
         aria-hidden="true"
@@ -91,6 +93,7 @@ export default function Header({ onSearch }: HeaderProps) {
           <AppleSearchBar
             ref={searchBarRef}
             onSearchSubmit={onSearch}
+            onOpenChange={setIsSearchOpen}
             logoRef={logoRef as React.RefObject<HTMLElement | null>}
             navLinksRef={navLinksRef as React.RefObject<HTMLElement | null>}
             overlayRef={overlayRef}

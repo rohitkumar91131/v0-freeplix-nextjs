@@ -27,6 +27,7 @@ export interface AppleSearchBarHandle {
 
 interface AppleSearchBarProps {
   onSearchSubmit?: (query: string) => void;
+  onOpenChange?: (isOpen: boolean) => void;
   /** Refs to elements in the parent (logo, nav links) that should fade out when search opens */
   logoRef?: React.RefObject<HTMLElement | null>;
   navLinksRef?: React.RefObject<HTMLElement | null>;
@@ -35,7 +36,7 @@ interface AppleSearchBarProps {
 }
 
 const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
-  function AppleSearchBar({ onSearchSubmit, logoRef, navLinksRef, overlayRef }, ref) {
+  function AppleSearchBar({ onSearchSubmit, onOpenChange, logoRef, navLinksRef, overlayRef }, ref) {
     const router = useRouter();
     const { searchHistory, addSearchHistory, removeSearchHistory, clearSearchHistory } = useBackendActions();
     const [isOpen, setIsOpen] = useState(false);
@@ -57,6 +58,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       if (isOpenRef.current) return;
       isOpenRef.current = true;
       setIsOpen(true);
+      onOpenChange?.(true);
 
       // Kill any in-progress timeline
       timelineRef.current?.kill();
@@ -86,7 +88,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
         gsap.set(overlayRef.current, { display: 'block', opacity: 0 });
         tl.to(overlayRef.current, { opacity: 1, duration: 0.28 }, '-=0.15');
       }
-    }, [logoRef, navLinksRef, overlayRef]);
+    }, [logoRef, navLinksRef, overlayRef, onOpenChange]);
 
     // Animate the form in after it mounts
     useEffect(() => {
@@ -102,6 +104,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
     // ── Build & play the close GSAP timeline ──────────────────────
     const closeSearch = useCallback(() => {
       if (!isOpenRef.current) return;
+      onOpenChange?.(false);
 
       timelineRef.current?.kill();
 
@@ -139,7 +142,13 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       if (fadeTargets.length) {
         tl.to(fadeTargets, { opacity: 1, y: 0, duration: 0.24, stagger: 0.05 }, '-=0.05');
       }
-    }, [logoRef, navLinksRef, overlayRef]);
+    }, [logoRef, navLinksRef, overlayRef, onOpenChange]);
+
+    useEffect(() => {
+      return () => {
+        onOpenChange?.(false);
+      };
+    }, [onOpenChange]);
 
     // Expose handle to parent
     useImperativeHandle(ref, () => ({ openSearch, closeSearch, isOpen }), [openSearch, closeSearch, isOpen]);
