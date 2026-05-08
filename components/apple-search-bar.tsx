@@ -144,12 +144,6 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       }
     }, [logoRef, navLinksRef, overlayRef, onOpenChange]);
 
-    useEffect(() => {
-      return () => {
-        onOpenChange?.(false);
-      };
-    }, [onOpenChange]);
-
     // Expose handle to parent
     useImperativeHandle(ref, () => ({ openSearch, closeSearch, isOpen }), [openSearch, closeSearch, isOpen]);
 
