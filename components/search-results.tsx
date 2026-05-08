@@ -80,7 +80,7 @@ export default function SearchResults({ results }: SearchResultsProps) {
             return (
               <div key={`${type}-${item.id}`} className="group">
                 <Link href={`/detail/${type}/${item.id}`} className="block h-full">
-                <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
+                <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col p-0 gap-0">
                   <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                     {imageUrl ? (
                       <Image src={imageUrl} alt={title} fill className="object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -91,7 +91,7 @@ export default function SearchResults({ results }: SearchResultsProps) {
                       size="icon"
                       variant="ghost"
                       className="absolute top-2 right-2 bg-black/50 hover:bg-black/70"
-                      onClick={(e) => { e.preventDefault(); handleFavoriteClick(item); }}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
                     >
                       <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
                     </Button>
@@ -99,7 +99,7 @@ export default function SearchResults({ results }: SearchResultsProps) {
                       size="icon"
                       variant="ghost"
                       className="absolute top-2 left-2 bg-black/50 hover:bg-purple-600/80"
-                      onClick={(e) => { e.preventDefault(); handleWatchlistClick(item); }}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleWatchlistClick(item); }}
                     >
                       <Bookmark className="w-5 h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
                     </Button>

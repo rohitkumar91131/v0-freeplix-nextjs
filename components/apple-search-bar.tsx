@@ -9,6 +9,7 @@ import {
   useImperativeHandle,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Search, X, Film, Tv, History, Trash2 } from 'lucide-react';
 import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import Image from 'next/image';
@@ -191,8 +192,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       closeSearch();
     };
 
-    const handleSuggestionClick = (item: SuggestionItem) => {
-      router.push(`/detail/${item.mediaType}/${item.id}`);
+    const handleSuggestionClick = () => {
       closeSearch();
     };
 
@@ -292,14 +292,15 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                         : item.first_air_date?.slice(0, 4);
                     const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
                     return (
-                      <button
+                      <Link
                         key={`${item.mediaType}-${item.id}`}
-                        type="button"
+                        href={`/detail/${item.mediaType}/${item.id}`}
                         className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
                         style={{
+                          display: 'flex',
                           borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
                         }}
-                        onClick={() => handleSuggestionClick(item)}
+                        onClick={handleSuggestionClick}
                       >
                         <div className="flex-none w-8 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
                           {imageUrl ? (
@@ -348,7 +349,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                         >
                           {item.mediaType === 'movie' ? 'Film' : 'Series'}
                         </span>
-                      </button>
+                      </Link>
                     );
                   })}
               </div>
