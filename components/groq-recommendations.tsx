@@ -31,18 +31,20 @@ type FilterType = 'all' | 'movies' | 'tv';
 
 export function GroqRecommendations() {
   const { watchHistory, favorites, alreadyWatched, feedSettings } = useAppStore();
-  const { addFavorite, removeFavorite, isFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched } = useBackendActions();
+  const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched } = useBackendActions();
 
   const [mainRecommendations, setMainRecommendations] = useState<Recommendation[]>([]);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [mediaDetails, setMediaDetails] = useState<Map<string, RecommendedMedia>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
-  const [watchedIds, setWatchedIds] = useState<Set<number>>(new Set());
   const [filterType, setFilterType] = useState<FilterType>('all');
   const [similarSeedTitle, setSimilarSeedTitle] = useState<string | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
+
+  // Derive sets directly from the global store to prevent infinite render loops
+  const favoriteIds = useMemo(() => new Set(favorites.map(f => f.id)), [favorites]);
+  const watchedIds = useMemo(() => new Set(alreadyWatched.map(w => w.id)), [alreadyWatched]);
 
   const filteredRecommendations = useMemo(
     () =>
@@ -110,7 +112,8 @@ export function GroqRecommendations() {
             });
           });
 
-          const personalizedRecommendations = Array.from(personalizedMap.values()).slice(0, 12);
+          // Allow a larger pool of items for the infinite scroll
+          const personalizedRecommendations = Array.from(personalizedMap.values()).slice(0, 60);
           if (personalizedRecommendations.length > 0) {
             setMainRecommendations(personalizedRecommendations);
             setRecommendations(personalizedRecommendations);
@@ -163,8 +166,8 @@ export function GroqRecommendations() {
           try {
             const trendingData = JSON.parse(cachedTrending);
             const recs = [
-              ...trendingData.movies.slice(0, 6).map((m: TMDBMovie) => ({ id: m.id, title: m.title, type: 'movie' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
-              ...trendingData.tvShows.slice(0, 6).map((t: TMDBTVShow) => ({ id: t.id, title: t.name, type: 'tv' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
+              ...trendingData.movies.map((m: TMDBMovie) => ({ id: m.id, title: m.title, type: 'movie' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
+              ...trendingData.tvShows.map((t: TMDBTVShow) => ({ id: t.id, title: t.name, type: 'tv' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
             ];
             setMainRecommendations(recs);
             setRecommendations(recs);
@@ -181,9 +184,10 @@ export function GroqRecommendations() {
         ]);
 
         const trendingRecs = [
-          ...trendingMovies.slice(0, 6).map((m: TMDBMovie) => ({ id: m.id, title: m.title, type: 'movie' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
-          ...trendingShows.slice(0, 6).map((t: TMDBTVShow) => ({ id: t.id, title: t.name, type: 'tv' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
+          ...trendingMovies.map((m: TMDBMovie) => ({ id: m.id, title: m.title, type: 'movie' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
+          ...trendingShows.map((t: TMDBTVShow) => ({ id: t.id, title: t.name, type: 'tv' as const, reason: '🔥 Currently Trending', source: 'trending' as const })),
         ];
+        
         setMainRecommendations(trendingRecs);
         setRecommendations(trendingRecs);
         setCookie('trending_cache', JSON.stringify({ movies: trendingMovies, tvShows: trendingShows }), 1);
@@ -198,62 +202,70 @@ export function GroqRecommendations() {
     loadRecommendations();
   }, [watchHistory, favorites, alreadyWatched, feedSettings]);
 
+  // Fetch details ONLY for the currently displayed items to optimize infinite scrolling
   useEffect(() => {
-    if (recommendations.length === 0) return;
+    if (displayedRecommendations.length === 0) return;
 
-    const fetchMediaDetails = async () => {
-      try {
-        const newMediaDetails = new Map(mediaDetails);
-        const newFavoriteIds = new Set<number>();
-        const newWatchedIds = new Set<number>();
+    const itemsToFetch = displayedRecommendations.filter(
+      rec => !mediaDetails.has(`${rec.type}-${rec.id}`)
+    );
 
-        for (const rec of recommendations) {
-          const key = `${rec.type}-${rec.id}`;
-          if (!newMediaDetails.has(key)) {
-            try {
-              const details = rec.type === 'movie'
-                ? await fetchMovieDetails(rec.id)
-                : await fetchTVShowDetails(rec.id);
-              newMediaDetails.set(key, { ...details, reason: rec.reason });
-            } catch (err) {
-              console.error(`[freeplix] Failed to fetch ${rec.type} ${rec.id}:`, err);
-            }
+    if (itemsToFetch.length === 0) return;
+
+    const fetchMissingDetails = async () => {
+      const results = await Promise.all(
+        itemsToFetch.map(async (rec) => {
+          try {
+            const details = rec.type === 'movie'
+              ? await fetchMovieDetails(rec.id)
+              : await fetchTVShowDetails(rec.id);
+            return { key: `${rec.type}-${rec.id}`, data: { ...details, reason: rec.reason } };
+          } catch (err) {
+            console.error(`[freeplix] Failed to fetch ${rec.type} ${rec.id}:`, err);
+            return null;
           }
-          if (isFavorite(rec.id, rec.type)) newFavoriteIds.add(rec.id);
-          if (isAlreadyWatched(rec.id, rec.type)) newWatchedIds.add(rec.id);
-        }
+        })
+      );
 
-        setMediaDetails(newMediaDetails);
-        setFavoriteIds(newFavoriteIds);
-        setWatchedIds(newWatchedIds);
-      } catch (err) {
-        console.error('[freeplix] Error fetching media details:', err);
-      }
+      setMediaDetails(prev => {
+        const next = new Map(prev);
+        let changed = false;
+        results.forEach(res => {
+          if (res && !next.has(res.key)) {
+            next.set(res.key, res.data);
+            changed = true;
+          }
+        });
+        return changed ? next : prev;
+      });
     };
 
-    fetchMediaDetails();
-  }, [recommendations, isFavorite, isAlreadyWatched]);
+    fetchMissingDetails();
+  }, [displayedRecommendations, mediaDetails]);
 
   const handleFavoriteClick = (e: React.MouseEvent, item: RecommendedMedia, type: 'movie' | 'tv') => {
     e.preventDefault();
     e.stopPropagation();
-    const isCurrentlyFavorite = favoriteIds.has(item.id);
-    if (isCurrentlyFavorite) {
+    if (favoriteIds.has(item.id)) {
       removeFavorite(item.id, type);
-      setFavoriteIds((prev) => { const newSet = new Set(prev); newSet.delete(item.id); return newSet; });
     } else {
-      addFavorite({ id: item.id, type, title: 'title' in item ? item.title : item.name, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date: 'release_date' in item ? item.release_date : item.first_air_date });
-      setFavoriteIds((prev) => new Set([...prev, item.id]));
+      addFavorite({ 
+        id: item.id, 
+        type, 
+        title: 'title' in item ? item.title : item.name, 
+        poster_path: item.poster_path, 
+        overview: item.overview, 
+        vote_average: item.vote_average, 
+        date: 'release_date' in item ? item.release_date : item.first_air_date 
+      });
     }
   };
 
   const handleWatchedClick = (e: React.MouseEvent, item: RecommendedMedia, type: 'movie' | 'tv') => {
     e.preventDefault();
     e.stopPropagation();
-    const isWatched = watchedIds.has(item.id);
-    if (isWatched) {
+    if (watchedIds.has(item.id)) {
       removeFromAlreadyWatched(item.id, type);
-      setWatchedIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
     } else {
       addToAlreadyWatched({
         id: item.id,
@@ -262,7 +274,6 @@ export function GroqRecommendations() {
         poster_path: item.poster_path,
         addedAt: Date.now(),
       });
-      setWatchedIds((prev) => new Set([...prev, item.id]));
     }
   };
 
@@ -276,7 +287,7 @@ export function GroqRecommendations() {
       const result = type === 'movie'
         ? await fetchMovieRecommendations(item.id)
         : await fetchTVRecommendations(item.id);
-      const recs: Recommendation[] = result.results.slice(0, 12).map((rec: any) => {
+      const recs: Recommendation[] = result.results.slice(0, 40).map((rec: any) => {
         const recType = 'title' in rec ? 'movie' : 'tv';
         return {
           id: rec.id,
