@@ -367,8 +367,8 @@ export function GroqRecommendations() {
 
                 return (
                   <div key={key} className="group h-full">
-                    <Link href={`/detail/${rec.type}/${media.id}`} className="block h-full">
                       <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
+                        <Link href={`/detail/${rec.type}/${media.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${title}`} />
                         <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                           {imageUrl ? (
                             <Image src={imageUrl} alt={title} fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
@@ -383,7 +383,7 @@ export function GroqRecommendations() {
                           </div>
 
                           {/* Favorite Button */}
-                          <Button size="icon" variant="ghost" className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10" onClick={(e) => handleFavoriteClick(e, media, rec.type)}>
+                          <Button size="icon" variant="ghost" className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20" onClick={(e) => handleFavoriteClick(e, media, rec.type)}>
                             <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
                           </Button>
 
@@ -391,7 +391,7 @@ export function GroqRecommendations() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="absolute top-12 right-3 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                            className="absolute top-12 right-3 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                             onClick={(e) => handleWatchedClick(e, media, rec.type)}
                             title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
                           >
@@ -402,7 +402,7 @@ export function GroqRecommendations() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="absolute top-[5.5rem] right-3 bg-black/60 hover:bg-blue-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                            className="absolute top-[5.5rem] right-3 bg-black/60 hover:bg-blue-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                             onClick={(e) => handleSuggestSimilar(e, media, rec.type)}
                             title={`Find titles similar to ${title}`}
                           >
@@ -430,7 +430,6 @@ export function GroqRecommendations() {
                           </div>
                         </div>
                       </div>
-                    </Link>
                   </div>
                 );
               })}

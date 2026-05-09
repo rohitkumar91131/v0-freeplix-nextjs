@@ -31,9 +31,9 @@ export default function HistoryPage() {
             <Clock className="w-12 h-12 text-gray-400 mx-auto mb-4 opacity-50" />
             <p className="text-muted-foreground text-lg">No watch history yet</p>
             <p className="text-sm text-muted-foreground mt-2">Start watching movies and TV shows to build your history</p>
-            <Link href="/">
-              <Button className="mt-6">Start Watching</Button>
-            </Link>
+            <Button asChild className="mt-6">
+              <Link href="/">Start Watching</Link>
+            </Button>
           </div>
         </main>
       </div>
@@ -53,8 +53,8 @@ export default function HistoryPage() {
 
             return (
               <div key={`${item.type}-${item.id}`} className="group">
-                <Link href={`/player/${item.type}/${item.id}`} className="block h-full">
-                  <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
+                  <Card className="relative overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
+                    <Link href={`/player/${item.type}/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open player for ${item.title}`} />
                     <div className="relative aspect-[2/3] overflow-hidden bg-muted">
                       {imageUrl ? (
                         <Image
@@ -79,7 +79,7 @@ export default function HistoryPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-2 right-2 bg-black/50 hover:bg-red-600"
+                        className="absolute top-2 right-2 bg-black/50 hover:bg-red-600 z-20"
                         onClick={(e) => {
                           e.preventDefault();
                           removeFromWatchHistory(item.id, item.type);
@@ -98,7 +98,6 @@ export default function HistoryPage() {
                       </div>
                     </div>
                   </Card>
-                </Link>
               </div>
             );
           })}

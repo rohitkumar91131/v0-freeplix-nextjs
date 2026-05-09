@@ -145,8 +145,8 @@ export default function AllMoviesSection() {
               const year = item.release_date?.slice(0, 4);
               return (
                 <div key={`movie-${item.id}`} className="group h-full">
-                  <Link href={`/detail/movie/${item.id}`} className="block h-full">
                   <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
+                    <Link href={`/detail/movie/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${item.title}`} />
                     <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                       {imageUrl ? (
                         <Image src={imageUrl} alt={item.title} fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
@@ -162,7 +162,7 @@ export default function AllMoviesSection() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                         onClick={(e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
                       >
                         <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
@@ -170,7 +170,7 @@ export default function AllMoviesSection() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 left-3 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10"
+                        className="absolute top-3 left-3 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                         onClick={(e: React.MouseEvent) => handleWatchlistClick(e, item)}
                         title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
                       >
@@ -180,7 +180,7 @@ export default function AllMoviesSection() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className={`absolute top-3 ${WATCHED_BUTTON_OFFSET_CLASS} bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-10`}
+                        className={`absolute top-3 ${WATCHED_BUTTON_OFFSET_CLASS} bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20`}
                         onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
                         title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
                       >
@@ -199,7 +199,6 @@ export default function AllMoviesSection() {
                       </div>
                     </div>
                   </div>
-                </Link>
               </div>
             );
           })}

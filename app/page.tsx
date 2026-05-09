@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, Suspense, useRef } from 'react';
+import { useEffect, useState, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,7 +10,6 @@ import AllShowsSection from '@/components/all-shows-section';
 import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
-import { useMainPageState } from '@/lib/hooks/useMainPageState';
 import { fetchSearch } from '@/lib/api';
 
 type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
@@ -18,26 +17,20 @@ type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { state: mainPageState, setState: setMainPageState } = useMainPageState();
   const [activeTab, setActiveTab] = useState<MediaType>('movies');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
-  const restoredScrollRef = useRef<string | null>(null);
 
   useEffect(() => {
     setHydrated(true);
-    // Set initial tab from URL param
     const tab = searchParams.get('tab') as MediaType | null;
     if (tab && ['movies', 'tv', 'all-movies'].includes(tab)) {
       setActiveTab(tab);
-      return;
     }
-    // "search" tab is URL-driven via `?q=` and should not be restored without a query.
-    setActiveTab(mainPageState.activeTab === 'search' ? 'movies' : mainPageState.activeTab);
-  }, [searchParams, mainPageState.activeTab]);
+  }, [searchParams]);
 
   // Run search when URL ?q param changes
   useEffect(() => {
@@ -67,39 +60,6 @@ function HomeContent() {
   const handleSearch = useCallback((query: string) => {
     router.push(`/?q=${encodeURIComponent(query)}`);
   }, [router]);
-
-  useEffect(() => {
-    setMainPageState({ activeTab });
-  }, [activeTab, setMainPageState]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    const q = searchParams.get('q');
-    const restoreKey = q ? `search:${q}` : `tab:${mainPageState.activeTab}`;
-
-    if (q) {
-      restoredScrollRef.current = restoreKey;
-      return;
-    }
-
-    if (restoredScrollRef.current === restoreKey) return;
-    restoredScrollRef.current = restoreKey;
-
-    if (mainPageState.scrollY > 0) {
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: mainPageState.scrollY, behavior: 'auto' });
-      });
-    }
-  }, [hydrated, mainPageState.activeTab, mainPageState.scrollY, searchParams]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    const handleScroll = () => {
-      setMainPageState({ scrollY: window.scrollY });
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [hydrated, setMainPageState]);
 
   if (!hydrated) {
     return <div className="min-h-screen bg-background" />;
