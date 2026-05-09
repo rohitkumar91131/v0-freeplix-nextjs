@@ -25,9 +25,9 @@ export default function WatchedPage() {
         <WatchedSection />
 
         <div className="mt-8">
-          <Link href="/">
-            <Button variant="outline">Browse More Content</Button>
-          </Link>
+          <Button asChild variant="outline">
+            <Link href="/">Browse More Content</Link>
+          </Button>
         </div>
       </main>
     </div>

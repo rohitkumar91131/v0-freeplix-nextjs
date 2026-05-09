@@ -141,11 +141,11 @@ export default function DetailPage() {
         )}
 
         <div className="container mx-auto px-4 -mt-32 relative z-10 pb-8">
-          <Link href="/">
-            <Button variant="ghost" size="sm" className="mb-6 gap-2">
+          <Button asChild variant="ghost" size="sm" className="mb-6 gap-2">
+            <Link href="/">
               <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-          </Link>
+            </Link>
+          </Button>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div className="md:col-span-1">

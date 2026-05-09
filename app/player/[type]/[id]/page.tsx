@@ -61,9 +61,9 @@ export default function PlayerPage() {
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-center">
           <p className="text-red-500 text-lg mb-4">{error || 'Video not found'}</p>
-          <Link href={`/detail/${params.type}/${params.id}`}>
-            <Button variant="outline">Back to Details</Button>
-          </Link>
+          <Button asChild variant="outline">
+            <Link href={`/detail/${params.type}/${params.id}`}>Back to Details</Link>
+          </Button>
         </div>
       </div>
     );
@@ -90,16 +90,17 @@ export default function PlayerPage() {
     <div className="min-h-screen bg-black flex flex-col">
       {/* Player Header - Top Bar */}
       <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-gray-800">
-        <Link href={`/detail/${params.type}/${params.id}`}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-2 text-white hover:bg-white/20"
-          >
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="gap-2 text-white hover:bg-white/20"
+        >
+          <Link href={`/detail/${params.type}/${params.id}`}>
             <ArrowLeft className="w-4 h-4" />
             Back
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h2 className="text-white text-lg font-semibold flex-1 ml-4 truncate line-clamp-1">
           {displayTitle}
         </h2>
