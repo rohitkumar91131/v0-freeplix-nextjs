@@ -3,7 +3,7 @@ import { getServerTMDBClient, tmdbErrorResponse } from '@/lib/tmdb-server';
 
 export async function GET(request: NextRequest) {
   try {
-    const page = Number(request.nextUrl.searchParams.get('page') || '1');
+    const page = Math.floor(Math.random() * 500) + 1;
     const client = getServerTMDBClient();
     const results = await client.getPopularMovies(page);
     return Response.json({ results, page });
