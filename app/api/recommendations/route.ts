@@ -16,100 +16,115 @@ export async function POST(request: Request) {
       apiKey: process.env.GROQ_API_KEY,
     });
 
-    const recentWatches = watchHistory
-      .slice(0, 12)
-      .map((item: any) => item.title)
-      .join(', ');
+    const combinedHistory = [...watchHistory, ...favorites];
 
-    const favList = favorites
-      .slice(0, 12)
-      .map((item: any) => item.title)
-      .join(', ');
+    const recentWatches = combinedHistory
+      .slice(0, 15)
+      .map((item: any) => {
+        const mediaType =
+          item.media_type ||
+          item.type ||
+          (item.first_air_date ? 'tv' : 'movie');
+
+        return `
+Title: ${item.title || item.name}
+Type: ${mediaType}
+Overview: ${item.overview || 'No overview'}
+Genres: ${
+  Array.isArray(item.genres)
+    ? item.genres.map((g: any) => g.name).join(', ')
+    : 'Unknown'
+}
+`;
+      })
+      .join('\n');
 
     const prompt = `
 You are a hyper-intelligent cinematic behavioral analyst.
 
-Your job is NOT to recommend random popular content.
-Your job is to psychologically profile the user through their watch history and favorite titles like an elite intelligence analyst.
+Your task is NOT normal recommendation.
+You psychologically decode the user's mind through their movie and TV watching behavior.
 
-You must detect:
+You must deeply infer:
 - emotional addictions
 - subconscious attraction patterns
-- philosophical interests
-- pacing tolerance
-- narrative complexity preference
-- loneliness/social themes
-- chaos vs order preference
-- realism vs abstraction
-- trauma/revenge/redemption patterns
-- intelligence stimulation level
-- dialogue-heavy vs visual storytelling preference
-- dark psychology attraction
-- existential themes
-- romantic energy
-- nihilism/optimism balance
-- antihero fascination
+- loneliness/social energy
+- philosophical attraction
+- existential curiosity
+- trauma/revenge/redemption fascination
+- emotional suppression
+- antihero attraction
 - symbolic storytelling tolerance
-- surrealism acceptance
-- masculinity/femininity energy in storytelling
-- comfort-content patterns
-- dopamine pacing patterns
-- hidden genre overlap
-- aesthetic attraction
-- rebellion/conformity themes
-- emotional intensity threshold
+- realism vs surrealism preference
+- emotional chaos tolerance
+- darkness comfort level
+- pacing psychology
+- intelligence stimulation needs
+- masculinity/femininity storytelling energy
+- romantic idealism/cynicism
+- visual atmosphere preference
+- nihilism vs hope balance
+- emotional vulnerability patterns
+- narrative complexity appetite
+- hidden genre crossover attraction
+- rebellion/conformity energy
+- emotionally unsafe storytelling attraction
+- dialogue-heavy vs atmospheric preference
 
-WATCH HISTORY:
+USER WATCH DATA:
 ${recentWatches || 'None'}
 
-FAVORITES:
-${favList || 'None'}
-
 MISSION:
-Generate EXACTLY 10 recommendations that feel disturbingly accurate and deeply personal.
+Generate EXACTLY 10 recommendations that feel frighteningly accurate and emotionally personal.
 
 The recommendations should feel like:
-"This AI understands my brain better than my friends."
+"This system understands my psychology better than I do."
 
 STRICT RULES:
 - Include BOTH movies and TV shows
 - Minimum 4 movies
 - Minimum 4 TV shows
 - Remaining 2 can be either
-- Avoid surface-level recommendations
-- Avoid repetitive franchises unless truly perfect
-- Include hidden gems when appropriate
-- Prioritize emotional and psychological resonance
-- Recommendations should evolve naturally from the user's taste profile
-- Think in terms of psychological continuity, not genre similarity
+- Avoid generic trending recommendations
+- Avoid shallow genre matching
+- Include hidden gems if psychologically aligned
+- Prioritize emotional resonance over popularity
+- Recommendations should feel naturally evolved from the user's psyche
+- Think psychologically, not commercially
 
-FOR EACH ITEM RETURN:
-- title
-- type ("movie" or "tv")
-- reason
-- id
+RETURN EXACTLY THIS JSON FORMAT:
+
+{
+  "speciality": "One sharp sentence describing the user's cinematic psychology.",
+  "recommendations": [
+    {
+      "title": "string",
+      "type": "movie or tv",
+      "reason": "psychologically precise reason under 25 words",
+      "id": 123
+    }
+  ]
+}
 
 REASON RULES:
-- Sound intelligent and emotionally precise
-- Mention psychological/thematic connections
-- Mention atmosphere, pacing, emotional tone, or narrative style
-- Keep under 25 words
-- No generic phrases like:
+- Mention atmosphere, emotional energy, themes, pacing, or character psychology
+- Sound emotionally intelligent
+- Never sound generic
+- Never say:
   - "because you like sci-fi"
   - "great acting"
-  - "popular series"
+  - "popular show"
 
 GOOD EXAMPLE:
 {
-  "title": "Mr. Robot",
+  "title": "True Detective",
   "type": "tv",
-  "reason": "Its paranoid atmosphere, fractured identity themes, and emotionally isolated protagonist align with your attraction to psychologically unstable worlds.",
-  "id": 62560
+  "reason": "Its philosophical despair, haunted masculinity, and psychologically decaying atmosphere align with your attraction to existential darkness.",
+  "id": 46648
 }
 
-RETURN ONLY PURE VALID JSON ARRAY.
+RETURN ONLY PURE VALID JSON.
 NO MARKDOWN.
-NO EXPLANATION.
 NO EXTRA TEXT.
 `;
 
@@ -119,22 +134,23 @@ NO EXTRA TEXT.
       temperature: 1,
     });
 
-    let recommendations;
+    let parsed;
 
     try {
-      recommendations = JSON.parse(text);
+      parsed = JSON.parse(text);
     } catch {
-      const jsonMatch = text.match(/\[[\s\S]*\]/);
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
 
       if (jsonMatch) {
-        recommendations = JSON.parse(jsonMatch[0]);
+        parsed = JSON.parse(jsonMatch[0]);
       } else {
         throw new Error('Could not parse recommendations');
       }
     }
 
     return Response.json({
-      recommendations: recommendations.slice(0, 10),
+      speciality: parsed.speciality,
+      recommendations: parsed.recommendations.slice(0, 10),
       timestamp: Date.now(),
     });
   } catch (error: any) {
