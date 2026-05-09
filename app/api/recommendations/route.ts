@@ -1,4 +1,32 @@
-const prompt = `
+import { generateText } from 'ai';
+import { createGroq } from '@ai-sdk/groq';
+
+export async function POST(request: Request) {
+  try {
+    const { watchHistory, favorites } = await request.json();
+
+    if (!process.env.GROQ_API_KEY) {
+      return Response.json(
+        { error: 'GROQ_API_KEY is not configured' },
+        { status: 500 }
+      );
+    }
+
+    const groq = createGroq({
+      apiKey: process.env.GROQ_API_KEY,
+    });
+
+    const recentWatches = watchHistory
+      .slice(0, 12)
+      .map((item: any) => item.title)
+      .join(', ');
+
+    const favList = favorites
+      .slice(0, 12)
+      .map((item: any) => item.title)
+      .join(', ');
+
+    const prompt = `
 You are a hyper-intelligent cinematic behavioral analyst.
 
 You do NOT recommend content casually.
@@ -95,3 +123,38 @@ RETURN ONLY PURE VALID JSON.
 NO MARKDOWN.
 NO EXTRA TEXT.
 `;
+
+    const { text } = await generateText({
+      model: groq('llama-3.3-70b-versatile'),
+      prompt,
+      temperature: 1,
+    });
+
+    let parsed;
+
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+
+      if (jsonMatch) {
+        parsed = JSON.parse(jsonMatch[0]);
+      } else {
+        throw new Error('Could not parse recommendations');
+      }
+    }
+
+    return Response.json({
+      speciality: parsed.speciality,
+      recommendations: parsed.recommendations.slice(0, 10),
+      timestamp: Date.now(),
+    });
+  } catch (error: any) {
+    console.error('[v0] Recommendations API Error:', error.message);
+
+    return Response.json(
+      { error: error.message || 'Failed to generate recommendations' },
+      { status: 500 }
+    );
+  }
+}
