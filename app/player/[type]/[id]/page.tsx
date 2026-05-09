@@ -101,7 +101,7 @@ export default function PlayerPage() {
             Back
           </Link>
         </Button>
-        <h2 className="text-white text-lg font-semibold flex-1 ml-4 truncate line-clamp-1">
+        <h2 className="text-white text-sm sm:text-lg font-semibold flex-1 ml-2 sm:ml-4 truncate">
           {displayTitle}
         </h2>
       </div>
@@ -110,14 +110,12 @@ export default function PlayerPage() {
       <main className="flex-1 flex items-center justify-center px-4 py-8">
         <div className="w-full max-w-6xl space-y-6">
           {/* Vidking Player Iframe */}
-          <div className="w-full rounded-lg overflow-hidden shadow-2xl">
+          <div className="w-full rounded-lg overflow-hidden shadow-2xl aspect-video">
             <iframe
               src={playerUrl}
-              width="100%"
-              height="600"
+              className="w-full h-full rounded-lg"
               frameBorder="0"
               allowFullScreen
-              className="w-full rounded-lg"
               allow="autoplay; fullscreen"
             />
           </div>

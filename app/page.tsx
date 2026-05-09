@@ -78,34 +78,36 @@ function HomeContent() {
 
         {/* ── Apple-style segmented tabs ──────────────────── */}
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
-          <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
+          <div className="overflow-x-auto mb-8 -mx-1 px-1 pb-1">
+          <TabsList className="rounded-2xl p-1 gap-0.5 w-max min-w-full sm:w-auto" style={{ background: 'rgba(255,255,255,0.07)' }}>
             <TabsTrigger
               value="movies"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-nowrap"
             >
               ✦ For You
             </TabsTrigger>
             <TabsTrigger
               value="all-movies"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-nowrap"
             >
               🎬 Movies
             </TabsTrigger>
             <TabsTrigger
               value="tv"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-nowrap"
             >
               📺 Shows
             </TabsTrigger>
             {searchQuery && (
               <TabsTrigger
                 value="search"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm whitespace-nowrap"
               >
                 🔍 Results
               </TabsTrigger>
             )}
           </TabsList>
+          </div>
 
           <TabsContent value="movies">
             <GroqRecommendations />

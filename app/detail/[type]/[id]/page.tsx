@@ -134,13 +134,13 @@ export default function DetailPage() {
       <Header />
       <main className="w-full">
         {backdropUrl && (
-          <div className="relative h-[400px] w-full overflow-hidden">
+          <div className="relative h-[180px] sm:h-[280px] md:h-[400px] w-full overflow-hidden">
             <Image src={backdropUrl} alt={title} fill className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
           </div>
         )}
 
-        <div className="container mx-auto px-4 -mt-32 relative z-10 pb-8">
+        <div className="container mx-auto px-4 -mt-12 sm:-mt-20 md:-mt-32 relative z-10 pb-8">
           <Button asChild variant="ghost" size="sm" className="mb-6 gap-2">
             <Link href="/">
               <ArrowLeft className="w-4 h-4" /> Back
@@ -158,7 +158,7 @@ export default function DetailPage() {
 
             <div className="md:col-span-3 space-y-6">
               <div>
-                <h1 className="text-4xl font-bold mb-2">{title}</h1>
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2">{title}</h1>
                 <div className="flex items-center gap-4 text-sm text-muted-foreground">
                   <span>{releaseYear}</span>
                   <span>★ {item.vote_average.toFixed(1)}/10</span>
@@ -167,13 +167,13 @@ export default function DetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2 sm:gap-3">
                 <Button
                   size="lg"
                   onClick={handlePlayClick}
-                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
+                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-base sm:text-lg px-5 sm:px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
                 >
-                  <Play className="w-6 h-6 fill-white" />
+                  <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-white" />
                   {params.type === 'tv' && watchPosition ? `Resume from Season ${watchPosition.season}` : 'Play Now'}
                 </Button>
                 <Button size="lg" variant="outline" onClick={handleFavoriteClick} className="gap-2">

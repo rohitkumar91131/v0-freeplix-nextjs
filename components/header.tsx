@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { signOut, useSession } from 'next-auth/react';
-import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark } from 'lucide-react';
+import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, Loader2 } from 'lucide-react';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 
 interface HeaderProps {
@@ -37,7 +37,7 @@ const NAV_LINKS: NavLink[] = [
 ];
 
 export default function Header({ onSearch }: HeaderProps) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { resetUserData } = useAppStore();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -121,7 +121,11 @@ export default function Header({ onSearch }: HeaderProps) {
             ))}
 
             {/* ── Auth action / Profile ── */}
-            {session ? (
+            {status === 'loading' ? (
+              <div className="w-8 h-8 flex items-center justify-center ml-1">
+                <Loader2 className="w-[18px] h-[18px] text-white/50 animate-spin" strokeWidth={1.75} />
+              </div>
+            ) : session ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/10 transition-all duration-200 ml-1">

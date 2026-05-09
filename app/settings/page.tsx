@@ -45,7 +45,7 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-8">Settings</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold mb-8">Settings</h1>
 
         {message && (
           <Alert className="mb-6">
@@ -53,7 +53,7 @@ export default function SettingsPage() {
           </Alert>
         )}
 
-        <div className="max-w-2xl space-y-6">
+        <div className="w-full max-w-2xl space-y-6">
           {/* Service configuration */}
           <Card>
             <CardHeader>

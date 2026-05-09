@@ -17,7 +17,7 @@ export default function WatchlistPage() {
       <div className="min-h-screen bg-background">
         <Header />
         <main className="container mx-auto px-4 py-8">
-          <h1 className="text-3xl font-bold mb-8">Watchlist</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-8">Watchlist</h1>
           <div className="text-center py-12">
             <Bookmark className="w-12 h-12 text-gray-400 mx-auto mb-4 opacity-50" />
             <p className="text-muted-foreground text-lg">No items in watchlist</p>
@@ -35,7 +35,7 @@ export default function WatchlistPage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-8">Watchlist ({watchlist.length})</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold mb-8">Watchlist ({watchlist.length})</h1>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {watchlist.map((item) => {
