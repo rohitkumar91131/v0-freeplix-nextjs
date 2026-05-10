@@ -88,6 +88,22 @@ const VIBE_CLASSES: Record<VibeType, string> = {
   mystery: 'from-violet-950/50 via-slate-900/60 to-black',
 };
 
+const ONLY_DIGITS_REGEX = /[^\d]/g;
+
+type BrowserSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  onresult: ((event: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
 function MovieCardSkeleton() {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3 space-y-3">
@@ -119,7 +135,7 @@ export default function AIPage() {
 
   const [quizAnswers, setQuizAnswers] = useState<string[]>([]);
   const [quizOpen, setQuizOpen] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const [isListening, setIsListening] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -158,7 +174,12 @@ export default function AIPage() {
   }, []);
 
   const startVoice = () => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const browserWindow = window as Window & {
+      SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+      webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+    };
+
+    const SpeechRecognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setError('Voice input is not supported in this browser.');
       return;
@@ -171,7 +192,7 @@ export default function AIPage() {
     recognition.onstart = () => setIsListening(true);
     recognition.onend = () => setIsListening(false);
     recognition.onerror = () => setIsListening(false);
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript ?? '';
       if (transcript) setPrompt((prev) => `${prev} ${transcript}`.trim());
     };
@@ -423,7 +444,7 @@ export default function AIPage() {
                 <label className="text-xs text-white/70 flex items-center gap-2"><Clock3 className="w-3.5 h-3.5" />I Have Only X Minutes</label>
                 <Input
                   value={runtimeMinutes}
-                  onChange={(event) => setRuntimeMinutes(event.target.value.replace(/[^\d]/g, ''))}
+                  onChange={(event) => setRuntimeMinutes(event.target.value.replace(ONLY_DIGITS_REGEX, ''))}
                   placeholder="e.g. 105"
                 />
                 <label className="text-xs text-white/70 flex items-center gap-2"><Users className="w-3.5 h-3.5" />Watch-Party Planner</label>
@@ -454,7 +475,7 @@ export default function AIPage() {
 
             {quizOpen && (
               <div className="rounded-xl border border-white/10 p-3">
-                <p className="text-sm mb-2">Don&apos;t Make Me Think quiz (3 quick picks):</p>
+                <p className="text-sm mb-2">Don&apos;t Make Me Think quiz ({QUIZ_QUESTIONS.length} quick picks):</p>
                 <p className="text-xs text-white/70 mb-3">{QUIZ_QUESTIONS[quizAnswers.length]?.q}</p>
                 <div className="flex gap-2">
                   {QUIZ_QUESTIONS[quizAnswers.length]?.options.map((option) => (

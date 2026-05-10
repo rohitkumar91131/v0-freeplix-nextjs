@@ -53,8 +53,11 @@ type TMDBMovieResult = {
 
 type CachedTMDBValue = TMDBMovieResult | null;
 
-const AI_CACHE_TTL_MS = 1000 * 60 * 10;
-const TMDB_CACHE_TTL_MS = 1000 * 60 * 60;
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const AI_CACHE_TTL_MS = TEN_MINUTES_MS;
+const TMDB_CACHE_TTL_MS = ONE_HOUR_MS;
+const DEBATE_TRIGGER_PATTERN = /which|konsi|versus|vs/i;
 
 const aiResponseCache = new Map<string, { expiresAt: number; data: AIPayload }>();
 const tmdbMovieCache = new Map<string, { expiresAt: number; data: CachedTMDBValue }>();
@@ -74,8 +77,31 @@ const responseSchema = z.object({
   })).max(10),
 });
 
-function toCacheKey(value: unknown) {
-  return JSON.stringify(value);
+function toCacheKey(parts: {
+  messages: ChatMessage[];
+  selectedMovies: string[];
+  availability: { netflix?: boolean; prime?: boolean };
+  runtimeMinutes: number | null;
+  watchParty: string;
+  watchlist: string[];
+  shouldDebate: boolean;
+}) {
+  const messageKey = parts.messages
+    .map((message) => `${message.role}:${message.content.trim()}`)
+    .join('||');
+  const selectedMovies = [...parts.selectedMovies].sort((a, b) => a.localeCompare(b));
+  const watchlist = [...parts.watchlist].sort((a, b) => a.localeCompare(b));
+  const availability = `${parts.availability.netflix ? 1 : 0}-${parts.availability.prime ? 1 : 0}`;
+
+  return [
+    messageKey,
+    selectedMovies.join('|'),
+    availability,
+    String(parts.runtimeMinutes ?? ''),
+    parts.watchParty.trim(),
+    watchlist.join('|'),
+    parts.shouldDebate ? 'debate' : 'normal',
+  ].join('###');
 }
 
 function buildPrompt(input: DiscoverBody, latestPrompt: string, shouldDebate: boolean) {
@@ -103,7 +129,7 @@ function buildPrompt(input: DiscoverBody, latestPrompt: string, shouldDebate: bo
     : 'Watchlist is empty.';
 
   return `
-You are Groq-powered movie discovery assistant for FreePlix.
+You are a Groq-powered movie discovery assistant for FreePlix.
 
 You must understand:
 - internet/gen-z slang
@@ -137,14 +163,15 @@ function enqueueLine(controller: ReadableStreamDefaultController<Uint8Array>, pa
 }
 
 async function searchMovieInTMDB(title: string, year: number | undefined): Promise<CachedTMDBValue> {
-  const key = `${title.trim().toLowerCase()}::${year ?? ''}`;
+  const normalizedTitle = title.trim().toLowerCase();
+  const key = `${normalizedTitle}::${year ?? ''}`;
   const now = Date.now();
   const cached = tmdbMovieCache.get(key);
   if (cached && cached.expiresAt > now) return cached.data;
 
   const client = getServerTMDBClient();
   const results = await client.searchMovies(title, 1);
-  const exact = results.find((movie) => movie.title.toLowerCase() === title.trim().toLowerCase());
+  const exact = results.find((movie) => movie.title.toLowerCase() === normalizedTitle);
   const best = exact ?? results[0] ?? null;
 
   if (!best) {
@@ -173,7 +200,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Prompt is required' }, { status: 400 });
     }
 
-    const shouldDebate = (input.selectedMovies?.length ?? 0) === 2 && /which|konsi|versus|vs/i.test(latestPrompt);
+    const shouldDebate = (input.selectedMovies?.length ?? 0) === 2 && DEBATE_TRIGGER_PATTERN.test(latestPrompt);
     const cacheKey = toCacheKey({
       messages,
       selectedMovies: input.selectedMovies ?? [],
