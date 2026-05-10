@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { signOut, useSession } from 'next-auth/react';
-import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, LoaderIcon } from 'lucide-react';
+import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, LoaderIcon, Sparkles } from 'lucide-react';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 
 interface HeaderProps {
@@ -29,6 +29,7 @@ type NavLink = {
 };
 
 const NAV_LINKS: NavLink[] = [
+  { href: '/ai',         icon: Sparkles,     label: 'AI',         color: '#60A5FA' },
   { href: '/favorites',  icon: Heart,        label: 'Favorites',  color: '#FF2D55' },
   { href: '/watchlist',  icon: Bookmark,     label: 'Watchlist',  color: '#BF5AF2' },
   { href: '/history',    icon: History,      label: 'History',    color: '#007AFF' },

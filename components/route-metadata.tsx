@@ -8,6 +8,10 @@ function resolveRouteMetadata(pathname: string) {
   if (pathname.startsWith('/favorites')) {
     return { title: 'Favorites', emoji: '❤️' };
   }
+  
+  if (pathname.startsWith('/ai')) {
+    return { title: 'AI Discovery', emoji: '✨' };
+  }
 
   if (pathname.startsWith('/watchlist')) {
     return { title: 'Watchlist', emoji: '🔖' };
