@@ -21,14 +21,18 @@ const recommendationsResponseSchema = z.object({
       title: z.string(),
       type: z.enum(['movie', 'tv']),
       reason: z.string().describe('A deeply psychological, emotionally piercing reason under 25 words mentioning pacing, visual atmosphere, or character decay.'),
-      id: z.coerce.number(),
+      id: z.number(),
     })
   ).length(10),
 });
 
 function extractJsonObject(text: string): unknown {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    throw new Error('AI response did not contain valid JSON');
+  }
 }
 
 // 2. PERFORMANCE: Efficiently get a random sample without shuffling massive arrays
