@@ -284,6 +284,7 @@ export default function DetailPage() {
                   className="gap-2"
                   onClick={handleRecommendSimilarByAI}
                   disabled={aiSimilarLoading}
+                  aria-busy={aiSimilarLoading}
                 >
                   <Sparkles className="w-5 h-5" />
                   {aiSimilarLoading ? 'Getting AI picks...' : 'Recommend Similar by AI'}
@@ -363,11 +364,10 @@ export default function DetailPage() {
                         {aiSimilarMovies.map((movie) => {
                           const movieTitle = 'title' in movie ? movie.title : movie.name;
                           const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
-                          const recommendationType: 'movie' | 'tv' = ('first_air_date' in movie && movie.first_air_date) ? 'tv' : 'movie';
                           return (
                             <Link
                               key={`ai-similar-${movie.id}`}
-                              href={`/detail/${recommendationType}/${movie.id}`}
+                              href={`/detail/movie/${movie.id}`}
                               className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
                             >
                               <div className="relative aspect-[2/3] bg-muted">
