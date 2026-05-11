@@ -27,11 +27,12 @@ const recommendationsResponseSchema = z.object({
 });
 
 function extractJsonObject(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  const cleaned = text.trim().replace(/^```(?:json)?[\s\n]*/i, '').replace(/[\s\n]*```$/, '').trim();
   try {
     return JSON.parse(cleaned);
-  } catch {
-    throw new Error('AI response did not contain valid JSON');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown parse error';
+    throw new Error(`Failed to parse AI response as JSON: ${message}`);
   }
 }
 
@@ -155,7 +156,7 @@ Return ONLY valid JSON with this exact shape:
   "recommendations": [
     {
       "title": "string",
-      "type": "movie | tv",
+      "type": "movie",
       "reason": "string",
       "id": 0
     }
@@ -163,6 +164,7 @@ Return ONLY valid JSON with this exact shape:
 }
 
 Rules:
+- type must be either "movie" or "tv"
 - recommendations must contain exactly 10 items
 - no markdown
 - no explanation text before or after JSON`,
