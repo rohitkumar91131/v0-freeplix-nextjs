@@ -16,12 +16,16 @@ import Image from 'next/image';
 
 type VibeType = 'default' | 'sci-fi' | 'horror' | 'romance' | 'comedy' | 'drama' | 'action' | 'mystery';
 
-type Message = {
-  role: 'user' | 'assistant';
+type AssistantMessage = {
   content: string;
   movies?: AIUIMovie[];
   vibe?: VibeType;
   debate?: string;
+};
+
+type ChatState = {
+  userPrompt: string;
+  assistant?: AssistantMessage;
 };
 
 type AIUIMovie = {
@@ -40,13 +44,12 @@ type AIUIMovie = {
   recasting: string;
 };
 
-type DiscoverEvent =
-  | { type: 'meta'; vibe: VibeType }
-  | { type: 'text-delta'; delta: string }
-  | { type: 'debate'; value: string }
-  | { type: 'movie'; movie: AIUIMovie }
-  | { type: 'error'; message: string }
-  | { type: 'done' };
+type DiscoverResponse = {
+  summary: string;
+  vibe: VibeType;
+  debate?: string;
+  movies: AIUIMovie[];
+};
 
 type SearchMovieResult = {
   id: number;
@@ -118,7 +121,7 @@ function MovieCardSkeleton() {
 export default function AIPage() {
   const { watchlist } = useBackendActions();
   const [prompt, setPrompt] = useState('');
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [chat, setChat] = useState<ChatState | null>(null);
   const [draftText, setDraftText] = useState('');
   const [draftMovies, setDraftMovies] = useState<AIUIMovie[]>([]);
   const [draftDebate, setDraftDebate] = useState('');
@@ -209,9 +212,14 @@ export default function AIPage() {
     setDraftText('');
     setDraftMovies([]);
     setDraftDebate('');
-
-    const nextMessages: Message[] = [...messages, { role: 'user', content: userPrompt }];
-    setMessages(nextMessages);
+    const requestMessages = chat?.assistant
+      ? [
+        { role: 'user' as const, content: chat.userPrompt },
+        { role: 'assistant' as const, content: chat.assistant.content },
+        { role: 'user' as const, content: userPrompt },
+      ]
+      : [{ role: 'user' as const, content: userPrompt }];
+    setChat({ userPrompt });
     setPrompt('');
 
     const controller = new AbortController();
@@ -223,7 +231,7 @@ export default function AIPage() {
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          messages: requestMessages,
           selectedMovies,
           availability,
           runtimeMinutes: runtimeMinutes.trim() ? Number(runtimeMinutes) : null,
@@ -232,58 +240,30 @@ export default function AIPage() {
         }),
       });
 
-      if (!res.ok || !res.body) {
-        throw new Error('Failed to stream AI response');
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to get AI response');
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let assistantText = '';
-      let assistantMovies: AIUIMovie[] = [];
-      let assistantVibe: VibeType = 'default';
-      let assistantDebate = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line) as DiscoverEvent;
-
-          if (event.type === 'meta') {
-            assistantVibe = event.vibe;
-            setVibe(event.vibe);
-          } else if (event.type === 'text-delta') {
-            assistantText += event.delta;
-            setDraftText(assistantText);
-          } else if (event.type === 'debate') {
-            assistantDebate = event.value;
-            setDraftDebate(event.value);
-          } else if (event.type === 'movie') {
-            assistantMovies = [...assistantMovies, event.movie];
-            setDraftMovies(assistantMovies);
-          } else if (event.type === 'error') {
-            setError(event.message);
-          }
-        }
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: assistantText || 'Done ✨',
+      const result = data as DiscoverResponse;
+      const assistantText = result.summary || 'Done ✨';
+      const assistantMovies = result.movies || [];
+      const assistantVibe = result.vibe || 'default';
+      const assistantDebate = result.debate || '';
+      setVibe(assistantVibe);
+      setDraftText(assistantText);
+      setDraftMovies(assistantMovies);
+      setDraftDebate(assistantDebate);
+      setChat({
+        userPrompt,
+        assistant: {
+          content: assistantText,
           movies: assistantMovies,
           vibe: assistantVibe,
           debate: assistantDebate || undefined,
         },
-      ]);
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Request failed';
       setError(message);
@@ -412,7 +392,7 @@ export default function AIPage() {
               <p className="absolute bottom-3 right-3 text-[11px] text-cyan-200/70">Groq AI</p>
             </div>
 
-            {!prompt.trim() && messages.length === 0 && (
+            {!prompt.trim() && !chat && (
               <div className="flex flex-wrap gap-2">
                 {STARTER_CHIPS.map((chip) => (
                   <button
@@ -490,7 +470,7 @@ export default function AIPage() {
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={!canSend} className="bg-cyan-500 hover:bg-cyan-400 text-black font-semibold">
                 <Send className="w-4 h-4 mr-2" />
-                {loading ? 'Streaming...' : 'Ask AI'}
+                {loading ? 'Thinking...' : 'Ask AI'}
               </Button>
               {loading && (
                 <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>
@@ -503,65 +483,78 @@ export default function AIPage() {
           {error && <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-300 text-sm">{error}</div>}
 
           <div className="space-y-5">
-            {messages.map((message, messageIndex) => (
-              <div key={`${message.role}-${messageIndex}`} className="space-y-3">
-                <div className={`rounded-2xl p-4 border ${message.role === 'assistant' ? 'border-cyan-400/20 bg-cyan-950/20' : 'border-white/10 bg-white/5'}`}>
+            {chat && (
+              <div className="space-y-3">
+                <div className="rounded-2xl p-4 border border-white/10 bg-white/5">
                   <div className="flex items-start gap-3">
-                    {message.role === 'assistant' ? <Bot className="w-5 h-5 mt-0.5 text-cyan-300" /> : <Sparkles className="w-5 h-5 mt-0.5 text-white/70" />}
-                    <p className="text-sm leading-6 whitespace-pre-wrap">{message.content}</p>
+                    <Sparkles className="w-5 h-5 mt-0.5 text-white/70" />
+                    <p className="text-sm leading-6 whitespace-pre-wrap">{chat.userPrompt}</p>
                   </div>
                 </div>
 
-                {message.debate && (
-                  <div className="rounded-xl border border-purple-400/30 bg-purple-950/20 p-3 text-sm">
-                    <strong>⚔️ Movie Versus:</strong> {message.debate}
-                  </div>
-                )}
-
-                {message.movies && message.movies.length > 0 && (
-                  <TooltipProvider>
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {message.movies.map((movie) => (
-                        <div key={`${messageIndex}-${movie.id}`} className="rounded-2xl border border-white/10 bg-black/35 overflow-hidden">
-                          <div className="relative aspect-[2/3]">
-                            <Image
-                              src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
-                              alt={movie.title}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
-                          <div className="p-3 space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <h3 className="font-semibold text-sm">{movie.title}</h3>
-                              <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">★ {movie.vote_average.toFixed(1)}</Badge>
-                            </div>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button type="button" className="text-xs inline-flex items-center gap-1 rounded-full border border-cyan-300/35 px-2 py-0.5 text-cyan-200">
-                                  Why this movie?
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom" className="max-w-xs">
-                                {movie.why}
-                              </TooltipContent>
-                            </Tooltip>
-                            <p className="text-xs text-white/75"><strong>⚠️ Content:</strong> {movie.contentWarning}</p>
-                            <p className="text-xs text-white/75"><strong>🛋️ Setting:</strong> {movie.setting}</p>
-                            <p className="text-xs text-white/75"><strong>🍿 Snack:</strong> {movie.snack}</p>
-                            <p className="text-xs text-fuchsia-200/90"><strong>🔄 Recasting:</strong> {movie.recasting}</p>
-                          </div>
-                        </div>
-                      ))}
+                {chat.assistant && (
+                  <>
+                    <div className="rounded-2xl p-4 border border-cyan-400/30 bg-cyan-950/30 shadow-[0_0_45px_rgba(34,211,238,0.12)] transition-all duration-300">
+                      <div className="flex items-start gap-3">
+                        <Bot className="w-5 h-5 mt-0.5 text-cyan-300" />
+                        <p className="text-sm leading-6 whitespace-pre-wrap">{chat.assistant.content}</p>
+                      </div>
                     </div>
-                  </TooltipProvider>
+
+                    {chat.assistant.debate && (
+                      <div className="rounded-xl border border-purple-400/30 bg-purple-950/20 p-3 text-sm">
+                        <strong>⚔️ Movie Versus:</strong> {chat.assistant.debate}
+                      </div>
+                    )}
+
+                    {chat.assistant.movies && chat.assistant.movies.length > 0 && (
+                      <TooltipProvider>
+                        <div className="max-w-3xl">
+                          {chat.assistant.movies.map((movie) => (
+                            <div key={movie.id} className="rounded-2xl border border-cyan-300/20 bg-black/45 overflow-hidden transition-all duration-300 hover:border-cyan-300/40 hover:-translate-y-1">
+                              <div className="grid md:grid-cols-[220px_1fr]">
+                                <div className="relative aspect-[2/3] md:aspect-auto md:h-full min-h-72">
+                                  <Image
+                                    src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
+                                    alt={movie.title}
+                                    fill
+                                    className="object-cover"
+                                  />
+                                </div>
+                                <div className="p-4 space-y-2">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h3 className="font-semibold text-base">{movie.title}</h3>
+                                    <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">★ {movie.vote_average.toFixed(1)}</Badge>
+                                  </div>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button type="button" className="text-xs inline-flex items-center gap-1 rounded-full border border-cyan-300/35 px-2 py-0.5 text-cyan-200">
+                                        Why this movie?
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom" className="max-w-xs">
+                                      {movie.why}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                  <p className="text-xs text-white/75"><strong>⚠️ Content:</strong> {movie.contentWarning}</p>
+                                  <p className="text-xs text-white/75"><strong>🛋️ Setting:</strong> {movie.setting}</p>
+                                  <p className="text-xs text-white/75"><strong>🍿 Snack:</strong> {movie.snack}</p>
+                                  <p className="text-xs text-fuchsia-200/90"><strong>🔄 Recasting:</strong> {movie.recasting}</p>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </TooltipProvider>
+                    )}
+                  </>
                 )}
               </div>
-            ))}
+            )}
 
             {loading && (
               <div className="space-y-3">
-                <div className="rounded-2xl p-4 border border-cyan-400/20 bg-cyan-950/20">
+                <div className="rounded-2xl p-4 border border-cyan-400/30 bg-cyan-950/30 animate-pulse">
                   <div className="flex items-start gap-3">
                     <Bot className="w-5 h-5 mt-0.5 text-cyan-300" />
                     <p className="text-sm leading-6 whitespace-pre-wrap">{draftText || 'Thinking...'}</p>
@@ -573,36 +566,36 @@ export default function AIPage() {
                   )}
                 </div>
 
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="max-w-3xl">
                   {draftMovies.map((movie) => (
-                    <div key={`draft-${movie.id}`} className="rounded-2xl border border-white/10 bg-black/35 overflow-hidden">
-                      <div className="relative aspect-[2/3]">
-                        <Image
-                          src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
-                          alt={movie.title}
-                          fill
-                          className="object-cover"
-                        />
-                      </div>
-                      <div className="p-3 space-y-1">
-                        <p className="font-semibold text-sm">{movie.title}</p>
-                        <p className="text-xs text-cyan-200">{movie.why}</p>
+                    <div key={`draft-${movie.id}`} className="rounded-2xl border border-cyan-300/20 bg-black/45 overflow-hidden">
+                      <div className="grid md:grid-cols-[220px_1fr]">
+                        <div className="relative aspect-[2/3] md:aspect-auto md:h-full min-h-72">
+                          <Image
+                            src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
+                            alt={movie.title}
+                            fill
+                            className="object-cover"
+                          />
+                        </div>
+                        <div className="p-4 space-y-1">
+                          <p className="font-semibold text-sm">{movie.title}</p>
+                          <p className="text-xs text-cyan-200">{movie.why}</p>
+                        </div>
                       </div>
                     </div>
                   ))}
 
                   {draftMovies.length === 0 && (
-                    <>
+                    <div className="max-w-sm">
                       <MovieCardSkeleton />
-                      <MovieCardSkeleton />
-                      <MovieCardSkeleton />
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
             )}
 
-            {!loading && messages.length === 0 && (
+            {!loading && !chat && (
               <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
                 <div className="flex items-center gap-2 mb-2"><Popcorn className="w-4 h-4" /> Try conversational follow-ups like:</div>
                 <ul className="list-disc pl-5 space-y-1">
