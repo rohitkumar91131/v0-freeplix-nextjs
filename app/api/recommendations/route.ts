@@ -1,4 +1,4 @@
-import { generateObject } from 'ai';
+import { generateText } from 'ai';
 import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
 
@@ -12,6 +12,23 @@ interface MediaItem {
   first_air_date?: string;
   overview?: string;
   genres?: { name: string }[];
+}
+
+const recommendationsResponseSchema = z.object({
+  speciality: z.string().describe("One ruthless, poetic sentence diagnosing the user's cinematic psychology."),
+  recommendations: z.array(
+    z.object({
+      title: z.string(),
+      type: z.enum(['movie', 'tv']),
+      reason: z.string().describe('A deeply psychological, emotionally piercing reason under 25 words mentioning pacing, visual atmosphere, or character decay.'),
+      id: z.coerce.number(),
+    })
+  ).length(10),
+});
+
+function extractJsonObject(text: string): unknown {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  return JSON.parse(cleaned);
 }
 
 // 2. PERFORMANCE: Efficiently get a random sample without shuffling massive arrays
@@ -124,22 +141,32 @@ FORBIDDEN REASONS (NEVER DO THIS):
 - "Similar to other things you watched."
 `;
 
-    // 6. GENERATE OBJECT WITH ZOD SCHEMA (Replaces fragile text parsing)
-    const { object } = await generateObject({
+    const { text } = await generateText({
       model: groq('llama-3.3-70b-versatile'),
-      mode: 'json',
-      prompt,
+      prompt: `${prompt}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "speciality": "string",
+  "recommendations": [
+    {
+      "title": "string",
+      "type": "movie | tv",
+      "reason": "string",
+      "id": 0
+    }
+  ]
+}
+
+Rules:
+- recommendations must contain exactly 10 items
+- no markdown
+- no explanation text before or after JSON`,
       temperature: 0.9,
-      schema: z.object({
-        speciality: z.string().describe("One ruthless, poetic sentence diagnosing the user's cinematic psychology."),
-        recommendations: z.array(z.object({
-          title: z.string(),
-          type: z.enum(["movie", "tv"]),
-          reason: z.string().describe("A deeply psychological, emotionally piercing reason under 25 words mentioning pacing, visual atmosphere, or character decay."),
-          id: z.number()
-        })).length(10) // Mathematically forces exactly 10 results
-      })
     });
+
+    const parsed = extractJsonObject(text);
+    const object = recommendationsResponseSchema.parse(parsed);
 
     return Response.json({
       speciality: object.speciality,
