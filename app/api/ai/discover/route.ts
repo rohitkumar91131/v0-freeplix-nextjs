@@ -14,6 +14,7 @@ type ChatMessage = {
 type DiscoverBody = {
   messages?: ChatMessage[];
   selectedMovies?: string[];
+  excludeTitles?: string[];
   availability?: {
     netflix?: boolean;
     prime?: boolean;
@@ -87,6 +88,7 @@ function toCacheKey(parts: {
   runtimeMinutes: number | null;
   watchParty: string;
   watchlist: string[];
+  excludeTitles: string[];
   shouldDebate: boolean;
 }) {
   const messageKey = parts.messages
@@ -94,6 +96,7 @@ function toCacheKey(parts: {
     .join('||');
   const selectedMovies = [...parts.selectedMovies].sort((a, b) => a.localeCompare(b));
   const watchlist = [...parts.watchlist].sort((a, b) => a.localeCompare(b));
+  const excludeTitles = [...parts.excludeTitles].sort((a, b) => a.localeCompare(b));
   const availability = `${parts.availability.netflix ? 1 : 0}-${parts.availability.prime ? 1 : 0}`;
 
   return [
@@ -103,6 +106,7 @@ function toCacheKey(parts: {
     String(parts.runtimeMinutes ?? ''),
     parts.watchParty.trim(),
     watchlist.join('|'),
+    excludeTitles.join('|'),
     parts.shouldDebate ? 'debate' : 'normal',
   ].join('###');
 }
@@ -130,6 +134,9 @@ function buildPrompt(input: DiscoverBody, latestPrompt: string, shouldDebate: bo
   const watchlistContext = input.watchlist?.length
     ? `User watchlist sample: ${input.watchlist.slice(0, 15).join(', ')}. Use it for personalization and surprise picks.`
     : 'Watchlist is empty.';
+  const excludeContext = input.excludeTitles?.length
+    ? `Do not recommend these already-watched titles: ${input.excludeTitles.slice(0, 50).join(', ')}.`
+    : 'No explicit already-watched exclusions provided.';
 
   return `
 You are a Groq-powered movie discovery assistant for FreePlix.
@@ -151,6 +158,7 @@ ${providerConstraint}
 ${runtimeConstraint}
 ${watchParty}
 ${watchlistContext}
+${excludeContext}
 ${selected}
 
 If the user asks "which one" between two selected movies, produce a short debate in "debate".
@@ -194,11 +202,12 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
 }
 
 function toFallbackMovie(rec: AIRecommendation): TMDBMovieResult {
+  const normalizedTitle = rec.title.normalize('NFKC').trim().toLowerCase().slice(0, 200);
   const hashBuffer = createHash('sha1')
-    .update(`${rec.title}-${rec.year ?? ''}`)
+    .update(`${normalizedTitle}-${rec.year ?? ''}`)
     .digest();
   const hashInt = hashBuffer.readInt32BE(0);
-  const fallbackId = hashInt === 0 ? -1 : (hashInt > 0 ? -hashInt : hashInt);
+  const fallbackId = hashInt === 0 ? -1 : -Math.abs(hashInt);
 
   return {
     id: fallbackId,
@@ -234,6 +243,7 @@ export async function POST(request: Request) {
       runtimeMinutes: input.runtimeMinutes ?? null,
       watchParty: input.watchParty ?? '',
       watchlist: (input.watchlist ?? []).slice(0, 20),
+      excludeTitles: (input.excludeTitles ?? []).slice(0, 80),
       shouldDebate,
     });
 
@@ -290,9 +300,14 @@ Rules:
       aiResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + AI_CACHE_TTL_MS });
     }
 
-    const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
+    const excludedTitles = new Set((input.excludeTitles ?? []).map((title) => title.trim().toLowerCase()));
+    const filteredRecommendations = payload.recommendations.filter(
+      (rec) => !excludedTitles.has(rec.title.trim().toLowerCase())
+    );
+
+    const detailPromises = filteredRecommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
-    const movies = payload.recommendations.map((rec, index) => {
+    const movies = filteredRecommendations.map((rec, index) => {
       // Keep card count stable even when TMDB cannot resolve some AI titles.
       const tmdb = tmdbDetails[index] ?? toFallbackMovie(rec);
       return {

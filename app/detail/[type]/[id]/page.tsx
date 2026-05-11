@@ -24,7 +24,19 @@ export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const { isFavorite, isAlreadyWatched, isInWatchlist } = useAppStore();
-  const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, addToWatchlist, removeFromWatchlist } = useBackendActions();
+  const {
+    addFavorite,
+    removeFavorite,
+    addToWatchHistory,
+    addToAlreadyWatched,
+    removeFromAlreadyWatched,
+    addToWatchlist,
+    removeFromWatchlist,
+    watchHistory,
+    favorites,
+    alreadyWatched,
+    watchlist,
+  } = useBackendActions();
 
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,6 +123,20 @@ export default function DetailPage() {
     if (!item || aiSimilarLoading) return;
     const seedTitle = 'title' in item ? item.title : item.name;
     const seedOverview = item.overview?.trim() || '';
+    const mediaLabel = params.type === 'tv' ? 'TV shows' : 'movies';
+    const personalizedTitles = [
+      ...watchHistory.map((entry) => entry.title),
+      ...favorites.map((entry) => entry.title),
+      ...watchlist.map((entry) => entry.title),
+    ].filter(Boolean);
+    const excludeTitles = Array.from(
+      new Set(
+        [
+          ...alreadyWatched.map((entry) => entry.title),
+          seedTitle,
+        ].filter(Boolean)
+      )
+    );
 
     setAiSimilarLoading(true);
     setAiSimilarError('');
@@ -122,21 +148,28 @@ export default function DetailPage() {
         body: JSON.stringify({
           messages: [{
             role: 'user',
-            content: `Recommend exactly 10 movies similar to "${seedTitle}" (${params.type}). Focus on tone, story style, and emotional vibe. Context: ${seedOverview}`,
+            content: `Recommend at least 12 similar ${mediaLabel} for "${seedTitle}". Final picks must be fresh and unseen for me. Focus on tone, story style, and emotional vibe. Context: ${seedOverview}`,
           }],
           selectedMovies: [seedTitle],
           availability: {},
           runtimeMinutes: null,
           watchParty: '',
-          watchlist: [],
+          watchlist: personalizedTitles.slice(0, 20),
+          excludeTitles,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Failed to load AI recommendations');
 
-      const movies = Array.isArray(data?.movies) ? data.movies.slice(0, 10) : [];
-      setAiSimilarMovies(movies);
+      const watchedSet = new Set(excludeTitles.map((title) => title.toLowerCase()));
+      const recommendations = Array.isArray(data?.movies)
+        ? data.movies.filter((entry: TMDBMovie | TMDBTVShow) => {
+          const recommendationTitle = ('title' in entry ? entry.title : entry.name).trim().toLowerCase();
+          return !watchedSet.has(recommendationTitle);
+        }).slice(0, 10)
+        : [];
+      setAiSimilarMovies(recommendations);
       scrollToAIRecommendations();
     } catch (err: any) {
       setAiSimilarError(err?.message || 'Failed to load AI recommendations');
