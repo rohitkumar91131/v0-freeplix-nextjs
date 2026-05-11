@@ -334,7 +334,12 @@ export default function DetailPage() {
                   aria-busy={aiSimilarLoading}
                 >
                   <Sparkles className="w-5 h-5" />
-                  {aiSimilarLoading ? 'Getting AI picks...' : 'Recommend Similar by AI'}
+                  {aiSimilarLoading ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="shimmer-text">Getting AI picks</span>
+                      <span className="loading-dots shimmer-text" aria-hidden="true" />
+                    </span>
+                  ) : 'Recommend Similar by AI'}
                 </Button>
               </div>
 
@@ -400,7 +405,10 @@ export default function DetailPage() {
 
                     {aiSimilarLoading && (
                       <div className="space-y-3">
-                        <p className="text-sm text-muted-foreground">Finding 10 similar recommendations...</p>
+                        <p className="text-sm text-muted-foreground">
+                          <span className="shimmer-text">Finding 10 similar recommendations</span>
+                          <span className="loading-dots shimmer-text" aria-hidden="true" />
+                        </p>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                           {Array.from({ length: DETAIL_AI_DISPLAY_COUNT }).map((_, index) => (
                             <div
