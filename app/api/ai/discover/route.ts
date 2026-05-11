@@ -240,7 +240,7 @@ ${historyContext || 'None'}
 Return ONLY valid JSON with this exact shape:
 {
   "summary": "string",
-  "vibe": "default",
+  "vibe": "<one of: default, sci-fi, horror, romance, comedy, drama, action, mystery>",
   "debate": "string",
   "recommendations": [
     {
