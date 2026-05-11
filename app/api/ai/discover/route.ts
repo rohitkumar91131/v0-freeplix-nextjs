@@ -198,7 +198,7 @@ function toFallbackMovie(rec: AIRecommendation): TMDBMovieResult {
     .update(`${rec.title}-${rec.year ?? ''}`)
     .digest();
   const hashInt = hashBuffer.readInt32BE(0);
-  const fallbackId = hashInt === 0 ? -1 : (hashInt <= 0 ? hashInt : -hashInt);
+  const fallbackId = hashInt === 0 ? -1 : (hashInt > 0 ? -hashInt : hashInt);
 
   return {
     id: fallbackId,
@@ -293,6 +293,7 @@ Rules:
     const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
     const movies = payload.recommendations.map((rec, index) => {
+      // Keep card count stable even when TMDB cannot resolve some AI titles.
       const tmdb = tmdbDetails[index] ?? toFallbackMovie(rec);
       return {
         ...tmdb,

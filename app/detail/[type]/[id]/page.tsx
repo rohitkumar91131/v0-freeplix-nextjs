@@ -146,6 +146,11 @@ export default function DetailPage() {
     }
   };
 
+  const getRecommendationType = (movie: TMDBMovie | TMDBTVShow): 'movie' | 'tv' => {
+    const mediaType = (movie as TMDBMovie & { media_type?: 'movie' | 'tv' }).media_type;
+    return mediaType === 'tv' ? 'tv' : 'movie';
+  };
+
   if (!hydrated || loading) {
     return (
       <div className="min-h-screen bg-background">
@@ -364,7 +369,7 @@ export default function DetailPage() {
                         {aiSimilarMovies.map((movie) => {
                           const movieTitle = 'title' in movie ? movie.title : movie.name;
                           const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
-                          const recommendationType = (movie as TMDBMovie & { media_type?: 'movie' | 'tv' }).media_type === 'tv' ? 'tv' : 'movie';
+                          const recommendationType = getRecommendationType(movie);
                           return (
                             <Link
                               key={`ai-similar-${movie.id}`}
