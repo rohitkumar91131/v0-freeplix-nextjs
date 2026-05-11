@@ -92,6 +92,7 @@ const VIBE_CLASSES: Record<VibeType, string> = {
 };
 
 const ONLY_DIGITS_REGEX = /[^\d]/g;
+const MOVIE_TYPE = 'movie' as const;
 
 type BrowserSpeechRecognition = {
   continuous: boolean;
@@ -319,14 +320,13 @@ export default function AIPage() {
   const handleLikeToggle = (event: MouseEvent, movie: AIUIMovie) => {
     event.preventDefault();
     event.stopPropagation();
-    const type: 'movie' = 'movie';
-    if (isFavorite(movie.id, type)) {
-      removeFavorite(movie.id, type);
+    if (isFavorite(movie.id, MOVIE_TYPE)) {
+      removeFavorite(movie.id, MOVIE_TYPE);
       return;
     }
     addFavorite({
       id: movie.id,
-      type,
+      type: MOVIE_TYPE,
       title: movie.title,
       poster_path: movie.poster_path,
       overview: movie.overview,
@@ -338,14 +338,13 @@ export default function AIPage() {
   const handleWatchedToggle = (event: MouseEvent, movie: AIUIMovie) => {
     event.preventDefault();
     event.stopPropagation();
-    const type: 'movie' = 'movie';
-    if (isAlreadyWatched(movie.id, type)) {
-      removeFromAlreadyWatched(movie.id, type);
+    if (isAlreadyWatched(movie.id, MOVIE_TYPE)) {
+      removeFromAlreadyWatched(movie.id, MOVIE_TYPE);
       return;
     }
     addToAlreadyWatched({
       id: movie.id,
-      type,
+      type: MOVIE_TYPE,
       title: movie.title,
       poster_path: movie.poster_path,
       addedAt: Date.now(),
@@ -355,14 +354,13 @@ export default function AIPage() {
   const handleWatchlistToggle = (event: MouseEvent, movie: AIUIMovie) => {
     event.preventDefault();
     event.stopPropagation();
-    const type: 'movie' = 'movie';
-    if (isInWatchlist(movie.id, type)) {
-      removeFromWatchlist(movie.id, type);
+    if (isInWatchlist(movie.id, MOVIE_TYPE)) {
+      removeFromWatchlist(movie.id, MOVIE_TYPE);
       return;
     }
     addToWatchlist({
       id: movie.id,
-      type,
+      type: MOVIE_TYPE,
       title: movie.title,
       poster_path: movie.poster_path,
       addedAt: Date.now(),

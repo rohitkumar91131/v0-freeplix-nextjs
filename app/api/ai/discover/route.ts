@@ -193,11 +193,11 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
 }
 
 function toFallbackMovie(rec: AIRecommendation, index: number): TMDBMovieResult {
-  const hashHex = createHash('sha1')
+  const hashBuffer = createHash('sha1')
     .update(`${rec.title}-${rec.year ?? ''}-${index}`)
-    .digest('hex')
-    .slice(0, 8);
-  const fallbackId = -Number.parseInt(hashHex, 16);
+    .digest();
+  const hashInt = hashBuffer.readInt32BE(0);
+  const fallbackId = hashInt > 0 ? -hashInt : (hashInt === 0 ? -1 : hashInt);
 
   return {
     id: fallbackId,
