@@ -58,6 +58,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 const AI_CACHE_TTL_MS = TEN_MINUTES_MS;
 const TMDB_CACHE_TTL_MS = ONE_HOUR_MS;
 const DEBATE_TRIGGER_PATTERN = /which|konsi|versus|vs/i;
+const MIN_RECOMMENDATIONS = 10;
 
 const aiResponseCache = new Map<string, { expiresAt: number; data: AIPayload }>();
 const tmdbMovieCache = new Map<string, { expiresAt: number; data: CachedTMDBValue }>();
@@ -74,7 +75,7 @@ const responseSchema = z.object({
     setting: z.string(),
     snack: z.string(),
     recasting: z.string(),
-  })).length(1),
+  })).min(MIN_RECOMMENDATIONS),
 });
 
 function toCacheKey(parts: {
@@ -137,7 +138,7 @@ You must understand:
 - follow-up context from conversation history
 
 Return only real, existing movies.
-Return exactly one recommendation in the recommendations array, and it must include:
+Return at least ${MIN_RECOMMENDATIONS} recommendations in the recommendations array, and each item must include:
 - why
 - content warning ("Safe: Dog lives", or concise warning)
 - perfect viewing setting
@@ -188,6 +189,22 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
   const details = await client.getMovieDetails(best.id);
   tmdbMovieCache.set(key, { data: details, expiresAt: now + TMDB_CACHE_TTL_MS });
   return details;
+}
+
+function toFallbackMovie(rec: AIRecommendation, index: number): TMDBMovieResult {
+  const fallbackId = Math.abs(
+    `${rec.title}-${rec.year ?? ''}-${index}`.split('').reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 2147483647, 7)
+  );
+
+  return {
+    id: fallbackId,
+    title: rec.title,
+    poster_path: null,
+    backdrop_path: null,
+    overview: rec.why,
+    release_date: rec.year ? `${rec.year}-01-01` : '',
+    vote_average: 0,
+  };
 }
 
 export async function POST(request: Request) {
@@ -258,7 +275,7 @@ Return ONLY valid JSON with this exact shape:
 Rules:
 - vibe must be one of: default, sci-fi, horror, romance, comedy, drama, action, mystery
 - debate can be omitted if not needed
-- recommendations must contain exactly 1 item
+- recommendations must contain at least ${MIN_RECOMMENDATIONS} items
 - no markdown
 - no explanation text before or after JSON`,
       });
@@ -270,17 +287,16 @@ Rules:
 
     const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
-    const movies = payload.recommendations.flatMap((rec, index) => {
-      const tmdb = tmdbDetails[index];
-      if (!tmdb) return [];
-      return [{
+    const movies = payload.recommendations.map((rec, index) => {
+      const tmdb = tmdbDetails[index] ?? toFallbackMovie(rec, index);
+      return {
         ...tmdb,
         why: rec.why,
         contentWarning: rec.contentWarning,
         setting: rec.setting,
         snack: rec.snack,
         recasting: rec.recasting,
-      }];
+      };
     });
 
     return Response.json({
