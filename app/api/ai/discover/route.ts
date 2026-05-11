@@ -15,6 +15,7 @@ type DiscoverBody = {
   messages?: ChatMessage[];
   selectedMovies?: string[];
   excludeTitles?: string[];
+  recommendationCount?: number;
   availability?: {
     netflix?: boolean;
     prime?: boolean;
@@ -44,6 +45,7 @@ type AIPayload = {
 type TMDBMovieResult = {
   id: number;
   media_type?: 'movie';
+  isFallback?: boolean;
   title: string;
   poster_path: string | null;
   backdrop_path: string | null;
@@ -61,7 +63,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 const AI_CACHE_TTL_MS = TEN_MINUTES_MS;
 const TMDB_CACHE_TTL_MS = ONE_HOUR_MS;
 const DEBATE_TRIGGER_PATTERN = /which|konsi|versus|vs/i;
-const MIN_RECOMMENDATIONS = 10;
+const DEFAULT_RECOMMENDATION_COUNT = 1;
 
 const aiResponseCache = new Map<string, { expiresAt: number; data: AIPayload }>();
 const tmdbMovieCache = new Map<string, { expiresAt: number; data: CachedTMDBValue }>();
@@ -78,7 +80,7 @@ const responseSchema = z.object({
     setting: z.string(),
     snack: z.string(),
     recasting: z.string(),
-  })).min(MIN_RECOMMENDATIONS),
+  })).min(1),
 });
 
 function toCacheKey(parts: {
@@ -89,6 +91,7 @@ function toCacheKey(parts: {
   watchParty: string;
   watchlist: string[];
   excludeTitles: string[];
+  recommendationCount: number;
   shouldDebate: boolean;
 }) {
   const messageKey = parts.messages
@@ -107,11 +110,12 @@ function toCacheKey(parts: {
     parts.watchParty.trim(),
     watchlist.join('|'),
     excludeTitles.join('|'),
+    String(parts.recommendationCount),
     parts.shouldDebate ? 'debate' : 'normal',
   ].join('###');
 }
 
-function buildPrompt(input: DiscoverBody, latestPrompt: string, shouldDebate: boolean) {
+function buildPrompt(input: DiscoverBody, latestPrompt: string, shouldDebate: boolean, recommendationCount: number) {
   const selected = input.selectedMovies?.length
     ? `Reference movies selected by user: ${input.selectedMovies.join(', ')}.`
     : 'No reference movies selected.';
@@ -147,7 +151,7 @@ You must understand:
 - follow-up context from conversation history
 
 Return only real, existing movies.
-Return at least ${MIN_RECOMMENDATIONS} recommendations in the recommendations array, and each item must include:
+Return at least ${recommendationCount} recommendations in the recommendations array, and each item must include:
 - why
 - content warning ("Safe: Dog lives", or concise warning)
 - perfect viewing setting
@@ -212,6 +216,7 @@ function toFallbackMovie(rec: AIRecommendation): TMDBMovieResult {
   return {
     id: fallbackId,
     media_type: 'movie',
+    isFallback: true,
     title: rec.title,
     poster_path: null,
     backdrop_path: null,
@@ -236,6 +241,7 @@ export async function POST(request: Request) {
     }
 
     const shouldDebate = (input.selectedMovies?.length ?? 0) === 2 && DEBATE_TRIGGER_PATTERN.test(latestPrompt);
+    const recommendationCount = Math.max(1, Math.min(20, Number(input.recommendationCount ?? DEFAULT_RECOMMENDATION_COUNT)));
     const cacheKey = toCacheKey({
       messages,
       selectedMovies: input.selectedMovies ?? [],
@@ -244,6 +250,7 @@ export async function POST(request: Request) {
       watchParty: input.watchParty ?? '',
       watchlist: (input.watchlist ?? []).slice(0, 20),
       excludeTitles: (input.excludeTitles ?? []).slice(0, 80),
+      recommendationCount,
       shouldDebate,
     });
 
@@ -255,7 +262,7 @@ export async function POST(request: Request) {
       payload = cachedAI.data;
     } else {
       const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
-      const prompt = buildPrompt(input, latestPrompt, shouldDebate);
+      const prompt = buildPrompt(input, latestPrompt, shouldDebate, recommendationCount);
       const historyContext = messages
         .slice(0, -1)
         .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
@@ -290,7 +297,7 @@ Return ONLY valid JSON with this exact shape:
 Rules:
 - vibe must be one of: default, sci-fi, horror, romance, comedy, drama, action, mystery
 - debate can be omitted if not needed
-- recommendations must contain at least ${MIN_RECOMMENDATIONS} items
+- recommendations must contain at least ${recommendationCount} items
 - no markdown
 - no explanation text before or after JSON`,
       });
@@ -313,6 +320,7 @@ Rules:
       return {
         ...tmdb,
         media_type: tmdb.media_type ?? 'movie',
+        isFallback: tmdb.isFallback ?? false,
         why: rec.why,
         contentWarning: rec.contentWarning,
         setting: rec.setting,

@@ -249,6 +249,7 @@ export default function AIPage() {
           runtimeMinutes: runtimeMinutes.trim() ? Number(runtimeMinutes) : null,
           watchParty,
           watchlist: watchlist.map((item) => item.title),
+          recommendationCount: 10,
         }),
       });
 
