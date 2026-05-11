@@ -127,6 +127,7 @@ FORBIDDEN REASONS (NEVER DO THIS):
     // 6. GENERATE OBJECT WITH ZOD SCHEMA (Replaces fragile text parsing)
     const { object } = await generateObject({
       model: groq('llama-3.3-70b-versatile'),
+      mode: 'json',
       prompt,
       temperature: 0.9,
       schema: z.object({

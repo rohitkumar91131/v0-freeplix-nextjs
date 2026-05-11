@@ -257,6 +257,7 @@ export async function POST(request: Request) {
 
           const result = streamObject({
             model: groq('llama-3.3-70b-versatile'),
+            mode: 'json',
             temperature: 0.6,
             schema: responseSchema,
             prompt: `${prompt}\n\nConversation history:\n${historyContext || 'None'}`,
