@@ -571,7 +571,7 @@ export default function AIPage() {
 
                     {chat.assistant.movies && chat.assistant.movies.length > 0 && (
                       <TooltipProvider>
-                        <div className="max-w-3xl space-y-4">
+                        <div className="max-w-3xl">
                           {chat.assistant.movies.map((movie) => (
                             <div key={movie.id} className="rounded-2xl border border-cyan-300/20 bg-black/45 overflow-hidden transition-all duration-300 hover:border-cyan-300/40 hover:-translate-y-1">
                               <div className="grid md:grid-cols-[220px_1fr]">

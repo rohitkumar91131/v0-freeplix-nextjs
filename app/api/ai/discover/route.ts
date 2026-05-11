@@ -42,6 +42,7 @@ type AIPayload = {
 
 type TMDBMovieResult = {
   id: number;
+  media_type?: 'movie';
   title: string;
   poster_path: string | null;
   backdrop_path: string | null;
@@ -192,15 +193,16 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
   return details;
 }
 
-function toFallbackMovie(rec: AIRecommendation, index: number): TMDBMovieResult {
+function toFallbackMovie(rec: AIRecommendation): TMDBMovieResult {
   const hashBuffer = createHash('sha1')
-    .update(`${rec.title}-${rec.year ?? ''}-${index}`)
+    .update(`${rec.title}-${rec.year ?? ''}`)
     .digest();
   const hashInt = hashBuffer.readInt32BE(0);
-  const fallbackId = hashInt === 0 ? -1 : (hashInt > 0 ? -hashInt : hashInt);
+  const fallbackId = hashInt === 0 ? -1 : (hashInt <= 0 ? hashInt : -hashInt);
 
   return {
     id: fallbackId,
+    media_type: 'movie',
     title: rec.title,
     poster_path: null,
     backdrop_path: null,
@@ -291,9 +293,10 @@ Rules:
     const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
     const movies = payload.recommendations.map((rec, index) => {
-      const tmdb = tmdbDetails[index] ?? toFallbackMovie(rec, index);
+      const tmdb = tmdbDetails[index] ?? toFallbackMovie(rec);
       return {
         ...tmdb,
+        media_type: tmdb.media_type ?? 'movie',
         why: rec.why,
         contentWarning: rec.contentWarning,
         setting: rec.setting,

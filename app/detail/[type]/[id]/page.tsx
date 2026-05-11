@@ -364,10 +364,11 @@ export default function DetailPage() {
                         {aiSimilarMovies.map((movie) => {
                           const movieTitle = 'title' in movie ? movie.title : movie.name;
                           const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
+                          const recommendationType = (movie as TMDBMovie & { media_type?: 'movie' | 'tv' }).media_type === 'tv' ? 'tv' : 'movie';
                           return (
                             <Link
                               key={`ai-similar-${movie.id}`}
-                              href={`/detail/movie/${movie.id}`}
+                              href={`/detail/${recommendationType}/${movie.id}`}
                               className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
                             >
                               <div className="relative aspect-[2/3] bg-muted">
