@@ -399,7 +399,23 @@ export default function DetailPage() {
                     )}
 
                     {aiSimilarLoading && (
-                      <p className="text-sm text-muted-foreground">Finding 10 similar recommendations...</p>
+                      <div className="space-y-3">
+                        <p className="text-sm text-muted-foreground">Finding 10 similar recommendations...</p>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                          {Array.from({ length: DETAIL_AI_DISPLAY_COUNT }).map((_, index) => (
+                            <div
+                              key={`ai-similar-shimmer-${index}`}
+                              className="rounded-lg overflow-hidden border bg-muted/20 animate-pulse"
+                            >
+                              <div className="aspect-[2/3] bg-gradient-to-br from-muted/60 via-muted/30 to-muted/60" />
+                              <div className="p-2 space-y-1.5">
+                                <div className="h-2.5 rounded bg-muted/60 w-11/12" />
+                                <div className="h-2.5 rounded bg-muted/60 w-3/4" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
 
                     {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
