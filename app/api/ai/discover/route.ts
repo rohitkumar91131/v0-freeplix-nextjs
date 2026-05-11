@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { getServerTMDBClient } from '@/lib/tmdb-server';
 
 export const dynamic = 'force-dynamic';
@@ -192,9 +193,11 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
 }
 
 function toFallbackMovie(rec: AIRecommendation, index: number): TMDBMovieResult {
-  const fallbackId = Math.abs(
-    `${rec.title}-${rec.year ?? ''}-${index}`.split('').reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 2147483647, 7)
-  );
+  const hashHex = createHash('sha1')
+    .update(`${rec.title}-${rec.year ?? ''}-${index}`)
+    .digest('hex')
+    .slice(0, 8);
+  const fallbackId = -Number.parseInt(hashHex, 16);
 
   return {
     id: fallbackId,
