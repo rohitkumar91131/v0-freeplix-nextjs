@@ -40,13 +40,12 @@ type AIUIMovie = {
   recasting: string;
 };
 
-type DiscoverEvent =
-  | { type: 'meta'; vibe: VibeType }
-  | { type: 'text-delta'; delta: string }
-  | { type: 'debate'; value: string }
-  | { type: 'movie'; movie: AIUIMovie }
-  | { type: 'error'; message: string }
-  | { type: 'done' };
+type DiscoverResponse = {
+  summary: string;
+  vibe: VibeType;
+  debate?: string;
+  movies: AIUIMovie[];
+};
 
 type SearchMovieResult = {
   id: number;
@@ -232,53 +231,27 @@ export default function AIPage() {
         }),
       });
 
-      if (!res.ok || !res.body) {
-        throw new Error('Failed to stream AI response');
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to get AI response');
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let assistantText = '';
-      let assistantMovies: AIUIMovie[] = [];
-      let assistantVibe: VibeType = 'default';
-      let assistantDebate = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line) as DiscoverEvent;
-
-          if (event.type === 'meta') {
-            assistantVibe = event.vibe;
-            setVibe(event.vibe);
-          } else if (event.type === 'text-delta') {
-            assistantText += event.delta;
-            setDraftText(assistantText);
-          } else if (event.type === 'debate') {
-            assistantDebate = event.value;
-            setDraftDebate(event.value);
-          } else if (event.type === 'movie') {
-            assistantMovies = [...assistantMovies, event.movie];
-            setDraftMovies(assistantMovies);
-          } else if (event.type === 'error') {
-            setError(event.message);
-          }
-        }
-      }
+      const result = data as DiscoverResponse;
+      const assistantText = result.summary || 'Done ✨';
+      const assistantMovies = result.movies || [];
+      const assistantVibe = result.vibe || 'default';
+      const assistantDebate = result.debate || '';
+      setVibe(assistantVibe);
+      setDraftText(assistantText);
+      setDraftMovies(assistantMovies);
+      setDraftDebate(assistantDebate);
 
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: assistantText || 'Done ✨',
+          content: assistantText,
           movies: assistantMovies,
           vibe: assistantVibe,
           debate: assistantDebate || undefined,
@@ -490,7 +463,7 @@ export default function AIPage() {
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={!canSend} className="bg-cyan-500 hover:bg-cyan-400 text-black font-semibold">
                 <Send className="w-4 h-4 mr-2" />
-                {loading ? 'Streaming...' : 'Ask AI'}
+                {loading ? 'Thinking...' : 'Ask AI'}
               </Button>
               {loading && (
                 <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>

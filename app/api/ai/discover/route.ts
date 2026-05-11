@@ -1,4 +1,4 @@
-import { streamObject } from 'ai';
+import { generateText } from 'ai';
 import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
 import { getServerTMDBClient } from '@/lib/tmdb-server';
@@ -158,8 +158,14 @@ ${latestPrompt}
 `;
 }
 
-function enqueueLine(controller: ReadableStreamDefaultController<Uint8Array>, payload: unknown, encoder: TextEncoder) {
-  controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+function extractJsonObject(text: string): unknown {
+  const cleaned = text.trim().replace(/^```(?:json)?[\s\n]*/i, '').replace(/[\s\n]*```$/, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown parse error';
+    throw new Error(`Failed to parse AI response as JSON: ${message}`);
+  }
 }
 
 async function searchMovieInTMDB(title: string, year: number | undefined): Promise<CachedTMDBValue> {
@@ -185,8 +191,6 @@ async function searchMovieInTMDB(title: string, year: number | undefined): Promi
 }
 
 export async function POST(request: Request) {
-  const encoder = new TextEncoder();
-
   try {
     if (!process.env.GROQ_API_KEY) {
       return Response.json({ error: 'GROQ_API_KEY is not configured' }, { status: 500 });
@@ -213,122 +217,77 @@ export async function POST(request: Request) {
 
     const now = Date.now();
     const cachedAI = aiResponseCache.get(cacheKey);
+    let payload: AIPayload;
 
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        try {
-          if (cachedAI && cachedAI.expiresAt > now) {
-            enqueueLine(controller, { type: 'meta', vibe: cachedAI.data.vibe }, encoder);
-            enqueueLine(controller, { type: 'text-delta', delta: cachedAI.data.summary }, encoder);
-            if (cachedAI.data.debate) {
-              enqueueLine(controller, { type: 'debate', value: cachedAI.data.debate }, encoder);
-            }
+    if (cachedAI && cachedAI.expiresAt > now) {
+      payload = cachedAI.data;
+    } else {
+      const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+      const prompt = buildPrompt(input, latestPrompt, shouldDebate);
+      const historyContext = messages
+        .slice(0, -1)
+        .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
+        .join('\n');
 
-            const detailPromises = cachedAI.data.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
-            const tmdbDetails = await Promise.all(detailPromises);
+      const { text } = await generateText({
+        model: groq('llama-3.3-70b-versatile'),
+        temperature: 0.6,
+        prompt: `${prompt}
 
-            cachedAI.data.recommendations.forEach((rec, index) => {
-              const tmdb = tmdbDetails[index];
-              if (!tmdb) return;
-              enqueueLine(controller, {
-                type: 'movie',
-                movie: {
-                  ...tmdb,
-                  why: rec.why,
-                  contentWarning: rec.contentWarning,
-                  setting: rec.setting,
-                  snack: rec.snack,
-                  recasting: rec.recasting,
-                },
-              }, encoder);
-            });
+Conversation history:
+${historyContext || 'None'}
 
-            enqueueLine(controller, { type: 'done' }, encoder);
-            controller.close();
-            return;
-          }
+Return ONLY valid JSON with this exact shape:
+{
+  "summary": "string",
+  "vibe": "default",
+  "debate": "string",
+  "recommendations": [
+    {
+      "title": "string",
+      "year": 2020,
+      "why": "string",
+      "contentWarning": "string",
+      "setting": "string",
+      "snack": "string",
+      "recasting": "string"
+    }
+  ]
+}
 
-          const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
-          const prompt = buildPrompt(input, latestPrompt, shouldDebate);
-          const historyContext = messages
-            .slice(0, -1)
-            .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
-            .join('\n');
+Rules:
+- vibe must be one of: default, sci-fi, horror, romance, comedy, drama, action, mystery
+- debate can be omitted if not needed
+- recommendations must contain at most 10 items
+- no markdown
+- no explanation text before or after JSON`,
+      });
 
-          const result = streamObject({
-            model: groq('llama-3.3-70b-versatile'),
-            mode: 'json',
-            temperature: 0.6,
-            schema: responseSchema,
-            prompt: `${prompt}\n\nConversation history:\n${historyContext || 'None'}`,
-          });
+      const parsed = extractJsonObject(text);
+      payload = responseSchema.parse(parsed);
+      aiResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + AI_CACHE_TTL_MS });
+    }
 
-          let streamedSummary = '';
-          let streamedVibe: AIPayload['vibe'] = 'default';
-          let debateText = '';
-
-          for await (const partial of result.partialObjectStream) {
-            if (partial.vibe && partial.vibe !== streamedVibe) {
-              streamedVibe = partial.vibe;
-              enqueueLine(controller, { type: 'meta', vibe: streamedVibe }, encoder);
-            }
-
-            if (partial.summary && partial.summary.length > streamedSummary.length) {
-              const delta = partial.summary.slice(streamedSummary.length);
-              streamedSummary = partial.summary;
-              enqueueLine(controller, { type: 'text-delta', delta }, encoder);
-            }
-
-            if (partial.debate && partial.debate !== debateText) {
-              debateText = partial.debate;
-              enqueueLine(controller, { type: 'debate', value: debateText }, encoder);
-            }
-          }
-
-          const finalObject = await result.object;
-          const payload: AIPayload = {
-            summary: finalObject.summary,
-            vibe: finalObject.vibe,
-            debate: finalObject.debate,
-            recommendations: finalObject.recommendations,
-          };
-
-          aiResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + AI_CACHE_TTL_MS });
-
-          const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
-          const tmdbDetails = await Promise.all(detailPromises);
-
-          payload.recommendations.forEach((rec, index) => {
-            const tmdb = tmdbDetails[index];
-            if (!tmdb) return;
-            enqueueLine(controller, {
-              type: 'movie',
-              movie: {
-                ...tmdb,
-                why: rec.why,
-                contentWarning: rec.contentWarning,
-                setting: rec.setting,
-                snack: rec.snack,
-                recasting: rec.recasting,
-              },
-            }, encoder);
-          });
-
-          enqueueLine(controller, { type: 'done' }, encoder);
-          controller.close();
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to process AI stream';
-          enqueueLine(controller, { type: 'error', message }, encoder);
-          controller.close();
-        }
-      },
+    const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
+    const tmdbDetails = await Promise.all(detailPromises);
+    const movies = payload.recommendations.flatMap((rec, index) => {
+      const tmdb = tmdbDetails[index];
+      if (!tmdb) return [];
+      return [{
+        ...tmdb,
+        why: rec.why,
+        contentWarning: rec.contentWarning,
+        setting: rec.setting,
+        snack: rec.snack,
+        recasting: rec.recasting,
+      }];
     });
 
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-      },
+    return Response.json({
+      summary: payload.summary,
+      vibe: payload.vibe,
+      debate: payload.debate,
+      movies,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown server error';
