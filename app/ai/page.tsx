@@ -593,12 +593,12 @@ export default function AIPage() {
                                         variant="ghost"
                                         className="h-8 w-8 rounded-full bg-black/50 hover:bg-red-600/70"
                                         onClick={(event) => handleLikeToggle(event, movie)}
-                                        title={isFavorite(movie.id, 'movie') ? 'Unlike' : 'Like'}
+                                        title={isFavorite(movie.id, MOVIE_TYPE) ? 'Unlike' : 'Like'}
                                       >
                                         <Heart
                                           className="w-4 h-4"
-                                          fill={isFavorite(movie.id, 'movie') ? 'currentColor' : 'none'}
-                                          color={isFavorite(movie.id, 'movie') ? '#ef4444' : 'white'}
+                                          fill={isFavorite(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isFavorite(movie.id, MOVIE_TYPE) ? '#ef4444' : 'white'}
                                         />
                                       </Button>
                                       <Button
@@ -606,12 +606,12 @@ export default function AIPage() {
                                         variant="ghost"
                                         className="h-8 w-8 rounded-full bg-black/50 hover:bg-green-600/70"
                                         onClick={(event) => handleWatchedToggle(event, movie)}
-                                        title={isAlreadyWatched(movie.id, 'movie') ? 'Remove from watched' : 'Mark as watched'}
+                                        title={isAlreadyWatched(movie.id, MOVIE_TYPE) ? 'Remove from watched' : 'Mark as watched'}
                                       >
                                         <CheckCircle
                                           className="w-4 h-4"
-                                          fill={isAlreadyWatched(movie.id, 'movie') ? 'currentColor' : 'none'}
-                                          color={isAlreadyWatched(movie.id, 'movie') ? '#22c55e' : 'white'}
+                                          fill={isAlreadyWatched(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isAlreadyWatched(movie.id, MOVIE_TYPE) ? '#22c55e' : 'white'}
                                         />
                                       </Button>
                                       <Button
@@ -619,12 +619,12 @@ export default function AIPage() {
                                         variant="ghost"
                                         className="h-8 w-8 rounded-full bg-black/50 hover:bg-purple-600/70"
                                         onClick={(event) => handleWatchlistToggle(event, movie)}
-                                        title={isInWatchlist(movie.id, 'movie') ? 'Remove from watchlist' : 'Add to watchlist'}
+                                        title={isInWatchlist(movie.id, MOVIE_TYPE) ? 'Remove from watchlist' : 'Add to watchlist'}
                                       >
                                         <Bookmark
                                           className="w-4 h-4"
-                                          fill={isInWatchlist(movie.id, 'movie') ? 'currentColor' : 'none'}
-                                          color={isInWatchlist(movie.id, 'movie') ? '#c084fc' : 'white'}
+                                          fill={isInWatchlist(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isInWatchlist(movie.id, MOVIE_TYPE) ? '#c084fc' : 'white'}
                                         />
                                       </Button>
                                     </div>

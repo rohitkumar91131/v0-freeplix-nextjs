@@ -197,7 +197,7 @@ function toFallbackMovie(rec: AIRecommendation, index: number): TMDBMovieResult 
     .update(`${rec.title}-${rec.year ?? ''}-${index}`)
     .digest();
   const hashInt = hashBuffer.readInt32BE(0);
-  const fallbackId = hashInt > 0 ? -hashInt : (hashInt === 0 ? -1 : hashInt);
+  const fallbackId = hashInt === 0 ? -1 : -Math.abs(hashInt);
 
   return {
     id: fallbackId,
