@@ -74,7 +74,7 @@ const responseSchema = z.object({
     setting: z.string(),
     snack: z.string(),
     recasting: z.string(),
-  })).min(1).max(1),
+  })).length(1),
 });
 
 function toCacheKey(parts: {
@@ -268,10 +268,9 @@ Rules:
       aiResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + AI_CACHE_TTL_MS });
     }
 
-    const singleRecommendation = payload.recommendations.slice(0, 1);
-    const detailPromises = singleRecommendation.map((rec) => searchMovieInTMDB(rec.title, rec.year));
+    const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
-    const movies = singleRecommendation.flatMap((rec, index) => {
+    const movies = payload.recommendations.flatMap((rec, index) => {
       const tmdb = tmdbDetails[index];
       if (!tmdb) return [];
       return [{
