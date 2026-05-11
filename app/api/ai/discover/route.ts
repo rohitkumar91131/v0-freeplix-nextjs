@@ -137,7 +137,7 @@ You must understand:
 - follow-up context from conversation history
 
 Return only real, existing movies.
-Return exactly one recommendation, and it must include:
+Return exactly one recommendation in the recommendations array, and it must include:
 - why
 - content warning ("Safe: Dog lives", or concise warning)
 - perfect viewing setting
