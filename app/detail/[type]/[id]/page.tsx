@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard } from 'lucide-react';
+import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard, Sparkles } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
@@ -35,6 +35,10 @@ export default function DetailPage() {
   const [isTrailerOpen, setIsTrailerOpen] = useState(false);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [aiSimilarLoading, setAiSimilarLoading] = useState(false);
+  const [aiSimilarError, setAiSimilarError] = useState('');
+  const [aiSimilarMovies, setAiSimilarMovies] = useState<TMDBMovie[]>([]);
+  const aiRecommendationsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setHydrated(true);
@@ -95,6 +99,52 @@ export default function DetailPage() {
     const title = 'title' in item ? item.title : item.name;
     addToWatchHistory({ id: item.id, type: params.type, title, poster_path: item.poster_path, watchedAt: Date.now() });
     router.push(`/player/${params.type}/${params.id}`);
+  };
+
+  const scrollToAIRecommendations = () => {
+    requestAnimationFrame(() => {
+      aiRecommendationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleRecommendSimilarByAI = async () => {
+    if (!item || aiSimilarLoading) return;
+    const seedTitle = 'title' in item ? item.title : item.name;
+    const seedOverview = item.overview?.trim() || '';
+
+    setAiSimilarLoading(true);
+    setAiSimilarError('');
+    scrollToAIRecommendations();
+
+    try {
+      const res = await fetch('/api/ai/discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{
+            role: 'user',
+            content: `Recommend exactly 10 movies similar to "${seedTitle}" (${params.type}). Focus on tone, story style, and emotional vibe. Context: ${seedOverview}`,
+          }],
+          selectedMovies: [seedTitle],
+          availability: {},
+          runtimeMinutes: null,
+          watchParty: '',
+          watchlist: [],
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to load AI recommendations');
+
+      const movies = Array.isArray(data?.movies) ? data.movies.slice(0, 10) : [];
+      setAiSimilarMovies(movies);
+      scrollToAIRecommendations();
+    } catch (err: any) {
+      setAiSimilarError(err?.message || 'Failed to load AI recommendations');
+      setAiSimilarMovies([]);
+    } finally {
+      setAiSimilarLoading(false);
+    }
   };
 
   if (!hydrated || loading) {
@@ -229,6 +279,16 @@ export default function DetailPage() {
                     Watch Trailer
                   </Button>
                 )}
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={handleRecommendSimilarByAI}
+                  disabled={aiSimilarLoading}
+                >
+                  <Sparkles className="w-5 h-5" />
+                  {aiSimilarLoading ? 'Getting AI picks...' : 'Recommend Similar by AI'}
+                </Button>
               </div>
 
               <Card>
@@ -277,6 +337,64 @@ export default function DetailPage() {
                   </CardContent>
                 </Card>
               )}
+
+              <div ref={aiRecommendationsRef}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Sparkles className="w-5 h-5" />
+                      Similar Recommendations by AI
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {aiSimilarError && (
+                      <p className="text-sm text-red-500 mb-4">{aiSimilarError}</p>
+                    )}
+
+                    {aiSimilarLoading && (
+                      <p className="text-sm text-muted-foreground">Finding 10 similar recommendations...</p>
+                    )}
+
+                    {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
+                      <p className="text-sm text-muted-foreground">Tap “Recommend Similar by AI” to load 10 similar picks.</p>
+                    )}
+
+                    {!aiSimilarLoading && aiSimilarMovies.length > 0 && (
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        {aiSimilarMovies.map((movie) => {
+                          const movieTitle = 'title' in movie ? movie.title : movie.name;
+                          const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
+                          return (
+                            <Link
+                              key={`ai-similar-${movie.id}`}
+                              href={`/detail/movie/${movie.id}`}
+                              className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
+                            >
+                              <div className="relative aspect-[2/3] bg-muted">
+                                {moviePoster ? (
+                                  <Image
+                                    src={moviePoster}
+                                    alt={movieTitle}
+                                    fill
+                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center">
+                                    No Image
+                                  </div>
+                                )}
+                              </div>
+                              <div className="p-2">
+                                <p className="text-xs font-medium line-clamp-2">{movieTitle}</p>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         </div>
