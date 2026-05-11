@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Header from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
-import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X } from 'lucide-react';
+import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark } from 'lucide-react';
 import Image from 'next/image';
 
 type VibeType = 'default' | 'sci-fi' | 'horror' | 'romance' | 'comedy' | 'drama' | 'action' | 'mystery';
@@ -92,6 +92,7 @@ const VIBE_CLASSES: Record<VibeType, string> = {
 };
 
 const ONLY_DIGITS_REGEX = /[^\d]/g;
+const MOVIE_TYPE = 'movie' as const;
 
 type BrowserSpeechRecognition = {
   continuous: boolean;
@@ -119,7 +120,18 @@ function MovieCardSkeleton() {
 }
 
 export default function AIPage() {
-  const { watchlist } = useBackendActions();
+  const {
+    watchlist,
+    isFavorite,
+    isAlreadyWatched,
+    isInWatchlist,
+    addFavorite,
+    removeFavorite,
+    addToAlreadyWatched,
+    removeFromAlreadyWatched,
+    addToWatchlist,
+    removeFromWatchlist,
+  } = useBackendActions();
   const [prompt, setPrompt] = useState('');
   const [chat, setChat] = useState<ChatState | null>(null);
   const [draftText, setDraftText] = useState('');
@@ -237,6 +249,7 @@ export default function AIPage() {
           runtimeMinutes: runtimeMinutes.trim() ? Number(runtimeMinutes) : null,
           watchParty,
           watchlist: watchlist.map((item) => item.title),
+          recommendationCount: 10,
         }),
       });
 
@@ -302,6 +315,56 @@ export default function AIPage() {
         void submitPrompt(quizPrompt);
       }
       return updated;
+    });
+  };
+
+  const handleLikeToggle = (event: MouseEvent, movie: AIUIMovie) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isFavorite(movie.id, MOVIE_TYPE)) {
+      removeFavorite(movie.id, MOVIE_TYPE);
+      return;
+    }
+    addFavorite({
+      id: movie.id,
+      type: MOVIE_TYPE,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      overview: movie.overview,
+      vote_average: movie.vote_average,
+      date: movie.release_date,
+    });
+  };
+
+  const handleWatchedToggle = (event: MouseEvent, movie: AIUIMovie) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isAlreadyWatched(movie.id, MOVIE_TYPE)) {
+      removeFromAlreadyWatched(movie.id, MOVIE_TYPE);
+      return;
+    }
+    addToAlreadyWatched({
+      id: movie.id,
+      type: MOVIE_TYPE,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      addedAt: Date.now(),
+    });
+  };
+
+  const handleWatchlistToggle = (event: MouseEvent, movie: AIUIMovie) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isInWatchlist(movie.id, MOVIE_TYPE)) {
+      removeFromWatchlist(movie.id, MOVIE_TYPE);
+      return;
+    }
+    addToWatchlist({
+      id: movie.id,
+      type: MOVIE_TYPE,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      addedAt: Date.now(),
     });
   };
 
@@ -524,7 +587,48 @@ export default function AIPage() {
                                 <div className="p-4 space-y-2">
                                   <div className="flex items-start justify-between gap-2">
                                     <h3 className="font-semibold text-base">{movie.title}</h3>
-                                    <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">★ {movie.vote_average.toFixed(1)}</Badge>
+                                    <div className="flex items-center gap-2">
+                                      <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">★ {movie.vote_average.toFixed(1)}</Badge>
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full bg-black/50 hover:bg-red-600/70"
+                                        onClick={(event) => handleLikeToggle(event, movie)}
+                                        title={isFavorite(movie.id, MOVIE_TYPE) ? 'Unlike' : 'Like'}
+                                      >
+                                        <Heart
+                                          className="w-4 h-4"
+                                          fill={isFavorite(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isFavorite(movie.id, MOVIE_TYPE) ? '#ef4444' : 'white'}
+                                        />
+                                      </Button>
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full bg-black/50 hover:bg-green-600/70"
+                                        onClick={(event) => handleWatchedToggle(event, movie)}
+                                        title={isAlreadyWatched(movie.id, MOVIE_TYPE) ? 'Remove from watched' : 'Mark as watched'}
+                                      >
+                                        <CheckCircle
+                                          className="w-4 h-4"
+                                          fill={isAlreadyWatched(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isAlreadyWatched(movie.id, MOVIE_TYPE) ? '#22c55e' : 'white'}
+                                        />
+                                      </Button>
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full bg-black/50 hover:bg-purple-600/70"
+                                        onClick={(event) => handleWatchlistToggle(event, movie)}
+                                        title={isInWatchlist(movie.id, MOVIE_TYPE) ? 'Remove from watchlist' : 'Add to watchlist'}
+                                      >
+                                        <Bookmark
+                                          className="w-4 h-4"
+                                          fill={isInWatchlist(movie.id, MOVIE_TYPE) ? 'currentColor' : 'none'}
+                                          color={isInWatchlist(movie.id, MOVIE_TYPE) ? '#c084fc' : 'white'}
+                                        />
+                                      </Button>
+                                    </div>
                                   </div>
                                   <Tooltip>
                                     <TooltipTrigger asChild>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard } from 'lucide-react';
+import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard, Sparkles } from 'lucide-react';
 import Header from '@/components/header';
 import SeasonSelector from '@/components/season-selector';
 import { SkeletonDetail } from '@/components/skeletons';
@@ -20,11 +20,31 @@ import { getWatchPosition } from '@/lib/cookies';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 
+const DETAIL_AI_DISPLAY_COUNT = 10;
+const DETAIL_AI_REQUEST_COUNT = 12;
+
+type AISimilarItem = (TMDBMovie | TMDBTVShow) & {
+  media_type?: 'movie' | 'tv';
+  isFallback?: boolean;
+};
+
 export default function DetailPage() {
   const router = useRouter();
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const { isFavorite, isAlreadyWatched, isInWatchlist } = useAppStore();
-  const { addFavorite, removeFavorite, addToWatchHistory, addToAlreadyWatched, removeFromAlreadyWatched, addToWatchlist, removeFromWatchlist } = useBackendActions();
+  const {
+    addFavorite,
+    removeFavorite,
+    addToWatchHistory,
+    addToAlreadyWatched,
+    removeFromAlreadyWatched,
+    addToWatchlist,
+    removeFromWatchlist,
+    watchHistory,
+    favorites,
+    alreadyWatched,
+    watchlist,
+  } = useBackendActions();
 
   const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +55,10 @@ export default function DetailPage() {
   const [isTrailerOpen, setIsTrailerOpen] = useState(false);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [aiSimilarLoading, setAiSimilarLoading] = useState(false);
+  const [aiSimilarError, setAiSimilarError] = useState('');
+  const [aiSimilarMovies, setAiSimilarMovies] = useState<AISimilarItem[]>([]);
+  const aiRecommendationsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setHydrated(true);
@@ -95,6 +119,78 @@ export default function DetailPage() {
     const title = 'title' in item ? item.title : item.name;
     addToWatchHistory({ id: item.id, type: params.type, title, poster_path: item.poster_path, watchedAt: Date.now() });
     router.push(`/player/${params.type}/${params.id}`);
+  };
+
+  const scrollToAIRecommendations = () => {
+    requestAnimationFrame(() => {
+      aiRecommendationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleRecommendSimilarByAI = async () => {
+    if (!item || aiSimilarLoading) return;
+    const seedTitle = 'title' in item ? item.title : item.name;
+    const seedOverview = item.overview?.trim() || '';
+    const mediaLabel = params.type === 'tv' ? 'TV shows' : 'movies';
+    const personalizedTitles = [
+      ...watchHistory.map((entry) => entry.title),
+      ...favorites.map((entry) => entry.title),
+      ...watchlist.map((entry) => entry.title),
+    ].filter(Boolean);
+    const excludeTitles = Array.from(
+      new Set(
+        [
+          ...alreadyWatched.map((entry) => entry.title),
+          seedTitle,
+        ].filter(Boolean)
+      )
+    );
+
+    setAiSimilarLoading(true);
+    setAiSimilarError('');
+
+    try {
+      const res = await fetch('/api/ai/discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{
+            role: 'user',
+            content: `Recommend at least ${DETAIL_AI_REQUEST_COUNT} similar ${mediaLabel} for "${seedTitle}". Final picks must be fresh and unseen for me. Focus on tone, story style, and emotional vibe. Context: ${seedOverview}`,
+          }],
+          selectedMovies: [seedTitle],
+          availability: {},
+          runtimeMinutes: null,
+          watchParty: '',
+          watchlist: personalizedTitles.slice(0, 20),
+          excludeTitles,
+          recommendationCount: DETAIL_AI_REQUEST_COUNT,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to load AI recommendations');
+
+      const watchedSet = new Set(excludeTitles.map((title) => title.toLowerCase()));
+      const recommendations = Array.isArray(data?.movies)
+        ? data.movies.filter((entry: TMDBMovie | TMDBTVShow) => {
+          const recommendationTitle = ('title' in entry ? entry.title : entry.name).trim().toLowerCase();
+          return !watchedSet.has(recommendationTitle);
+        }).slice(0, DETAIL_AI_DISPLAY_COUNT)
+        : [];
+      setAiSimilarMovies(recommendations as AISimilarItem[]);
+      scrollToAIRecommendations();
+    } catch (err: any) {
+      setAiSimilarError(err?.message || 'Failed to load AI recommendations');
+      setAiSimilarMovies([]);
+    } finally {
+      setAiSimilarLoading(false);
+    }
+  };
+
+  const getRecommendationType = (movie: AISimilarItem): 'movie' | 'tv' => {
+    const mediaType = movie.media_type;
+    return mediaType === 'tv' ? 'tv' : 'movie';
   };
 
   if (!hydrated || loading) {
@@ -229,6 +325,22 @@ export default function DetailPage() {
                     Watch Trailer
                   </Button>
                 )}
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={handleRecommendSimilarByAI}
+                  disabled={aiSimilarLoading}
+                  aria-busy={aiSimilarLoading}
+                >
+                  <Sparkles className="w-5 h-5" />
+                  {aiSimilarLoading ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="shimmer-text">Getting AI picks</span>
+                      <span className="loading-dots shimmer-text" aria-hidden="true" />
+                    </span>
+                  ) : 'Recommend Similar by AI'}
+                </Button>
               </div>
 
               <Card>
@@ -277,6 +389,101 @@ export default function DetailPage() {
                   </CardContent>
                 </Card>
               )}
+
+              <div ref={aiRecommendationsRef}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Sparkles className="w-5 h-5" />
+                      Similar Recommendations by AI
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {aiSimilarError && (
+                      <p className="text-sm text-red-500 mb-4">{aiSimilarError}</p>
+                    )}
+
+                    {aiSimilarLoading && (
+                      <div className="space-y-3">
+                        <p className="text-sm text-muted-foreground">
+                          <span className="shimmer-text">Finding 10 similar recommendations</span>
+                          <span className="loading-dots shimmer-text" aria-hidden="true" />
+                        </p>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                          {Array.from({ length: DETAIL_AI_DISPLAY_COUNT }).map((_, index) => (
+                            <div
+                              key={`ai-similar-shimmer-${index}`}
+                              className="rounded-lg overflow-hidden border bg-muted/20 animate-pulse"
+                            >
+                              <div className="aspect-[2/3] bg-gradient-to-br from-muted/60 via-muted/30 to-muted/60" />
+                              <div className="p-2 space-y-1.5">
+                                <div className="h-2.5 rounded bg-muted/60 w-11/12" />
+                                <div className="h-2.5 rounded bg-muted/60 w-3/4" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
+                      <p className="text-sm text-muted-foreground">Tap “Recommend Similar by AI” to load 10 similar picks.</p>
+                    )}
+
+                    {!aiSimilarLoading && aiSimilarMovies.length > 0 && (
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        {aiSimilarMovies.map((movie) => {
+                          const movieTitle = 'title' in movie ? movie.title : movie.name;
+                          const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
+                          const recommendationType = getRecommendationType(movie);
+                          const cardContent = (
+                            <>
+                              <div className="relative aspect-[2/3] bg-muted">
+                                {moviePoster ? (
+                                  <Image
+                                    src={moviePoster}
+                                    alt={movieTitle}
+                                    fill
+                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center">
+                                    No Image
+                                  </div>
+                                )}
+                              </div>
+                              <div className="p-2">
+                                <p className="text-xs font-medium line-clamp-2">{movieTitle}</p>
+                              </div>
+                            </>
+                          );
+
+                          if (movie.isFallback) {
+                            return (
+                              <div
+                                key={`ai-similar-${movie.id}`}
+                                className="group rounded-lg overflow-hidden border bg-muted/20"
+                              >
+                                {cardContent}
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <Link
+                              key={`ai-similar-${movie.id}`}
+                              href={`/detail/${recommendationType}/${movie.id}`}
+                              className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
+                            >
+                              {cardContent}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         </div>
