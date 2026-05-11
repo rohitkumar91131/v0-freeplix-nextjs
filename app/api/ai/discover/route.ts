@@ -74,7 +74,7 @@ const responseSchema = z.object({
     setting: z.string(),
     snack: z.string(),
     recasting: z.string(),
-  })).max(10),
+  })).min(1).max(1),
 });
 
 function toCacheKey(parts: {
@@ -137,7 +137,7 @@ You must understand:
 - follow-up context from conversation history
 
 Return only real, existing movies.
-Each recommendation must include:
+Return exactly one recommendation, and it must include:
 - why
 - content warning ("Safe: Dog lives", or concise warning)
 - perfect viewing setting
@@ -258,7 +258,7 @@ Return ONLY valid JSON with this exact shape:
 Rules:
 - vibe must be one of: default, sci-fi, horror, romance, comedy, drama, action, mystery
 - debate can be omitted if not needed
-- recommendations must contain at most 10 items
+- recommendations must contain exactly 1 item
 - no markdown
 - no explanation text before or after JSON`,
       });
@@ -268,9 +268,10 @@ Rules:
       aiResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + AI_CACHE_TTL_MS });
     }
 
-    const detailPromises = payload.recommendations.map((rec) => searchMovieInTMDB(rec.title, rec.year));
+    const singleRecommendation = payload.recommendations.slice(0, 1);
+    const detailPromises = singleRecommendation.map((rec) => searchMovieInTMDB(rec.title, rec.year));
     const tmdbDetails = await Promise.all(detailPromises);
-    const movies = payload.recommendations.flatMap((rec, index) => {
+    const movies = singleRecommendation.flatMap((rec, index) => {
       const tmdb = tmdbDetails[index];
       if (!tmdb) return [];
       return [{
