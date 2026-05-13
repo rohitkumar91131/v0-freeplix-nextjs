@@ -30,6 +30,11 @@ const DEFAULT_DYNAMICS: CinematicDynamics = {
   quality: 1,
 };
 
+const PLAYER_EDGE_GLOW_BASE_BLUR = 72;
+const PLAYER_EDGE_GLOW_ENERGY_MULTIPLIER = 92;
+const PLAYER_PEAK_GLOW_BASE_BLUR = 132;
+const PLAYER_PEAK_GLOW_MULTIPLIER = 180;
+
 export default function PlayerPage() {
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const searchParams = useSearchParams();
@@ -149,7 +154,7 @@ export default function PlayerPage() {
             className="relative overflow-hidden rounded-2xl border"
             style={{
               borderColor: withAlpha(dynamics.palette.highlight, 0.22 + peak * 0.22),
-              boxShadow: `0 26px 64px rgba(0, 0, 0, 0.62), 0 0 ${72 + energy * 92}px ${withAlpha(dynamics.palette.accent, 0.18 + energy * 0.2)}, 0 0 ${132 + peak * 180}px ${withAlpha(dynamics.palette.highlight, 0.09 + peak * 0.16)}`,
+              boxShadow: `0 26px 64px rgba(0, 0, 0, 0.62), 0 0 ${PLAYER_EDGE_GLOW_BASE_BLUR + energy * PLAYER_EDGE_GLOW_ENERGY_MULTIPLIER}px ${withAlpha(dynamics.palette.accent, 0.18 + energy * 0.2)}, 0 0 ${PLAYER_PEAK_GLOW_BASE_BLUR + peak * PLAYER_PEAK_GLOW_MULTIPLIER}px ${withAlpha(dynamics.palette.highlight, 0.09 + peak * 0.16)}`,
               background: `linear-gradient(140deg, ${withAlpha(dynamics.palette.shadow, 0.65)}, ${withAlpha(dynamics.palette.deep, 0.65)})`,
             }}
           >

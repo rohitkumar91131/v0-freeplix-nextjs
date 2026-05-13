@@ -59,6 +59,7 @@ const PIXEL_SAMPLE_STRIDE = 16;
 const BASS_FREQUENCY_RATIO = 0.08;
 const PEAK_THRESHOLD_RATIO = 0.84;
 const PEAK_AMPLIFICATION_FACTOR = 1.45;
+const MIN_ANALYSER_BIN_COUNT = 1;
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -483,16 +484,17 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
       } else {
         analyser.getByteFrequencyData(frequencyData);
 
-        const bassBins = Math.max(2, Math.floor(analyser.frequencyBinCount * BASS_FREQUENCY_RATIO));
+        const binCount = Math.max(analyser.frequencyBinCount, MIN_ANALYSER_BIN_COUNT);
+        const bassBins = Math.max(2, Math.floor(binCount * BASS_FREQUENCY_RATIO));
 
         let bassSum = 0;
         for (let i = 0; i < bassBins; i++) bassSum += frequencyData[i];
 
         let loudnessSum = 0;
-        for (let i = 0; i < analyser.frequencyBinCount; i++) loudnessSum += frequencyData[i];
+        for (let i = 0; i < binCount; i++) loudnessSum += frequencyData[i];
 
         const bassRaw = (bassSum / bassBins) * FFT_BYTE_NORMALIZATION_FACTOR;
-        const loudRaw = (loudnessSum / analyser.frequencyBinCount) * FFT_BYTE_NORMALIZATION_FACTOR;
+        const loudRaw = (loudnessSum / binCount) * FFT_BYTE_NORMALIZATION_FACTOR;
 
         smooth.bass = lerp(smooth.bass, bassRaw, decay.bass);
         smooth.loudness = lerp(smooth.loudness, loudRaw, decay.loudness);
@@ -521,7 +523,14 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
     const connectIfPossible = async () => {
       try {
-        const mediaElements = Array.from(document.querySelectorAll('video, audio')) as HTMLMediaElement[];
+        const scopedMediaElements = playerRef.current
+          ? Array.from(playerRef.current.querySelectorAll('video, audio'))
+          : [];
+        const mediaElements = (
+          scopedMediaElements.length > 0
+            ? scopedMediaElements
+            : Array.from(document.querySelectorAll('video, audio'))
+        ) as HTMLMediaElement[];
         const mediaElement = mediaElements.find((element) => !element.paused) || mediaElements[0];
 
         if (!mediaElement) {
@@ -549,9 +558,12 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
           cleanupUnlockListeners = () => abortController.abort();
 
           const unlock = () => {
-            audioContext?.resume().finally(() => {
-              abortController.abort();
-            });
+            audioContext
+              ?.resume()
+              .then(() => {
+                abortController.abort();
+              })
+              .catch(() => null);
           };
 
           window.addEventListener('pointerdown', unlock, {
