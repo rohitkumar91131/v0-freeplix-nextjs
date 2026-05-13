@@ -138,7 +138,7 @@ function getMoodVector(item: MediaItem) {
   const moodProfiles: Record<string, { hueShift: number; sat: number; darkness: number }> = {
     horror: { hueShift: -0.015, sat: 0.08, darkness: 0.28 },
     thriller: { hueShift: 0.01, sat: 0.06, darkness: 0.18 },
-    scifi: { hueShift: 0.04, sat: 0.12, darkness: 0.14 },
+    sciFi: { hueShift: 0.04, sat: 0.12, darkness: 0.14 },
     romance: { hueShift: 0.09, sat: 0.14, darkness: 0.05 },
     fantasy: { hueShift: 0.06, sat: 0.1, darkness: 0.1 },
     action: { hueShift: 0.015, sat: 0.1, darkness: 0.08 },
@@ -162,9 +162,9 @@ function getMoodVector(item: MediaItem) {
     darkness += moodProfiles.thriller.darkness;
   }
   if (genres.some((genre) => genre.includes('science fiction')) || has('space') || has('future')) {
-    hueShift += moodProfiles.scifi.hueShift;
-    satBoost += moodProfiles.scifi.sat;
-    darkness += moodProfiles.scifi.darkness;
+    hueShift += moodProfiles.sciFi.hueShift;
+    satBoost += moodProfiles.sciFi.sat;
+    darkness += moodProfiles.sciFi.darkness;
   }
   if (genres.some((genre) => genre.includes('romance')) || has('love') || has('heart')) {
     hueShift += moodProfiles.romance.hueShift;
