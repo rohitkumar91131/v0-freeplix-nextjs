@@ -254,28 +254,35 @@ async function sampleBackdropDominants(imageUrl: string | null): Promise<RGB[]> 
 
 function buildAIPalette(item: MediaItem, dominants: RGB[]): AtmospherePalette {
   const mood = getMoodVector(item);
-  const base = dominants[0] || DEFAULT_PALETTE.accent;
-  const secondary = dominants[1] || DEFAULT_PALETTE.highlight;
+  const primarySource = dominants[0] || DEFAULT_PALETTE.accent;
+  const secondarySource = dominants[1] || mixRgb(primarySource, DEFAULT_PALETTE.highlight, 0.4);
+  const tertiarySource = dominants[2] || mixRgb(primarySource, secondarySource, 0.5);
 
-  const baseRefined = refineCinematicColor(base, mood.darkness);
-  const secondaryRefined = refineCinematicColor(secondary, mood.darkness * 0.7);
+  const primaryRefined = refineCinematicColor(primarySource, mood.darkness * 0.72);
+  const secondaryRefined = refineCinematicColor(secondarySource, mood.darkness * 0.62);
+  const tertiaryRefined = refineCinematicColor(tertiarySource, mood.darkness * 0.52);
 
-  const [baseHue, baseSat, baseLight] = rgbToHsl(baseRefined);
-  const shiftedHue = (baseHue + mood.hueShift + 1) % 1;
+  const [baseHue, baseSat, baseLight] = rgbToHsl(primaryRefined);
+  const sourceFaithfulHueShift = clamp(mood.hueShift, -0.015, 0.015);
+  const shiftedHue = (baseHue + sourceFaithfulHueShift + 1) % 1;
 
   const accent = hslToRgb(
     shiftedHue,
-    clamp(baseSat + mood.satBoost * 0.45, 0.2, 0.84),
-    clamp(baseLight + 0.08, 0.18, 0.62)
+    clamp(baseSat + mood.satBoost * 0.18, 0.2, 0.8),
+    clamp(baseLight + 0.05, 0.16, 0.58)
   );
 
-  const deep = hslToRgb(shiftedHue, clamp(baseSat * 0.65, 0.12, 0.45), clamp(baseLight * 0.38, 0.06, 0.24));
-  const shadow = hslToRgb((shiftedHue + 0.035) % 1, clamp(baseSat * 0.5, 0.1, 0.45), clamp(baseLight * 0.22, 0.04, 0.17));
+  const deep = hslToRgb(shiftedHue, clamp(baseSat * 0.58, 0.12, 0.42), clamp(baseLight * 0.33, 0.06, 0.22));
+  const shadow = hslToRgb((shiftedHue + 0.012) % 1, clamp(baseSat * 0.42, 0.1, 0.38), clamp(baseLight * 0.2, 0.04, 0.15));
 
-  const [secHue, secSat, secLight] = rgbToHsl(secondaryRefined);
-  const highlight = hslToRgb((secHue + mood.hueShift * 0.45 + 1) % 1, clamp(secSat + 0.12, 0.24, 0.9), clamp(secLight + 0.14, 0.24, 0.78));
+  const [terHue, terSat, terLight] = rgbToHsl(tertiaryRefined);
+  const highlight = hslToRgb(
+    (terHue + sourceFaithfulHueShift * 0.35 + 1) % 1,
+    clamp(terSat + 0.08, 0.22, 0.84),
+    clamp(terLight + 0.1, 0.22, 0.72)
+  );
 
-  const ambient = mixRgb(accent, highlight, 0.42);
+  const ambient = mixRgb(mixRgb(accent, secondaryRefined, 0.48), highlight, 0.3);
 
   return {
     deep,
@@ -287,23 +294,23 @@ function buildAIPalette(item: MediaItem, dominants: RGB[]): AtmospherePalette {
 }
 
 function evolvePalette(palette: AtmospherePalette, intensity: number): AtmospherePalette {
-  const drift = 0.008 + intensity * 0.015;
+  const microHueDrift = 0.003 + intensity * 0.002;
 
-  const shift = (rgb: RGB, multiplier = 1): RGB => {
+  const shift = (rgb: RGB, lightnessRange: number, saturationRange: number): RGB => {
     const [h, s, l] = rgbToHsl(rgb);
     return hslToRgb(
-      (h + drift * multiplier + 1) % 1,
-      clamp(s + (Math.random() - 0.5) * 0.045, 0.14, 0.88),
-      clamp(l + (Math.random() - 0.5) * 0.03, 0.05, 0.8)
+      (h + (Math.random() - 0.5) * microHueDrift + 1) % 1,
+      clamp(s + (Math.random() - 0.5) * saturationRange, 0.14, 0.88),
+      clamp(l + (Math.random() - 0.5) * lightnessRange, 0.05, 0.8)
     );
   };
 
   return {
-    deep: shift(palette.deep, -0.5),
-    accent: shift(palette.accent, 0.9),
-    highlight: shift(palette.highlight, 1.2),
-    shadow: shift(palette.shadow, -0.8),
-    ambient: shift(palette.ambient, 0.6),
+    deep: shift(palette.deep, 0.014, 0.018),
+    accent: shift(palette.accent, 0.016, 0.022),
+    highlight: shift(palette.highlight, 0.018, 0.024),
+    shadow: shift(palette.shadow, 0.012, 0.014),
+    ambient: shift(palette.ambient, 0.015, 0.02),
   };
 }
 
