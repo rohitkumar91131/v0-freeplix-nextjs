@@ -10,6 +10,7 @@ import { SkeletonPlayer } from '@/components/skeletons';
 import { setWatchPosition } from '@/lib/cookies';
 import { fetchMovieDetails, fetchTVShowDetails } from '@/lib/api';
 import PlayerCinematicAtmosphere, { CinematicDynamics } from '@/components/player-cinematic-atmosphere';
+import { withAlpha } from '@/lib/utils';
 
 const DEFAULT_DYNAMICS: CinematicDynamics = {
   palette: {
@@ -28,18 +29,6 @@ const DEFAULT_DYNAMICS: CinematicDynamics = {
   },
   quality: 1,
 };
-
-const RGBA_COLOR_PATTERN = /rgba?\(([^)]+)\)/i;
-
-function withAlpha(color: string, alpha: number) {
-  const match = color.match(RGBA_COLOR_PATTERN);
-  if (!match) return color;
-
-  const channels = match[1].split(',').map((channel) => channel.trim());
-  if (channels.length < 3) return color;
-
-  return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${Math.max(0, Math.min(alpha, 1))})`;
-}
 
 export default function PlayerPage() {
   const params = useParams() as { type: 'movie' | 'tv'; id: string };

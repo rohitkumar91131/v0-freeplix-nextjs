@@ -56,6 +56,9 @@ const DEFAULT_DEVICE_MEMORY_GB = 8;
 const FFT_BYTE_MAX_VALUE = 255;
 const FFT_BYTE_NORMALIZATION_FACTOR = 1 / FFT_BYTE_MAX_VALUE;
 const PIXEL_SAMPLE_STRIDE = 16;
+const BASS_FREQUENCY_RATIO = 0.08;
+const PEAK_THRESHOLD_RATIO = 0.84;
+const PEAK_AMPLIFICATION_FACTOR = 1.45;
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -217,7 +220,7 @@ async function sampleBackdropDominants(imageUrl: string | null): Promise<RGB[]> 
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
 
-  const bins = new Map<string, { color: RGB; weight: number }>();
+  const bins = new Map<number, { color: RGB; weight: number }>();
 
   for (let i = 0; i < data.length; i += PIXEL_SAMPLE_STRIDE) {
     const alpha = data[i + 3] / 255;
@@ -285,10 +288,10 @@ function buildAIPalette(item: MediaItem, dominants: RGB[]): AtmospherePalette {
 function evolvePalette(palette: AtmospherePalette, intensity: number): AtmospherePalette {
   const drift = 0.008 + intensity * 0.015;
 
-  const shift = (rgb: RGB, direction = 1): RGB => {
+  const shift = (rgb: RGB, multiplier = 1): RGB => {
     const [h, s, l] = rgbToHsl(rgb);
     return hslToRgb(
-      (h + drift * direction + 1) % 1,
+      (h + drift * multiplier + 1) % 1,
       clamp(s + (Math.random() - 0.5) * 0.045, 0.14, 0.88),
       clamp(l + (Math.random() - 0.5) * 0.03, 0.05, 0.8)
     );
@@ -347,6 +350,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
   });
 
   const [spotlight, setSpotlight] = useState({ x: 50, y: 42 });
+  const moodIntensityRef = useRef(mood.intensity);
 
   const cssPalette = useMemo(
     () => ({
@@ -365,12 +369,13 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
   const particleDrift = useDriftMotion(1.6, 2900, audio.energy + audio.peak * 0.6, quality);
 
   useEffect(() => {
+    moodIntensityRef.current = mood.intensity;
+  }, [mood.intensity]);
+
+  useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const navigatorWithMemory = navigator as NavigatorWithDeviceMemory;
     const deviceMemory =
-      'deviceMemory' in navigator
-        ? navigatorWithMemory.deviceMemory || DEFAULT_DEVICE_MEMORY_GB
-        : DEFAULT_DEVICE_MEMORY_GB;
+      (navigator as NavigatorWithDeviceMemory).deviceMemory || DEFAULT_DEVICE_MEMORY_GB;
     const lowEndDevice =
       (navigator.hardwareConcurrency || DEFAULT_DEVICE_MEMORY_GB) <= 4 || deviceMemory <= 4;
     const isMobile = window.innerWidth < 768;
@@ -456,6 +461,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
     let audioContext: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
     let sourceNode: MediaElementAudioSourceNode | null = null;
+    let cleanupUnlockListeners: (() => void) | null = null;
 
     const frequencyData = new Uint8Array(256);
 
@@ -466,9 +472,9 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
     const update = () => {
       if (!analyser) {
-        fallbackPhase += 0.015 + mood.intensity * 0.01;
+        fallbackPhase += 0.015 + moodIntensityRef.current * 0.01;
         if (Math.random() < 0.03) {
-          fallbackTarget = clamp(0.12 + mood.intensity * 0.55 + Math.random() * 0.24, 0.08, 0.9);
+          fallbackTarget = clamp(0.12 + moodIntensityRef.current * 0.55 + Math.random() * 0.24, 0.08, 0.9);
         }
 
         smooth.bass = lerp(smooth.bass, fallbackTarget * (0.7 + Math.sin(fallbackPhase) * 0.15), decay.bass);
@@ -477,7 +483,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
       } else {
         analyser.getByteFrequencyData(frequencyData);
 
-        const bassBins = Math.max(2, Math.floor(analyser.frequencyBinCount * 0.08));
+        const bassBins = Math.max(2, Math.floor(analyser.frequencyBinCount * BASS_FREQUENCY_RATIO));
 
         let bassSum = 0;
         for (let i = 0; i < bassBins; i++) bassSum += frequencyData[i];
@@ -490,14 +496,23 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
         smooth.bass = lerp(smooth.bass, bassRaw, decay.bass);
         smooth.loudness = lerp(smooth.loudness, loudRaw, decay.loudness);
-        smooth.peak = lerp(smooth.peak, Math.max(0, loudRaw - smooth.loudness * 0.84) * 1.45, decay.peak);
+        smooth.peak = lerp(
+          smooth.peak,
+          Math.max(0, loudRaw - smooth.loudness * PEAK_THRESHOLD_RATIO) *
+            PEAK_AMPLIFICATION_FACTOR,
+          decay.peak
+        );
       }
 
       const loudness = clamp(smooth.loudness, 0, 1);
       const bass = clamp(smooth.bass, 0, 1);
       const peak = clamp(smooth.peak, 0, 1);
       const quiet = clamp(1 - loudness * 1.6, 0, 1);
-      const energy = clamp(bass * 0.56 + loudness * 0.32 + peak * 0.12 + mood.intensity * 0.14, 0.05, 1);
+      const energy = clamp(
+        bass * 0.56 + loudness * 0.32 + peak * 0.12 + moodIntensityRef.current * 0.14,
+        0.05,
+        1
+      );
 
       setAudio({ bass, loudness, quiet, peak, energy });
 
@@ -519,20 +534,34 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = 0.84;
 
-        sourceNode = audioContext.createMediaElementSource(mediaElement);
+        try {
+          sourceNode = audioContext.createMediaElementSource(mediaElement);
+        } catch {
+          analyser = null;
+          raf = requestAnimationFrame(update);
+          return;
+        }
         sourceNode.connect(analyser);
         analyser.connect(audioContext.destination);
 
         if (audioContext.state === 'suspended') {
+          const abortController = new AbortController();
+          cleanupUnlockListeners = () => abortController.abort();
+
           const unlock = () => {
             audioContext?.resume().finally(() => {
-              window.removeEventListener('pointerdown', unlock);
-              window.removeEventListener('keydown', unlock);
+              abortController.abort();
             });
           };
 
-          window.addEventListener('pointerdown', unlock, { once: true });
-          window.addEventListener('keydown', unlock, { once: true });
+          window.addEventListener('pointerdown', unlock, {
+            once: true,
+            signal: abortController.signal,
+          });
+          window.addEventListener('keydown', unlock, {
+            once: true,
+            signal: abortController.signal,
+          });
         }
 
         raf = requestAnimationFrame(update);
@@ -546,6 +575,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
     return () => {
       cancelAnimationFrame(raf);
+      cleanupUnlockListeners?.();
       try {
         sourceNode?.disconnect();
       } catch {}
@@ -554,7 +584,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
       } catch {}
       audioContext?.close().catch(() => null);
     };
-  }, [mood.intensity]);
+  }, []);
 
   useEffect(() => {
     onDynamicsChange?.({
