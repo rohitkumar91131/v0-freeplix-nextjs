@@ -29,6 +29,16 @@ const DEFAULT_DYNAMICS: CinematicDynamics = {
   quality: 1,
 };
 
+function withAlpha(color: string, alpha: number) {
+  const match = color.match(/rgba?\(([^)]+)\)/i);
+  if (!match) return color;
+
+  const channels = match[1].split(',').map((channel) => channel.trim());
+  if (channels.length < 3) return color;
+
+  return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${Math.max(0, Math.min(alpha, 1))})`;
+}
+
 export default function PlayerPage() {
   const params = useParams() as { type: 'movie' | 'tv'; id: string };
   const searchParams = useSearchParams();
@@ -121,8 +131,8 @@ export default function PlayerPage() {
       <div
         className="relative z-20 flex items-center justify-between px-4 py-4 border-b backdrop-blur-xl"
         style={{
-          borderColor: `color-mix(in srgb, ${dynamics.palette.accent} 26%, transparent)`,
-          background: `linear-gradient(120deg, color-mix(in srgb, ${dynamics.palette.shadow} 56%, transparent), color-mix(in srgb, ${dynamics.palette.deep} 48%, transparent))`,
+          borderColor: withAlpha(dynamics.palette.accent, 0.26),
+          background: `linear-gradient(120deg, ${withAlpha(dynamics.palette.shadow, 0.56)}, ${withAlpha(dynamics.palette.deep, 0.48)})`,
         }}
       >
         <Button
@@ -147,9 +157,9 @@ export default function PlayerPage() {
             ref={playerContainerRef}
             className="relative overflow-hidden rounded-2xl border"
             style={{
-              borderColor: `color-mix(in srgb, ${dynamics.palette.highlight} ${22 + peak * 22}%, transparent)`,
-              boxShadow: `0 26px 64px rgba(0, 0, 0, 0.62), 0 0 ${72 + energy * 92}px color-mix(in srgb, ${dynamics.palette.accent} ${18 + energy * 20}%, transparent), 0 0 ${132 + peak * 180}px color-mix(in srgb, ${dynamics.palette.highlight} ${9 + peak * 16}%, transparent)`,
-              background: `linear-gradient(140deg, color-mix(in srgb, ${dynamics.palette.shadow} 65%, black), color-mix(in srgb, ${dynamics.palette.deep} 65%, black))`,
+              borderColor: withAlpha(dynamics.palette.highlight, 0.22 + peak * 0.22),
+              boxShadow: `0 26px 64px rgba(0, 0, 0, 0.62), 0 0 ${72 + energy * 92}px ${withAlpha(dynamics.palette.accent, 0.18 + energy * 0.2)}, 0 0 ${132 + peak * 180}px ${withAlpha(dynamics.palette.highlight, 0.09 + peak * 0.16)}`,
+              background: `linear-gradient(140deg, ${withAlpha(dynamics.palette.shadow, 0.65)}, ${withAlpha(dynamics.palette.deep, 0.65)})`,
             }}
           >
             <iframe
@@ -167,8 +177,8 @@ export default function PlayerPage() {
           <div
             className="rounded-2xl border p-5 md:p-6 space-y-5"
             style={{
-              borderColor: `color-mix(in srgb, ${dynamics.palette.ambient} 22%, transparent)`,
-              background: `linear-gradient(160deg, color-mix(in srgb, ${dynamics.palette.deep} 44%, rgba(3, 6, 14, 0.78)) 0%, rgba(4, 7, 16, 0.72) 100%)`,
+              borderColor: withAlpha(dynamics.palette.ambient, 0.22),
+              background: `linear-gradient(160deg, ${withAlpha(dynamics.palette.deep, 0.44)} 0%, rgba(4, 7, 16, 0.72) 100%)`,
               boxShadow: `0 14px 38px rgba(0, 0, 0, 0.35)`,
             }}
           >

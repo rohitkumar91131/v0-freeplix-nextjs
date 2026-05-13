@@ -50,6 +50,10 @@ const DEFAULT_PALETTE: AtmospherePalette = {
   ambient: [33, 45, 82],
 };
 
+const COLOR_QUANTIZATION_DIVISOR = 26;
+const DEFAULT_DEVICE_MEMORY_GB = 8;
+const FFT_BYTE_MAX_VALUE = 255;
+
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
@@ -124,7 +128,7 @@ function getMoodVector(item: MediaItem) {
   const genres = (item.genres || []).map((genre) => genre.name.toLowerCase());
   const text = `${item.overview || ''} ${genres.join(' ')}`.toLowerCase();
 
-  const profile: Record<string, { hueShift: number; sat: number; darkness: number }> = {
+  const moodProfiles: Record<string, { hueShift: number; sat: number; darkness: number }> = {
     horror: { hueShift: -0.015, sat: 0.08, darkness: 0.28 },
     thriller: { hueShift: 0.01, sat: 0.06, darkness: 0.18 },
     scifi: { hueShift: 0.04, sat: 0.12, darkness: 0.14 },
@@ -141,39 +145,39 @@ function getMoodVector(item: MediaItem) {
   const has = (needle: string) => text.includes(needle);
 
   if (genres.some((genre) => genre.includes('horror')) || has('horror') || has('haunt')) {
-    hueShift += profile.horror.hueShift;
-    satBoost += profile.horror.sat;
-    darkness += profile.horror.darkness;
+    hueShift += moodProfiles.horror.hueShift;
+    satBoost += moodProfiles.horror.sat;
+    darkness += moodProfiles.horror.darkness;
   }
   if (genres.some((genre) => genre.includes('thriller')) || has('murder') || has('tension')) {
-    hueShift += profile.thriller.hueShift;
-    satBoost += profile.thriller.sat;
-    darkness += profile.thriller.darkness;
+    hueShift += moodProfiles.thriller.hueShift;
+    satBoost += moodProfiles.thriller.sat;
+    darkness += moodProfiles.thriller.darkness;
   }
   if (genres.some((genre) => genre.includes('science fiction')) || has('space') || has('future')) {
-    hueShift += profile.scifi.hueShift;
-    satBoost += profile.scifi.sat;
-    darkness += profile.scifi.darkness;
+    hueShift += moodProfiles.scifi.hueShift;
+    satBoost += moodProfiles.scifi.sat;
+    darkness += moodProfiles.scifi.darkness;
   }
   if (genres.some((genre) => genre.includes('romance')) || has('love') || has('heart')) {
-    hueShift += profile.romance.hueShift;
-    satBoost += profile.romance.sat;
-    darkness += profile.romance.darkness;
+    hueShift += moodProfiles.romance.hueShift;
+    satBoost += moodProfiles.romance.sat;
+    darkness += moodProfiles.romance.darkness;
   }
   if (genres.some((genre) => genre.includes('fantasy')) || has('magic') || has('legend')) {
-    hueShift += profile.fantasy.hueShift;
-    satBoost += profile.fantasy.sat;
-    darkness += profile.fantasy.darkness;
+    hueShift += moodProfiles.fantasy.hueShift;
+    satBoost += moodProfiles.fantasy.sat;
+    darkness += moodProfiles.fantasy.darkness;
   }
   if (genres.some((genre) => genre.includes('action')) || has('battle') || has('war')) {
-    hueShift += profile.action.hueShift;
-    satBoost += profile.action.sat;
-    darkness += profile.action.darkness;
+    hueShift += moodProfiles.action.hueShift;
+    satBoost += moodProfiles.action.sat;
+    darkness += moodProfiles.action.darkness;
   }
   if (genres.some((genre) => genre.includes('drama')) || has('family')) {
-    hueShift += profile.drama.hueShift;
-    satBoost += profile.drama.sat;
-    darkness += profile.drama.darkness;
+    hueShift += moodProfiles.drama.hueShift;
+    satBoost += moodProfiles.drama.sat;
+    darkness += moodProfiles.drama.darkness;
   }
 
   const vote = clamp(item.vote_average / 10, 0, 1);
@@ -221,7 +225,7 @@ async function sampleBackdropDominants(imageUrl: string | null): Promise<RGB[]> 
 
     if (lightness < 0.03 || lightness > 0.95) continue;
 
-    const quantizedKey = `${Math.round(color[0] / 26)}-${Math.round(color[1] / 26)}-${Math.round(color[2] / 26)}`;
+    const quantizedKey = `${Math.round(color[0] / COLOR_QUANTIZATION_DIVISOR)}-${Math.round(color[1] / COLOR_QUANTIZATION_DIVISOR)}-${Math.round(color[2] / COLOR_QUANTIZATION_DIVISOR)}`;
     const cinematicWeight = (saturation + 0.08) * (1 - Math.abs(lightness - 0.45)) + 0.04;
 
     const existing = bins.get(quantizedKey);
@@ -356,7 +360,13 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const lowEndDevice = (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as any).deviceMemory || 8) <= 4;
+    const deviceMemory =
+      'deviceMemory' in navigator
+        ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory ||
+          DEFAULT_DEVICE_MEMORY_GB
+        : DEFAULT_DEVICE_MEMORY_GB;
+    const lowEndDevice =
+      (navigator.hardwareConcurrency || DEFAULT_DEVICE_MEMORY_GB) <= 4 || deviceMemory <= 4;
     const isMobile = window.innerWidth < 768;
 
     const q = media.matches ? 0.45 : lowEndDevice ? 0.62 : isMobile ? 0.78 : 1;
@@ -440,7 +450,6 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
     let audioContext: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
     let sourceNode: MediaElementAudioSourceNode | null = null;
-    let disconnected = false;
 
     const frequencyData = new Uint8Array(256);
 
@@ -470,8 +479,8 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
         let loudnessSum = 0;
         for (let i = 0; i < analyser.frequencyBinCount; i += 1) loudnessSum += frequencyData[i];
 
-        const bassRaw = (bassSum / bassBins) / 255;
-        const loudRaw = (loudnessSum / analyser.frequencyBinCount) / 255;
+        const bassRaw = (bassSum / bassBins) / FFT_BYTE_MAX_VALUE;
+        const loudRaw = (loudnessSum / analyser.frequencyBinCount) / FFT_BYTE_MAX_VALUE;
 
         smooth.bass = lerp(smooth.bass, bassRaw, decay.bass);
         smooth.loudness = lerp(smooth.loudness, loudRaw, decay.loudness);
@@ -530,7 +539,6 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
     connectIfPossible();
 
     return () => {
-      disconnected = true;
       cancelAnimationFrame(raf);
       try {
         sourceNode?.disconnect();
@@ -538,11 +546,7 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
       try {
         analyser?.disconnect();
       } catch {}
-      if (!disconnected) {
-        audioContext?.close().catch(() => null);
-      } else {
-        audioContext?.close().catch(() => null);
-      }
+      audioContext?.close().catch(() => null);
     };
   }, [mood.intensity]);
 
