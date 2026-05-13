@@ -7,6 +7,7 @@ import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
 type MediaItem = TMDBMovie | TMDBTVShow;
 type RGB = [number, number, number];
+type NavigatorWithDeviceMemory = Navigator & { deviceMemory?: number };
 
 type AtmospherePalette = {
   deep: RGB;
@@ -53,6 +54,8 @@ const DEFAULT_PALETTE: AtmospherePalette = {
 const COLOR_QUANTIZATION_DIVISOR = 26;
 const DEFAULT_DEVICE_MEMORY_GB = 8;
 const FFT_BYTE_MAX_VALUE = 255;
+const FFT_BYTE_NORMALIZATION_FACTOR = 1 / FFT_BYTE_MAX_VALUE;
+const PIXEL_SAMPLE_STRIDE = 16;
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -216,7 +219,7 @@ async function sampleBackdropDominants(imageUrl: string | null): Promise<RGB[]> 
 
   const bins = new Map<string, { color: RGB; weight: number }>();
 
-  for (let i = 0; i < data.length; i += 16) {
+  for (let i = 0; i < data.length; i += PIXEL_SAMPLE_STRIDE) {
     const alpha = data[i + 3] / 255;
     if (alpha < 0.5) continue;
 
@@ -225,7 +228,10 @@ async function sampleBackdropDominants(imageUrl: string | null): Promise<RGB[]> 
 
     if (lightness < 0.03 || lightness > 0.95) continue;
 
-    const quantizedKey = `${Math.round(color[0] / COLOR_QUANTIZATION_DIVISOR)}-${Math.round(color[1] / COLOR_QUANTIZATION_DIVISOR)}-${Math.round(color[2] / COLOR_QUANTIZATION_DIVISOR)}`;
+    const quantizedR = Math.round(color[0] / COLOR_QUANTIZATION_DIVISOR);
+    const quantizedG = Math.round(color[1] / COLOR_QUANTIZATION_DIVISOR);
+    const quantizedB = Math.round(color[2] / COLOR_QUANTIZATION_DIVISOR);
+    const quantizedKey = (quantizedR << 16) | (quantizedG << 8) | quantizedB;
     const cinematicWeight = (saturation + 0.08) * (1 - Math.abs(lightness - 0.45)) + 0.04;
 
     const existing = bins.get(quantizedKey);
@@ -360,10 +366,10 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const navigatorWithMemory = navigator as NavigatorWithDeviceMemory;
     const deviceMemory =
       'deviceMemory' in navigator
-        ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory ||
-          DEFAULT_DEVICE_MEMORY_GB
+        ? navigatorWithMemory.deviceMemory || DEFAULT_DEVICE_MEMORY_GB
         : DEFAULT_DEVICE_MEMORY_GB;
     const lowEndDevice =
       (navigator.hardwareConcurrency || DEFAULT_DEVICE_MEMORY_GB) <= 4 || deviceMemory <= 4;
@@ -474,13 +480,13 @@ export default function PlayerCinematicAtmosphere({ item, playerRef, onDynamicsC
         const bassBins = Math.max(2, Math.floor(analyser.frequencyBinCount * 0.08));
 
         let bassSum = 0;
-        for (let i = 0; i < bassBins; i += 1) bassSum += frequencyData[i];
+        for (let i = 0; i < bassBins; i++) bassSum += frequencyData[i];
 
         let loudnessSum = 0;
-        for (let i = 0; i < analyser.frequencyBinCount; i += 1) loudnessSum += frequencyData[i];
+        for (let i = 0; i < analyser.frequencyBinCount; i++) loudnessSum += frequencyData[i];
 
-        const bassRaw = (bassSum / bassBins) / FFT_BYTE_MAX_VALUE;
-        const loudRaw = (loudnessSum / analyser.frequencyBinCount) / FFT_BYTE_MAX_VALUE;
+        const bassRaw = (bassSum / bassBins) * FFT_BYTE_NORMALIZATION_FACTOR;
+        const loudRaw = (loudnessSum / analyser.frequencyBinCount) * FFT_BYTE_NORMALIZATION_FACTOR;
 
         smooth.bass = lerp(smooth.bass, bassRaw, decay.bass);
         smooth.loudness = lerp(smooth.loudness, loudRaw, decay.loudness);

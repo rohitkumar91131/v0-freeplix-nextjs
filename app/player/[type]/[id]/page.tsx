@@ -29,8 +29,10 @@ const DEFAULT_DYNAMICS: CinematicDynamics = {
   quality: 1,
 };
 
+const RGBA_COLOR_PATTERN = /rgba?\(([^)]+)\)/i;
+
 function withAlpha(color: string, alpha: number) {
-  const match = color.match(/rgba?\(([^)]+)\)/i);
+  const match = color.match(RGBA_COLOR_PATTERN);
   if (!match) return color;
 
   const channels = match[1].split(',').map((channel) => channel.trim());
