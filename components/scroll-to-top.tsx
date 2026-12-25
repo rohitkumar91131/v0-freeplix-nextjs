@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp } from '@/components/icons';
 
 export default function ScrollToTopButton() {
   const [visible, setVisible] = useState(false);

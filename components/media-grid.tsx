@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle, Bookmark } from 'lucide-react';
+import { Heart, CheckCircle, Bookmark } from '@/components/icons';
 import { useState } from 'react';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';

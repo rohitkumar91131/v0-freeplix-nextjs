@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, X } from '@/components/icons';
 import { useState } from 'react';
 
 export type FilterType = 'all' | 'movies' | 'tv';

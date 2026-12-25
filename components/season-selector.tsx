@@ -28,7 +28,7 @@ import {
   Video,
   Film,
   Loader2,
-} from 'lucide-react';
+} from '@/components/icons';
 
 interface SeasonSelectorProps {
   tvId: number;

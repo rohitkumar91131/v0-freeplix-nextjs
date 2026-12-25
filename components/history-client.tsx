@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Header from '@/components/header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Clock, Trash2 } from 'lucide-react';
+import { Clock, Trash2 } from '@/components/icons';
 import { formatDistanceToNow } from 'date-fns';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';

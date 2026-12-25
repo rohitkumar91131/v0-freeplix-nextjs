@@ -7,7 +7,7 @@ import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
 import LazyPosterImage from '@/components/lazy-poster-image';
-import { Users } from 'lucide-react';
+import { Users } from '@/components/icons';
 
 interface SearchResultsProps {
   results: (TMDBMovie | TMDBTVShow)[];

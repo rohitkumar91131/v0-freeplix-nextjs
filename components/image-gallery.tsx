@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, X, ExternalLink, ImageIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ExternalLink, ImageIcon } from '@/components/icons';
 import type { TMDBImageAsset } from '@/lib/tmdb';
 
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';

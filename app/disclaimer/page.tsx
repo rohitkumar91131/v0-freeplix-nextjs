@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shield, Server, Database, Cpu, ExternalLink, AlertTriangle, Info } from 'lucide-react';
+import { Shield, Server, Database, Cpu, ExternalLink, AlertTriangle, Info } from '@/components/icons';
 
 export const metadata = {
   title: 'Legal Disclaimer — FreePlix',

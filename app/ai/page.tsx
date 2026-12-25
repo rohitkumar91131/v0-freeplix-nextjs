@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
-import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark } from 'lucide-react';
+import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark } from '@/components/icons';
 import Image from 'next/image';
 
 type VibeType = 'default' | 'sci-fi' | 'horror' | 'romance' | 'comedy' | 'drama' | 'action' | 'mystery';

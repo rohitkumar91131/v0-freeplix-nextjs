@@ -4,7 +4,7 @@ import React, { useCallback } from 'react';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle, Bookmark } from 'lucide-react';
+import { Heart, CheckCircle, Bookmark, Play, Star } from '@/components/icons';
 import LazyPosterImage from '@/components/lazy-poster-image';
 
 export interface MediaCardData {
@@ -103,9 +103,7 @@ const MediaCard = React.memo(function MediaCard({
           {/* Hover play affordance (desktop only to keep mobile GPU clean) */}
           <div className="hidden md:flex absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none items-center justify-center">
             <div className="bg-white/25 p-3.5 rounded-full">
-              <svg className="w-7 h-7 text-white fill-white" viewBox="0 0 24 24">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
+              <Play className="w-7 h-7 text-white" fill="white" />
             </div>
           </div>
 
@@ -156,7 +154,7 @@ const MediaCard = React.memo(function MediaCard({
 
           {/* Rating Badge */}
           <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/80 px-2 py-0.5 sm:py-1 rounded-lg flex items-center gap-1">
-            <span className="text-xs font-bold text-yellow-400">★</span>
+            <Star className="w-3 h-3 text-yellow-400" fill="#facc15" color="#facc15" />
             <span className="text-xs font-semibold text-white">
               {typeof item.vote_average === 'number' ? item.vote_average.toFixed(1) : '0.0'}
             </span>

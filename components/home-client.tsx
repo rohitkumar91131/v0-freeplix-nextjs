@@ -16,6 +16,7 @@ import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { fetchSearch } from '@/lib/api';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
+import { Sparkles, Film, Tv, Search } from '@/components/icons';
 
 export type HomeTab = 'new' | 'movies' | 'tv' | 'all-movies' | 'search';
 
@@ -146,36 +147,41 @@ export default function HomeClient({
           <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
             <TabsTrigger
               value="new"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
-              ✨ New
+              <Sparkles className="w-4 h-4" />
+              New
             </TabsTrigger>
             {ENABLE_AI_FEATURES && (
               <TabsTrigger
                 value="movies"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
-                ✦ For You
+                <Sparkles className="w-4 h-4" />
+                For You
               </TabsTrigger>
             )}
             <TabsTrigger
               value="all-movies"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
-              🎬 Movies
+              <Film className="w-4 h-4" />
+              Movies
             </TabsTrigger>
             <TabsTrigger
               value="tv"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
-              📺 Shows
+              <Tv className="w-4 h-4" />
+              Shows
             </TabsTrigger>
             {searchQuery && (
               <TabsTrigger
                 value="search"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
-                🔍 Results
+                <Search className="w-4 h-4" />
+                Results
               </TabsTrigger>
             )}
           </TabsList>

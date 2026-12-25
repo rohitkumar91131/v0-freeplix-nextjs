@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { signOut, useSession } from 'next-auth/react';
-import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, LoaderIcon, Sparkles } from 'lucide-react';
+import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, LoaderIcon, Sparkles } from '@/components/icons';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
 

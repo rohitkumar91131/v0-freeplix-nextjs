@@ -31,7 +31,7 @@ import {
   Sparkles,
   Images,
   ListOrdered,
-} from 'lucide-react';
+} from '@/components/icons';
 
 type FilmographyFilter = 'all' | 'movie' | 'tv' | 'crew';
 type FilmographySort = 'popular' | 'newest';

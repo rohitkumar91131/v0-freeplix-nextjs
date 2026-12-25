@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { SkeletonGrid } from '@/components/skeletons';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
-import { Flame, Star, TrendingUp } from 'lucide-react';
+import { Flame, Star, TrendingUp } from '@/components/icons';
 
 const MOVIE_MODES: Array<{
   id: BrowseMode;

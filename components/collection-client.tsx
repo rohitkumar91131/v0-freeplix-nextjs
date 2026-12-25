@@ -12,7 +12,7 @@ import MediaCard, { type MediaCardData } from '@/components/media-card';
 import ImageGallery, { type GallerySection } from '@/components/image-gallery';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Film, Images } from 'lucide-react';
+import { ArrowLeft, Film, Images } from '@/components/icons';
 
 interface CollectionClientProps {
   collection: TMDBCollection;

@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Search, X, Film, Tv, History, Trash2, User } from 'lucide-react';
+import { Search, X, Film, Tv, History, Trash2, User } from '@/components/icons';
 import type { TMDBMovie, TMDBTVShow, TMDBPersonSummary } from '@/lib/tmdb';
 import Image from 'next/image';
 import gsap from 'gsap';

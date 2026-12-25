@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Header from '@/components/header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Heart, Trash2 } from 'lucide-react';
+import { Heart, Trash2 } from '@/components/icons';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import type { ServerFavoriteItem } from '@/lib/user-data-server';

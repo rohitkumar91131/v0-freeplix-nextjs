@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
-import { Trash2, LogIn, LogOut, Sparkles, Server } from 'lucide-react';
+import { Trash2, LogIn, LogOut, Sparkles, Server } from '@/components/icons';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
 
 export default function SettingsPage() {

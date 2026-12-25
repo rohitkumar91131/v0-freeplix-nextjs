@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { safeGetServerMediaDetails } from '@/lib/tmdb-server';
 import PlayerPositionTracker from '@/components/player-position-tracker';

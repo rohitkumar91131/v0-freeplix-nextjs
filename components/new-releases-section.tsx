@@ -6,7 +6,7 @@ import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchNewReleases, NewReleaseCategory } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Flame, Film, Tv, CalendarClock, Radio } from 'lucide-react';
+import { Flame, Film, Tv, CalendarClock, Radio } from '@/components/icons';
 import { SkeletonGrid } from '@/components/skeletons';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';

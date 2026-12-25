@@ -6,7 +6,7 @@ import type { ServerAlreadyWatchedItem } from '@/lib/user-data-server';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, Trash2 } from 'lucide-react';
+import { CheckCircle, Trash2 } from '@/components/icons';
 import { formatDistanceToNow } from 'date-fns';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 

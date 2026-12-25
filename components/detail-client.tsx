@@ -46,7 +46,7 @@ import {
   Layers,
   Tag,
   Globe,
-} from 'lucide-react';
+} from '@/components/icons';
 
 const DETAIL_AI_DISPLAY_COUNT = 10;
 const DETAIL_AI_REQUEST_COUNT = 12;

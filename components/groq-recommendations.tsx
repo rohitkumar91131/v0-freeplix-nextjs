@@ -10,7 +10,7 @@ import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lightbulb, Heart, TrendingUp, Sparkles, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Lightbulb, Heart, TrendingUp, Sparkles, CheckCircle, ArrowLeft } from '@/components/icons';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface Recommendation {

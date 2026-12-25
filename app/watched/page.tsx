@@ -1,7 +1,7 @@
 import Header from '@/components/header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { CheckCircle } from 'lucide-react';
+import { CheckCircle } from '@/components/icons';
 import WatchedSection from '@/components/watched-section';
 import { getServerUserCollection, type ServerAlreadyWatchedItem } from '@/lib/user-data-server';
 
