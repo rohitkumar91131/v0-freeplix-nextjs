@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/mongodb';
+import { buildMediaItemFilter, normalizeMediaId } from '@/lib/mongo-helpers';
 
 /**
  * POST /api/user/watchlist
@@ -21,18 +22,20 @@ export async function POST(request: Request) {
 
     const db = await getDb();
     const userId = session.user.email;
+    const filter = buildMediaItemFilter(userId, item.id, item.type);
 
     if (action === 'add') {
+      const normalizedItem = { ...item, id: normalizeMediaId(item.id) };
       await Promise.all([
         db.collection('watchlist').updateOne(
-          { userId, id: item.id, type: item.type },
-          { $set: { ...item, userId, updatedAt: new Date() } },
+          filter,
+          { $set: { ...normalizedItem, userId, updatedAt: new Date() } },
           { upsert: true }
         ),
-        db.collection('alreadyWatched').deleteOne({ userId, id: item.id, type: item.type }),
+        db.collection('alreadyWatched').deleteMany(filter),
       ]);
     } else if (action === 'remove') {
-      await db.collection('watchlist').deleteOne({ userId, id: item.id, type: item.type });
+      await db.collection('watchlist').deleteMany(filter);
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
     }

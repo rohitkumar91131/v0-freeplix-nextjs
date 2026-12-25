@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/mongodb';
+import { buildMediaItemFilter, normalizeMediaId } from '@/lib/mongo-helpers';
 
 /**
  * POST /api/user/history
@@ -24,14 +25,17 @@ export async function POST(request: Request) {
 
     if (action === 'add') {
       if (!item) return Response.json({ error: 'Missing item' }, { status: 400 });
+      const filter = buildMediaItemFilter(userId, item.id, item.type);
+      const normalizedItem = { ...item, id: normalizeMediaId(item.id) };
       await db.collection('watchHistory').updateOne(
-        { userId, id: item.id, type: item.type },
-        { $set: { userId, ...item, updatedAt: new Date() } },
+        filter,
+        { $set: { userId, ...normalizedItem, updatedAt: new Date() } },
         { upsert: true }
       );
     } else if (action === 'remove') {
       if (!item) return Response.json({ error: 'Missing item' }, { status: 400 });
-      await db.collection('watchHistory').deleteOne({ userId, id: item.id, type: item.type });
+      const filter = buildMediaItemFilter(userId, item.id, item.type);
+      await db.collection('watchHistory').deleteMany(filter);
     } else if (action === 'clear') {
       await db.collection('watchHistory').deleteMany({ userId });
     } else {

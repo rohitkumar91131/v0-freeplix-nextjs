@@ -2,104 +2,142 @@
 
 import { useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
-import { useAppStore } from '@/lib/store';
+import {
+  useAppStore,
+  type AlreadyWatchedItem,
+  type FavoriteItem,
+  type WatchHistoryItem,
+  type WatchlistItem,
+} from '@/lib/store';
+import {
+  getPendingAdditions,
+  isRecentlyRemoved,
+  mediaSyncKey,
+  searchSyncKey,
+  type SyncCollection,
+} from '@/lib/sync-guard';
+
+function mergeAuthoritativeMedia<T extends { id: number; type: 'movie' | 'tv' }>(
+  collection: SyncCollection,
+  serverItems: T[],
+  fetchStartedAt: number
+): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+
+  // Put locally added in-flight items first
+  for (const item of getPendingAdditions<T>(collection)) {
+    const key = mediaSyncKey(item.id, item.type);
+    if (seen.has(key) || isRecentlyRemoved(collection, key, fetchStartedAt)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+
+  // Then include authoritative MongoDB items (excluding anything deleted during this session)
+  for (const item of serverItems) {
+    if (item?.id == null || (item?.type !== 'movie' && item?.type !== 'tv')) continue;
+    const key = mediaSyncKey(item.id, item.type);
+    if (seen.has(key) || isRecentlyRemoved(collection, key, fetchStartedAt)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+
+  return result;
+}
+
+function mergeAuthoritativeSearch(
+  serverItems: { query: string; searchedAt: number }[],
+  fetchStartedAt: number
+) {
+  const seen = new Set<string>();
+  const result: { query: string; searchedAt: number }[] = [];
+
+  for (const item of getPendingAdditions<{ query: string; searchedAt: number }>('searchHistory')) {
+    const key = searchSyncKey(item.query);
+    if (!key || seen.has(key) || isRecentlyRemoved('searchHistory', key, fetchStartedAt)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+
+  for (const item of serverItems) {
+    if (!item?.query) continue;
+    const key = searchSyncKey(item.query);
+    if (!key || seen.has(key) || isRecentlyRemoved('searchHistory', key, fetchStartedAt)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+
+  return result.slice(0, 20);
+}
 
 export function useMongoSync() {
   const { data: session, status } = useSession();
-  const { favorites, watchHistory, alreadyWatched, watchlist, searchHistory, addFavorite, addToWatchHistory, addToAlreadyWatched, addToWatchlist, addSearchHistory } =
-    useAppStore();
-  const loadedRef = useRef(false);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedEmailRef = useRef<string | null>(null);
 
-  // Load data from MongoDB when user logs in
+  // Authoritatively hydrate from MongoDB when the user is signed in.
+  // Individual add/remove/clear mutations are persisted immediately via useBackendActions
+  // (/api/user/{favorites,watchlist,watched,history,search-history}), so we do NOT run a
+  // destructive debounced full-overwrite loop that can resurrect deleted items.
   useEffect(() => {
-    if (status !== 'authenticated' || !session?.user?.email || loadedRef.current) return;
+    const email = session?.user?.email;
+    if (status !== 'authenticated' || !email) {
+      if (status === 'unauthenticated') {
+        loadedEmailRef.current = null;
+        useAppStore.getState().setMongoSynced(false);
+      }
+      return;
+    }
+
+    if (loadedEmailRef.current === email) return;
+    loadedEmailRef.current = email;
+
+    let cancelled = false;
+    const fetchStartedAt = Date.now();
 
     const loadFromMongo = async () => {
       try {
-        const response = await fetch('/api/user/data');
-        if (!response.ok) return;
+        const response = await fetch('/api/user/data', { cache: 'no-store' });
+        if (!response.ok || cancelled) return;
         const data = await response.json();
+        if (cancelled) return;
 
-        // Merge MongoDB data into local store (MongoDB takes precedence for logged-in users)
-        const store = useAppStore.getState();
+        const serverFavs: FavoriteItem[] = Array.isArray(data.favorites) ? data.favorites : [];
+        const serverHistory: WatchHistoryItem[] = Array.isArray(data.watchHistory) ? data.watchHistory : [];
+        const serverWatched: AlreadyWatchedItem[] = Array.isArray(data.alreadyWatched) ? data.alreadyWatched : [];
+        const serverWatchlist: WatchlistItem[] = Array.isArray(data.watchlist) ? data.watchlist : [];
+        const serverSearch = Array.isArray(data.searchHistory) ? data.searchHistory : [];
 
-        if (data.favorites?.length) {
-          // Merge — add any that aren't already in local store
-          data.favorites.forEach((item: any) => {
-            if (!store.isFavorite(item.id, item.type)) {
-              addFavorite(item);
-            }
-          });
-        }
+        const favorites = mergeAuthoritativeMedia<FavoriteItem>('favorites', serverFavs, fetchStartedAt);
+        const watchHistory = mergeAuthoritativeMedia<WatchHistoryItem>('watchHistory', serverHistory, fetchStartedAt);
+        const alreadyWatched = mergeAuthoritativeMedia<AlreadyWatchedItem>('alreadyWatched', serverWatched, fetchStartedAt);
+        const rawWatchlist = mergeAuthoritativeMedia<WatchlistItem>('watchlist', serverWatchlist, fetchStartedAt);
+        const searchHistory = mergeAuthoritativeSearch(serverSearch, fetchStartedAt);
 
-        if (data.watchHistory?.length) {
-          data.watchHistory.forEach((item: any) => {
-            const alreadyInHistory = store.watchHistory.some(
-              (h) => h.id === item.id && h.type === item.type
-            );
-            if (!alreadyInHistory) {
-              addToWatchHistory(item);
-            }
-          });
-        }
+        // Enforce strict mutual exclusivity between alreadyWatched and watchlist
+        const watchedKeys = new Set(
+          alreadyWatched.map((item) => mediaSyncKey(item.id, item.type))
+        );
+        const watchlist = rawWatchlist.filter(
+          (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
+        );
 
-        if (data.alreadyWatched?.length) {
-          data.alreadyWatched.forEach((item: any) => {
-            if (!store.isAlreadyWatched(item.id, item.type)) {
-              addToAlreadyWatched(item);
-            }
-          });
-        }
-
-        if (data.watchlist?.length) {
-          data.watchlist.forEach((item: any) => {
-            if (!store.isInWatchlist(item.id, item.type)) {
-              addToWatchlist(item);
-            }
-          });
-        }
-
-        if (data.searchHistory?.length) {
-          data.searchHistory
-            .slice()
-            .reverse()
-            .forEach((item: any) => {
-              addSearchHistory(item.query);
-            });
-        }
-
-        loadedRef.current = true;
+        useAppStore.getState().hydrateFromServer({
+          favorites,
+          watchHistory,
+          alreadyWatched,
+          watchlist,
+          searchHistory,
+        });
       } catch (error) {
         console.error('[freeplix] Failed to load user data from MongoDB:', error);
+        loadedEmailRef.current = null;
       }
     };
 
     loadFromMongo();
-  }, [status, session?.user?.email, addFavorite, addToWatchHistory, addToAlreadyWatched, addToWatchlist, addSearchHistory]);
-
-  // Save data to MongoDB whenever it changes (debounced, only when logged in)
-  useEffect(() => {
-    if (status !== 'authenticated' || !loadedRef.current) return;
-
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-    }
-
-    saveTimerRef.current = setTimeout(async () => {
-      try {
-        await fetch('/api/user/data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ favorites, watchHistory, alreadyWatched, watchlist, searchHistory }),
-        });
-      } catch (error) {
-        console.error('[freeplix] Failed to save user data to MongoDB:', error);
-      }
-    }, 2000);
 
     return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      cancelled = true;
     };
-  }, [favorites, watchHistory, alreadyWatched, watchlist, searchHistory, status]);
+  }, [status, session?.user?.email]);
 }

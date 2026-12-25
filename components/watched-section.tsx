@@ -19,7 +19,7 @@ export default function WatchedSection({
   initialItems = [],
   authenticated = false,
 }: WatchedSectionProps) {
-  const { alreadyWatched, removeFromAlreadyWatched } = useBackendActions();
+  const { mongoSynced, alreadyWatched, removeFromAlreadyWatched } = useBackendActions();
   const [hydrated, setHydrated] = useState(false);
   const [removedKeys, setRemovedKeys] = useState<Set<string>>(new Set());
 
@@ -27,10 +27,17 @@ export default function WatchedSection({
     setHydrated(true);
   }, []);
 
-  const displayedItems =
-    !hydrated || (authenticated && alreadyWatched.length === 0 && initialItems.length > 0)
-      ? initialItems.filter((item) => !removedKeys.has(`${item.type}-${item.id}`))
-      : alreadyWatched;
+  const baseItems = authenticated
+    ? mongoSynced
+      ? alreadyWatched
+      : initialItems
+    : hydrated
+      ? alreadyWatched
+      : initialItems;
+
+  const displayedItems = baseItems.filter(
+    (item) => !removedKeys.has(`${item.type}-${String(item.id)}`)
+  );
 
   if (displayedItems.length === 0) {
     return (
@@ -65,9 +72,9 @@ export default function WatchedSection({
           })();
 
           return (
-            <div key={`${item.type}-${item.id}`} className="group relative">
+            <div key={`${item.type}-${item.id}`} className="group relative h-full">
               <Link href={`/detail/${item.type}/${item.id}`} className="block h-full">
-                <div className="relative rounded-xl overflow-hidden bg-gray-800 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-gray-700/50 hover:border-gray-600">
+                <div className="relative h-full rounded-xl overflow-hidden bg-gray-800 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-gray-700/50 hover:border-gray-600 flex flex-col">
                   <div className="aspect-[2/3] relative overflow-hidden">
                     {imageUrl ? (
                       <Image
@@ -82,7 +89,7 @@ export default function WatchedSection({
                       </div>
                     )}
                     {/* Watched badge */}
-                    <div className="absolute top-2 left-2 bg-green-600/80 backdrop-blur-sm px-2 py-1 rounded-lg">
+                    <div className="absolute top-2 left-2 bg-green-600/85 px-2 py-1 rounded-lg">
                       <span className="text-xs font-semibold text-white flex items-center gap-1">
                         <CheckCircle className="w-3 h-3" />
                         Watched
@@ -97,17 +104,20 @@ export default function WatchedSection({
               </Link>
               {/* Remove button */}
               <Button
+                type="button"
                 size="icon"
                 variant="ghost"
-                className="absolute top-2 right-2 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full w-7 h-7 transition-all duration-200 z-10"
+                aria-label={`Remove ${item.title} from watched`}
+                title="Remove from Watched"
+                className="absolute top-2 right-2 h-8 w-8 sm:h-9 sm:w-9 bg-black/75 hover:bg-red-600 active:bg-red-600 rounded-full shadow-md transition-colors duration-200 z-20"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setRemovedKeys((prev) => new Set(prev).add(`${item.type}-${item.id}`));
+                  setRemovedKeys((prev) => new Set(prev).add(`${item.type}-${String(item.id)}`));
                   removeFromAlreadyWatched(item.id, item.type);
                 }}
               >
-                <Trash2 className="w-3.5 h-3.5 text-white" />
+                <Trash2 className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </Button>
             </div>
           );

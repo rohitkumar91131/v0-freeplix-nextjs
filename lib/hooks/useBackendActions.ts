@@ -3,6 +3,13 @@
 import { useSession } from 'next-auth/react';
 import { useAppStore } from '@/lib/store';
 import { apiFavorite, apiHistory, apiWatched, apiWatchlist, apiSearchHistory, apiSaveSettings } from '@/lib/api';
+import {
+  mediaSyncKey,
+  searchSyncKey,
+  recordPendingAddition,
+  recordPendingRemoval,
+  recordPendingClear,
+} from '@/lib/sync-guard';
 
 /**
  * Wraps Zustand store mutations with optional backend API calls.
@@ -16,6 +23,7 @@ export function useBackendActions() {
   const store = useAppStore();
 
   const addFavorite = (item: Parameters<typeof store.addFavorite>[0]) => {
+    recordPendingAddition('favorites', mediaSyncKey(item.id, item.type), item);
     store.addFavorite(item);
     if (isAuthenticated) {
       apiFavorite('add', item).catch((err) =>
@@ -25,6 +33,7 @@ export function useBackendActions() {
   };
 
   const removeFavorite = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('favorites', mediaSyncKey(id, type));
     store.removeFavorite(id, type);
     if (isAuthenticated) {
       apiFavorite('remove', { id, type }).catch((err) =>
@@ -34,6 +43,7 @@ export function useBackendActions() {
   };
 
   const addToWatchHistory = (item: Parameters<typeof store.addToWatchHistory>[0]) => {
+    recordPendingAddition('watchHistory', mediaSyncKey(item.id, item.type), item);
     store.addToWatchHistory(item);
     if (isAuthenticated) {
       apiHistory('add', item).catch((err) =>
@@ -43,6 +53,7 @@ export function useBackendActions() {
   };
 
   const removeFromWatchHistory = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('watchHistory', mediaSyncKey(id, type));
     store.removeFromWatchHistory(id, type);
     if (isAuthenticated) {
       apiHistory('remove', { id, type }).catch((err) =>
@@ -52,6 +63,7 @@ export function useBackendActions() {
   };
 
   const clearWatchHistory = () => {
+    recordPendingClear('watchHistory');
     store.clearWatchHistory();
     if (isAuthenticated) {
       apiHistory('clear').catch((err) =>
@@ -61,6 +73,9 @@ export function useBackendActions() {
   };
 
   const addToAlreadyWatched = (item: Parameters<typeof store.addToAlreadyWatched>[0]) => {
+    const key = mediaSyncKey(item.id, item.type);
+    recordPendingAddition('alreadyWatched', key, item);
+    recordPendingRemoval('watchlist', key);
     store.addToAlreadyWatched(item);
     if (isAuthenticated) {
       apiWatched('add', item).catch((err) =>
@@ -70,6 +85,7 @@ export function useBackendActions() {
   };
 
   const removeFromAlreadyWatched = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('alreadyWatched', mediaSyncKey(id, type));
     store.removeFromAlreadyWatched(id, type);
     if (isAuthenticated) {
       apiWatched('remove', { id, type }).catch((err) =>
@@ -79,6 +95,9 @@ export function useBackendActions() {
   };
 
   const addToWatchlist = (item: Parameters<typeof store.addToWatchlist>[0]) => {
+    const key = mediaSyncKey(item.id, item.type);
+    recordPendingAddition('watchlist', key, item);
+    recordPendingRemoval('alreadyWatched', key);
     store.addToWatchlist(item);
     if (isAuthenticated) {
       apiWatchlist('add', item).catch((err) =>
@@ -88,6 +107,7 @@ export function useBackendActions() {
   };
 
   const removeFromWatchlist = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('watchlist', mediaSyncKey(id, type));
     store.removeFromWatchlist(id, type);
     if (isAuthenticated) {
       apiWatchlist('remove', { id, type }).catch((err) =>
@@ -97,6 +117,13 @@ export function useBackendActions() {
   };
 
   const addSearchHistory = (query: string) => {
+    const normalized = query.trim();
+    if (normalized) {
+      recordPendingAddition('searchHistory', searchSyncKey(normalized), {
+        query: normalized,
+        searchedAt: Date.now(),
+      });
+    }
     store.addSearchHistory(query);
     if (isAuthenticated) {
       apiSearchHistory('add', query).catch((err) =>
@@ -106,6 +133,7 @@ export function useBackendActions() {
   };
 
   const removeSearchHistory = (query: string) => {
+    recordPendingRemoval('searchHistory', searchSyncKey(query));
     store.removeSearchHistory(query);
     if (isAuthenticated) {
       apiSearchHistory('remove', query).catch((err) =>
@@ -115,6 +143,7 @@ export function useBackendActions() {
   };
 
   const clearSearchHistory = () => {
+    recordPendingClear('searchHistory');
     store.clearSearchHistory();
     if (isAuthenticated) {
       apiSearchHistory('clear').catch((err) =>
@@ -135,6 +164,7 @@ export function useBackendActions() {
 
   return {
     // Pass-through read-only state
+    mongoSynced: store.mongoSynced,
     favorites: store.favorites,
     watchHistory: store.watchHistory,
     alreadyWatched: store.alreadyWatched,

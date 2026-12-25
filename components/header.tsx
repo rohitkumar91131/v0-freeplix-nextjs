@@ -15,6 +15,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { Heart, History, LogOut, Shield, User, CheckCircle, Bookmark, LoaderIcon, Sparkles } from '@/components/icons';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
+import { resetSyncGuard } from '@/lib/sync-guard';
 
 interface HeaderProps {
   onSearch?: (query: string) => void;
@@ -52,6 +53,7 @@ export default function Header({ onSearch }: HeaderProps) {
   const searchBarRef = useRef<AppleSearchBarHandle>(null);
 
   const handleLogout = async () => {
+    resetSyncGuard();
     resetUserData();
     if (!session) return;
     await signOut({ callbackUrl: '/' });

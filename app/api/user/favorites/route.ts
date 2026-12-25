@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/mongodb';
+import { buildMediaItemFilter, normalizeMediaId } from '@/lib/mongo-helpers';
 
 /**
  * POST /api/user/favorites
@@ -21,15 +22,17 @@ export async function POST(request: Request) {
 
     const db = await getDb();
     const userId = session.user.email;
+    const filter = buildMediaItemFilter(userId, item.id, item.type);
 
     if (action === 'add') {
+      const normalizedItem = { ...item, id: normalizeMediaId(item.id) };
       await db.collection('favorites').updateOne(
-        { userId, id: item.id, type: item.type },
-        { $set: { userId, ...item, updatedAt: new Date() } },
+        filter,
+        { $set: { userId, ...normalizedItem, updatedAt: new Date() } },
         { upsert: true }
       );
     } else if (action === 'remove') {
-      await db.collection('favorites').deleteOne({ userId, id: item.id, type: item.type });
+      await db.collection('favorites').deleteMany(filter);
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
     }

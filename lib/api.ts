@@ -104,50 +104,39 @@ export async function fetchDiscoverMedia(options: {
 
 // ── User data ──────────────────────────────────────────────────────────────
 
-export async function apiFavorite(action: 'add' | 'remove', item: any) {
-  await fetch('/api/user/favorites', {
-    method: 'POST',
+async function postUserApi(url: string, body: unknown, method: 'POST' | 'PUT' = 'POST') {
+  const res = await fetch(url, {
+    method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, item }),
+    body: JSON.stringify(body),
+    keepalive: true,
   });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Request to ${url} failed (${res.status}): ${text}`);
+  }
+}
+
+export async function apiFavorite(action: 'add' | 'remove', item: any) {
+  await postUserApi('/api/user/favorites', { action, item });
 }
 
 export async function apiHistory(action: 'add' | 'remove' | 'clear', item?: any) {
-  await fetch('/api/user/history', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, item }),
-  });
+  await postUserApi('/api/user/history', { action, item });
 }
 
 export async function apiWatched(action: 'add' | 'remove', item: any) {
-  await fetch('/api/user/watched', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, item }),
-  });
+  await postUserApi('/api/user/watched', { action, item });
 }
 
 export async function apiWatchlist(action: 'add' | 'remove', item: any) {
-  await fetch('/api/user/watchlist', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, item }),
-  });
+  await postUserApi('/api/user/watchlist', { action, item });
 }
 
 export async function apiSearchHistory(action: 'add' | 'remove' | 'clear', query?: string) {
-  await fetch('/api/user/search-history', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, query }),
-  });
+  await postUserApi('/api/user/search-history', { action, query });
 }
 
 export async function apiSaveSettings(feedSettings: any) {
-  await fetch('/api/user/settings', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ feedSettings }),
-  });
+  await postUserApi('/api/user/settings', { feedSettings }, 'PUT');
 }

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-interface FavoriteItem {
+export interface FavoriteItem {
   id: number;
   type: 'movie' | 'tv';
   title: string;
@@ -11,7 +11,7 @@ interface FavoriteItem {
   date: string;
 }
 
-interface WatchHistoryItem {
+export interface WatchHistoryItem {
   id: number;
   type: 'movie' | 'tv';
   title: string;
@@ -20,7 +20,7 @@ interface WatchHistoryItem {
   progress?: number;
 }
 
-interface AlreadyWatchedItem {
+export interface AlreadyWatchedItem {
   id: number;
   type: 'movie' | 'tv';
   title: string;
@@ -28,7 +28,7 @@ interface AlreadyWatchedItem {
   addedAt: number;
 }
 
-interface WatchlistItem {
+export interface WatchlistItem {
   id: number;
   type: 'movie' | 'tv';
   title: string;
@@ -36,7 +36,7 @@ interface WatchlistItem {
   addedAt: number;
 }
 
-interface SearchHistoryItem {
+export interface SearchHistoryItem {
   query: string;
   searchedAt: number;
 }
@@ -64,7 +64,24 @@ const defaultFeedSettings: FeedSettings = {
   includeFavorites: true,
 };
 
+function isSameMedia(
+  entry: { id: number | string; type: 'movie' | 'tv' },
+  id: number | string,
+  type: 'movie' | 'tv'
+): boolean {
+  return String(entry.id) === String(id) && entry.type === type;
+}
+
 interface AppStore {
+  mongoSynced: boolean;
+  setMongoSynced: (synced: boolean) => void;
+  hydrateFromServer: (data: {
+    favorites: FavoriteItem[];
+    watchHistory: WatchHistoryItem[];
+    alreadyWatched: AlreadyWatchedItem[];
+    watchlist: WatchlistItem[];
+    searchHistory: SearchHistoryItem[];
+  }) => void;
   favorites: FavoriteItem[];
   addFavorite: (item: FavoriteItem) => void;
   removeFavorite: (id: number, type: 'movie' | 'tv') => void;
@@ -97,34 +114,41 @@ interface AppStore {
 export const useAppStore = create<AppStore>()(
   persist(
     (set, get) => ({
+      mongoSynced: false,
+      setMongoSynced: (synced: boolean) => set({ mongoSynced: synced }),
+      hydrateFromServer: (data) =>
+        set({
+          favorites: data.favorites,
+          watchHistory: data.watchHistory,
+          alreadyWatched: data.alreadyWatched,
+          watchlist: data.watchlist,
+          searchHistory: data.searchHistory,
+          mongoSynced: true,
+        }),
       favorites: [],
       addFavorite: (item: FavoriteItem) =>
         set((state) => {
-          if (state.favorites.some((fav) => fav.id === item.id && fav.type === item.type)) {
+          if (state.favorites.some((fav) => isSameMedia(fav, item.id, item.type))) {
             return state;
           }
           return { favorites: [...state.favorites, item] };
         }),
       removeFavorite: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
-          favorites: state.favorites.filter((fav) => !(fav.id === id && fav.type === type)),
+          favorites: state.favorites.filter((fav) => !isSameMedia(fav, id, type)),
         })),
       isFavorite: (id: number, type: 'movie' | 'tv') => {
-        return get().favorites.some((fav) => fav.id === id && fav.type === type);
+        return get().favorites.some((fav) => isSameMedia(fav, id, type));
       },
       watchHistory: [],
       addToWatchHistory: (item: WatchHistoryItem) =>
         set((state) => {
-          const existing = state.watchHistory.find(
-            (h) => h.id === item.id && h.type === item.type
-          );
+          const existing = state.watchHistory.find((h) => isSameMedia(h, item.id, item.type));
           if (existing) {
             return {
               watchHistory: [
                 item,
-                ...state.watchHistory.filter(
-                  (h) => !(h.id === item.id && h.type === item.type)
-                ),
+                ...state.watchHistory.filter((h) => !isSameMedia(h, item.id, item.type)),
               ],
             };
           }
@@ -132,26 +156,20 @@ export const useAppStore = create<AppStore>()(
         }),
       removeFromWatchHistory: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
-          watchHistory: state.watchHistory.filter(
-            (h) => !(h.id === id && h.type === type)
-          ),
+          watchHistory: state.watchHistory.filter((h) => !isSameMedia(h, id, type)),
         })),
       updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) =>
         set((state) => ({
           watchHistory: state.watchHistory.map((h) =>
-            h.id === id && h.type === type ? { ...h, progress } : h
+            isSameMedia(h, id, type) ? { ...h, progress } : h
           ),
         })),
       clearWatchHistory: () => set({ watchHistory: [] }),
       alreadyWatched: [],
       addToAlreadyWatched: (item: AlreadyWatchedItem) =>
         set((state) => {
-          const exists = state.alreadyWatched.some(
-            (w) => w.id === item.id && w.type === item.type
-          );
-          const nextWatchlist = state.watchlist.filter(
-            (w) => !(w.id === item.id && w.type === item.type)
-          );
+          const exists = state.alreadyWatched.some((w) => isSameMedia(w, item.id, item.type));
+          const nextWatchlist = state.watchlist.filter((w) => !isSameMedia(w, item.id, item.type));
           return {
             alreadyWatched: exists ? state.alreadyWatched : [item, ...state.alreadyWatched],
             watchlist: nextWatchlist,
@@ -159,21 +177,17 @@ export const useAppStore = create<AppStore>()(
         }),
       removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
-          alreadyWatched: state.alreadyWatched.filter(
-            (w) => !(w.id === id && w.type === type)
-          ),
+          alreadyWatched: state.alreadyWatched.filter((w) => !isSameMedia(w, id, type)),
         })),
       isAlreadyWatched: (id: number, type: 'movie' | 'tv') => {
-        return get().alreadyWatched.some((w) => w.id === id && w.type === type);
+        return get().alreadyWatched.some((w) => isSameMedia(w, id, type));
       },
       watchlist: [],
       addToWatchlist: (item: WatchlistItem) =>
         set((state) => {
-          const exists = state.watchlist.some(
-            (w) => w.id === item.id && w.type === item.type
-          );
+          const exists = state.watchlist.some((w) => isSameMedia(w, item.id, item.type));
           const nextAlreadyWatched = state.alreadyWatched.filter(
-            (w) => !(w.id === item.id && w.type === item.type)
+            (w) => !isSameMedia(w, item.id, item.type)
           );
           return {
             watchlist: exists ? state.watchlist : [item, ...state.watchlist],
@@ -182,10 +196,10 @@ export const useAppStore = create<AppStore>()(
         }),
       removeFromWatchlist: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
-          watchlist: state.watchlist.filter((w) => !(w.id === id && w.type === type)),
+          watchlist: state.watchlist.filter((w) => !isSameMedia(w, id, type)),
         })),
       isInWatchlist: (id: number, type: 'movie' | 'tv') => {
-        return get().watchlist.some((w) => w.id === id && w.type === type);
+        return get().watchlist.some((w) => isSameMedia(w, id, type));
       },
       searchHistory: [],
       addSearchHistory: (query: string) =>
@@ -237,6 +251,7 @@ export const useAppStore = create<AppStore>()(
         })),
       resetUserData: () =>
         set({
+          mongoSynced: false,
           favorites: [],
           watchHistory: [],
           alreadyWatched: [],
@@ -248,21 +263,30 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'freeplix-store',
+      partialize: (state) => ({
+        favorites: state.favorites,
+        watchHistory: state.watchHistory,
+        alreadyWatched: state.alreadyWatched,
+        watchlist: state.watchlist,
+        searchHistory: state.searchHistory,
+        episodeStates: state.episodeStates,
+        feedSettings: state.feedSettings,
+      }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const watchedKeys = new Set(
-          state.alreadyWatched.map((item) => `${item.type}-${item.id}`)
+          state.alreadyWatched.map((item) => `${item.type}-${String(item.id)}`)
         );
         const hasOverlap = state.watchlist.some((item) =>
-          watchedKeys.has(`${item.type}-${item.id}`)
+          watchedKeys.has(`${item.type}-${String(item.id)}`)
         );
         if (!hasOverlap) return;
 
         const watchedMap = new Map(
-          state.alreadyWatched.map((item) => [`${item.type}-${item.id}`, item])
+          state.alreadyWatched.map((item) => [`${item.type}-${String(item.id)}`, item])
         );
         const cleanWatchlist = state.watchlist.filter((item) => {
-          const key = `${item.type}-${item.id}`;
+          const key = `${item.type}-${String(item.id)}`;
           const watchedItem = watchedMap.get(key);
           if (!watchedItem) return true;
           if ((item.addedAt ?? 0) > (watchedItem.addedAt ?? 0)) {
