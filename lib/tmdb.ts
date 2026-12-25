@@ -94,6 +94,38 @@ class TMDBClient {
     return response.data.results;
   }
 
+  async getNowPlayingMovies(page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[]; total_pages: number }>(
+      '/movie/now_playing',
+      { params: { page } }
+    );
+    return response.data;
+  }
+
+  async getUpcomingMovies(page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[]; total_pages: number }>(
+      '/movie/upcoming',
+      { params: { page } }
+    );
+    return response.data;
+  }
+
+  async getOnTheAirTVShows(page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[]; total_pages: number }>(
+      '/tv/on_the_air',
+      { params: { page } }
+    );
+    return response.data;
+  }
+
+  async getAiringTodayTVShows(page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[]; total_pages: number }>(
+      '/tv/airing_today',
+      { params: { page } }
+    );
+    return response.data;
+  }
+
   async searchMovies(query: string, page = 1) {
     const response = await this.client.get<{ results: TMDBMovie[] }>('/search/movie', {
       params: { query, page },
@@ -180,4 +212,5 @@ class TMDBClient {
   }
 }
 
-export { TMDBClient, TMDBMovie, TMDBTVShow };
+export { TMDBClient };
+export type { TMDBMovie, TMDBTVShow };

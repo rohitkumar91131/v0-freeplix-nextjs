@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { Trash2, LogIn, LogOut, Sparkles, Server } from 'lucide-react';
+import { ENABLE_AI_FEATURES } from '@/lib/features';
 
 export default function SettingsPage() {
   const { data: session } = useSession();
@@ -97,6 +98,7 @@ export default function SettingsPage() {
           </Card>
 
           {/* Recommendation Feed */}
+          {ENABLE_AI_FEATURES && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -164,6 +166,7 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+          )}
 
           {/* Storage Section */}
           <Card>

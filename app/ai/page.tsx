@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Header from '@/components/header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import { ENABLE_AI_FEATURES } from '@/lib/features';
 import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark } from 'lucide-react';
 import Image from 'next/image';
 
@@ -119,7 +121,22 @@ function MovieCardSkeleton() {
   );
 }
 
+function RedirectToHome() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace('/');
+  }, [router]);
+  return <div className="min-h-screen bg-background" />;
+}
+
 export default function AIPage() {
+  if (!ENABLE_AI_FEATURES) {
+    return <RedirectToHome />;
+  }
+  return <AIDiscoveryPage />;
+}
+
+function AIDiscoveryPage() {
   const {
     watchlist,
     isFavorite,

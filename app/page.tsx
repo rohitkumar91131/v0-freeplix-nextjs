@@ -7,17 +7,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SearchResults from '@/components/search-results';
 import AllMoviesSection from '@/components/all-movies-section';
 import AllShowsSection from '@/components/all-shows-section';
+import NewReleasesSection from '@/components/new-releases-section';
 import Header from '@/components/header';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { fetchSearch } from '@/lib/api';
+import { ENABLE_AI_FEATURES } from '@/lib/features';
 
-type MediaType = 'movies' | 'tv' | 'all-movies' | 'search';
+type MediaType = 'new' | 'movies' | 'tv' | 'all-movies' | 'search';
 
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<MediaType>('movies');
+  const [activeTab, setActiveTab] = useState<MediaType>('new');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>([]);
   const [loading, setLoading] = useState(false);
@@ -27,7 +29,10 @@ function HomeContent() {
   useEffect(() => {
     setHydrated(true);
     const tab = searchParams.get('tab') as MediaType | null;
-    if (tab && ['movies', 'tv', 'all-movies'].includes(tab)) {
+    const allowedTabs: MediaType[] = ENABLE_AI_FEATURES
+      ? ['new', 'movies', 'tv', 'all-movies']
+      : ['new', 'tv', 'all-movies'];
+    if (tab && allowedTabs.includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -80,11 +85,19 @@ function HomeContent() {
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as MediaType)}>
           <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
             <TabsTrigger
-              value="movies"
+              value="new"
               className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
-              ✦ For You
+              ✨ New
             </TabsTrigger>
+            {ENABLE_AI_FEATURES && (
+              <TabsTrigger
+                value="movies"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                ✦ For You
+              </TabsTrigger>
+            )}
             <TabsTrigger
               value="all-movies"
               className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
@@ -107,9 +120,15 @@ function HomeContent() {
             )}
           </TabsList>
 
-          <TabsContent value="movies">
-            <GroqRecommendations />
+          <TabsContent value="new">
+            <NewReleasesSection />
           </TabsContent>
+
+          {ENABLE_AI_FEATURES && (
+            <TabsContent value="movies">
+              <GroqRecommendations />
+            </TabsContent>
+          )}
 
           <TabsContent value="all-movies">
             <AllMoviesSection />

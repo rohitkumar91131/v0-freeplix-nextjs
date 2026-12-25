@@ -19,6 +19,7 @@ import { SkeletonDetail } from '@/components/skeletons';
 import { getWatchPosition } from '@/lib/cookies';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
+import { ENABLE_AI_FEATURES } from '@/lib/features';
 
 const DETAIL_AI_DISPLAY_COUNT = 10;
 const DETAIL_AI_REQUEST_COUNT = 12;
@@ -325,22 +326,24 @@ export default function DetailPage() {
                     Watch Trailer
                   </Button>
                 )}
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="gap-2"
-                  onClick={handleRecommendSimilarByAI}
-                  disabled={aiSimilarLoading}
-                  aria-busy={aiSimilarLoading}
-                >
-                  <Sparkles className="w-5 h-5" />
-                  {aiSimilarLoading ? (
-                    <span className="inline-flex items-center gap-1">
-                      <span className="shimmer-text">Getting AI picks</span>
-                      <span className="loading-dots shimmer-text" aria-hidden="true" />
-                    </span>
-                  ) : 'Recommend Similar by AI'}
-                </Button>
+                {ENABLE_AI_FEATURES && (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={handleRecommendSimilarByAI}
+                    disabled={aiSimilarLoading}
+                    aria-busy={aiSimilarLoading}
+                  >
+                    <Sparkles className="w-5 h-5" />
+                    {aiSimilarLoading ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="shimmer-text">Getting AI picks</span>
+                        <span className="loading-dots shimmer-text" aria-hidden="true" />
+                      </span>
+                    ) : 'Recommend Similar by AI'}
+                  </Button>
+                )}
               </div>
 
               <Card>
@@ -390,100 +393,102 @@ export default function DetailPage() {
                 </Card>
               )}
 
-              <div ref={aiRecommendationsRef}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      <Sparkles className="w-5 h-5" />
-                      Similar Recommendations by AI
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {aiSimilarError && (
-                      <p className="text-sm text-red-500 mb-4">{aiSimilarError}</p>
-                    )}
+              {ENABLE_AI_FEATURES && (
+                <div ref={aiRecommendationsRef}>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <Sparkles className="w-5 h-5" />
+                        Similar Recommendations by AI
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {aiSimilarError && (
+                        <p className="text-sm text-red-500 mb-4">{aiSimilarError}</p>
+                      )}
 
-                    {aiSimilarLoading && (
-                      <div className="space-y-3">
-                        <p className="text-sm text-muted-foreground">
-                          <span className="shimmer-text">Finding 10 similar recommendations</span>
-                          <span className="loading-dots shimmer-text" aria-hidden="true" />
-                        </p>
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                          {Array.from({ length: DETAIL_AI_DISPLAY_COUNT }).map((_, index) => (
-                            <div
-                              key={`ai-similar-shimmer-${index}`}
-                              className="rounded-lg overflow-hidden border bg-muted/20 animate-pulse"
-                            >
-                              <div className="aspect-[2/3] bg-gradient-to-br from-muted/60 via-muted/30 to-muted/60" />
-                              <div className="p-2 space-y-1.5">
-                                <div className="h-2.5 rounded bg-muted/60 w-11/12" />
-                                <div className="h-2.5 rounded bg-muted/60 w-3/4" />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
-                      <p className="text-sm text-muted-foreground">Tap “Recommend Similar by AI” to load 10 similar picks.</p>
-                    )}
-
-                    {!aiSimilarLoading && aiSimilarMovies.length > 0 && (
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                        {aiSimilarMovies.map((movie) => {
-                          const movieTitle = 'title' in movie ? movie.title : movie.name;
-                          const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
-                          const recommendationType = getRecommendationType(movie);
-                          const cardContent = (
-                            <>
-                              <div className="relative aspect-[2/3] bg-muted">
-                                {moviePoster ? (
-                                  <Image
-                                    src={moviePoster}
-                                    alt={movieTitle}
-                                    fill
-                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center">
-                                    No Image
-                                  </div>
-                                )}
-                              </div>
-                              <div className="p-2">
-                                <p className="text-xs font-medium line-clamp-2">{movieTitle}</p>
-                              </div>
-                            </>
-                          );
-
-                          if (movie.isFallback) {
-                            return (
+                      {aiSimilarLoading && (
+                        <div className="space-y-3">
+                          <p className="text-sm text-muted-foreground">
+                            <span className="shimmer-text">Finding 10 similar recommendations</span>
+                            <span className="loading-dots shimmer-text" aria-hidden="true" />
+                          </p>
+                          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                            {Array.from({ length: DETAIL_AI_DISPLAY_COUNT }).map((_, index) => (
                               <div
+                                key={`ai-similar-shimmer-${index}`}
+                                className="rounded-lg overflow-hidden border bg-muted/20 animate-pulse"
+                              >
+                                <div className="aspect-[2/3] bg-gradient-to-br from-muted/60 via-muted/30 to-muted/60" />
+                                <div className="p-2 space-y-1.5">
+                                  <div className="h-2.5 rounded bg-muted/60 w-11/12" />
+                                  <div className="h-2.5 rounded bg-muted/60 w-3/4" />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
+                        <p className="text-sm text-muted-foreground">Tap “Recommend Similar by AI” to load 10 similar picks.</p>
+                      )}
+
+                      {!aiSimilarLoading && aiSimilarMovies.length > 0 && (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                          {aiSimilarMovies.map((movie) => {
+                            const movieTitle = 'title' in movie ? movie.title : movie.name;
+                            const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
+                            const recommendationType = getRecommendationType(movie);
+                            const cardContent = (
+                              <>
+                                <div className="relative aspect-[2/3] bg-muted">
+                                  {moviePoster ? (
+                                    <Image
+                                      src={moviePoster}
+                                      alt={movieTitle}
+                                      fill
+                                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center">
+                                      No Image
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="p-2">
+                                  <p className="text-xs font-medium line-clamp-2">{movieTitle}</p>
+                                </div>
+                              </>
+                            );
+
+                            if (movie.isFallback) {
+                              return (
+                                <div
+                                  key={`ai-similar-${movie.id}`}
+                                  className="group rounded-lg overflow-hidden border bg-muted/20"
+                                >
+                                  {cardContent}
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <Link
                                 key={`ai-similar-${movie.id}`}
-                                className="group rounded-lg overflow-hidden border bg-muted/20"
+                                href={`/detail/${recommendationType}/${movie.id}`}
+                                className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
                               >
                                 {cardContent}
-                              </div>
+                              </Link>
                             );
-                          }
-
-                          return (
-                            <Link
-                              key={`ai-similar-${movie.id}`}
-                              href={`/detail/${recommendationType}/${movie.id}`}
-                              className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
-                            >
-                              {cardContent}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
+                          })}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
             </div>
           </div>
         </div>

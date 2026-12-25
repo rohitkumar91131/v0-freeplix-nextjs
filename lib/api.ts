@@ -66,6 +66,15 @@ export async function fetchSearch(query: string, type: 'all' | 'movie' | 'tv' = 
   return res.json() as Promise<{ movies: any[]; tvShows: any[] }>;
 }
 
+export type NewReleaseCategory = 'all' | 'movies' | 'shows' | 'upcoming';
+
+export async function fetchNewReleases(category: NewReleaseCategory = 'all', page = 1) {
+  const params = new URLSearchParams({ category, page: String(page) });
+  const res = await fetch(`/api/tmdb/new?${params}`);
+  if (!res.ok) throw new Error('Failed to fetch new releases');
+  return res.json() as Promise<{ results: any[]; page: number; hasMore: boolean }>;
+}
+
 // ── User data ──────────────────────────────────────────────────────────────
 
 export async function apiFavorite(action: 'add' | 'remove', item: any) {
