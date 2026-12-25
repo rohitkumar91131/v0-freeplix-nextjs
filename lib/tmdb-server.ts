@@ -4,7 +4,7 @@
  * All feed helpers fetch from TMDB first, then test and filter out
  * movies/shows the user has already watched right on the server.
  */
-import { TMDBClient, TMDBMovie, TMDBTVShow } from './tmdb';
+import { TMDBClient, TMDBMovie, TMDBTVShow, TMDBPerson } from './tmdb';
 
 export type NewCategory = 'all' | 'movies' | 'shows' | 'upcoming';
 
@@ -294,6 +294,17 @@ export async function safeGetServerMediaDetails(
       : await client.getTVShowDetails(id);
   } catch (err) {
     console.error(`[SSR] Failed to fetch ${type} ${id}:`, err);
+    return null;
+  }
+}
+
+export async function safeGetServerPersonDetails(id: number): Promise<TMDBPerson | null> {
+  if (!Number.isFinite(id) || id <= 0) return null;
+  try {
+    const client = getServerTMDBClient();
+    return await client.getPersonDetails(id);
+  } catch (err) {
+    console.error(`[SSR] Failed to fetch person ${id}:`, err);
     return null;
   }
 }

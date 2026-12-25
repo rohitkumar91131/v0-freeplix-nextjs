@@ -17,6 +17,7 @@ import { getWatchPosition } from '@/lib/cookies';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
+import LazyPosterImage from '@/components/lazy-poster-image';
 
 const DETAIL_AI_DISPLAY_COUNT = 10;
 const DETAIL_AI_REQUEST_COUNT = 12;
@@ -377,21 +378,31 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     <CardTitle className="text-lg">Cast</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                      {item.credits.cast.slice(0, 8).map((actor) => (
-                        <div key={actor.id} className="text-center">
-                          {actor.profile_path && (
-                            <Image
-                              src={getTMDBImageUrl(actor.profile_path, 'w342') || ''}
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                      {item.credits.cast.slice(0, 12).map((actor) => (
+                        <Link
+                          key={actor.id}
+                          href={`/person/${actor.id}`}
+                          className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 hover:bg-white/[0.06] transition-all duration-200 hover:-translate-y-1 text-center media-card-contain"
+                        >
+                          <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
+                            <LazyPosterImage
+                              posterPath={actor.profile_path}
                               alt={actor.name}
-                              width={150}
-                              height={225}
-                              className="rounded-lg w-full h-auto mb-2"
+                              className="md:group-hover:scale-105 transition-transform duration-300"
                             />
-                          )}
-                          <p className="font-semibold text-sm line-clamp-1">{actor.name}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-1">{actor.character}</p>
-                        </div>
+                          </div>
+                          <div className="p-2.5">
+                            <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400 transition-colors">
+                              {actor.name}
+                            </p>
+                            {actor.character && (
+                              <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                                {actor.character}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
                       ))}
                     </div>
                   </CardContent>

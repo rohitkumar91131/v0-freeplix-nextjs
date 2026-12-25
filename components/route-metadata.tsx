@@ -49,6 +49,10 @@ function resolveRouteMetadata(pathname: string) {
     return { title: 'Show Details', emoji: '📺' };
   }
 
+  if (pathname.startsWith('/person')) {
+    return { title: 'Actor Details', emoji: '🎭' };
+  }
+
   if (pathname.startsWith('/player/movie')) {
     return { title: 'Movie Player', emoji: '▶️' };
   }

@@ -222,11 +222,82 @@ class TMDBClient {
     return response.data;
   }
 
+  async getPersonDetails(personId: number) {
+    const response = await this.client.get<TMDBPerson>(`/person/${personId}`, {
+      params: { append_to_response: 'combined_credits,external_ids,images' },
+    });
+    return response.data;
+  }
+
   getImageUrl(path: string | null, size: 'w500' | 'w342' | 'original' = 'w500') {
     if (!path) return null;
     return `${TMDB_IMAGE_BASE}/${size}${path}`;
   }
 }
 
+interface TMDBPersonCredit {
+  id: number;
+  media_type: 'movie' | 'tv';
+  title?: string;
+  name?: string;
+  poster_path: string | null;
+  backdrop_path?: string | null;
+  overview: string;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+  vote_count?: number;
+  popularity?: number;
+  character?: string;
+  job?: string;
+  department?: string;
+  episode_count?: number;
+  credit_id?: string;
+}
+
+interface TMDBPersonExternalIds {
+  imdb_id?: string | null;
+  instagram_id?: string | null;
+  twitter_id?: string | null;
+  facebook_id?: string | null;
+  wikidata_id?: string | null;
+}
+
+interface TMDBPersonImage {
+  file_path: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+}
+
+interface TMDBPerson {
+  id: number;
+  name: string;
+  biography: string;
+  birthday: string | null;
+  deathday: string | null;
+  place_of_birth: string | null;
+  known_for_department: string | null;
+  profile_path: string | null;
+  popularity: number;
+  also_known_as?: string[];
+  homepage?: string | null;
+  external_ids?: TMDBPersonExternalIds;
+  images?: {
+    profiles: TMDBPersonImage[];
+  };
+  combined_credits?: {
+    cast: TMDBPersonCredit[];
+    crew: TMDBPersonCredit[];
+  };
+}
+
 export { TMDBClient };
-export type { TMDBMovie, TMDBTVShow };
+export type {
+  TMDBMovie,
+  TMDBTVShow,
+  TMDBPerson,
+  TMDBPersonCredit,
+  TMDBPersonExternalIds,
+  TMDBPersonImage,
+};
