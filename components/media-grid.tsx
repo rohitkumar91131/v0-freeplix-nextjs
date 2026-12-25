@@ -98,7 +98,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
         {displayedItems.map((item) => {
         const title = 'title' in item ? item.title : item.name;
         const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');

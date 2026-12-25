@@ -1,68 +1,51 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
-import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { SkeletonPlayer } from '@/components/skeletons';
-import { setWatchPosition } from '@/lib/cookies';
-import { fetchMovieDetails, fetchTVShowDetails } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { safeGetServerMediaDetails } from '@/lib/tmdb-server';
+import PlayerPositionTracker from '@/components/player-position-tracker';
 
-export default function PlayerPage() {
-  const params = useParams() as { type: 'movie' | 'tv'; id: string };
-  const searchParams = useSearchParams();
-  const [item, setItem] = useState<TMDBMovie | TMDBTVShow | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+export const dynamic = 'force-dynamic';
 
-  const season = searchParams.get('season');
-  const episode = searchParams.get('episode');
+interface PlayerPageProps {
+  params: Promise<{ type: string; id: string }>;
+  searchParams: Promise<{ season?: string; episode?: string }>;
+}
 
-  // Save watch position when component loads
-  useEffect(() => {
-    if (season && episode && params?.type === 'tv') {
-      setWatchPosition(parseInt(params.id), {
-        season: parseInt(season),
-        episode: parseInt(episode),
-      });
-    }
-  }, [season, episode, params?.id, params?.type]);
-
-  useEffect(() => {
-    const loadDetails = async () => {
-      try {
-        setLoading(true);
-        const data =
-          params.type === 'movie'
-            ? await fetchMovieDetails(parseInt(params.id))
-            : await fetchTVShowDetails(parseInt(params.id));
-
-        setItem(data);
-        setError('');
-      } catch (err: any) {
-        console.error('[v0] Player error:', err.message);
-        setError('Failed to load video. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadDetails();
-  }, [params?.id, params?.type]);
-
-  if (loading) {
-    return <SkeletonPlayer />;
+export async function generateMetadata({ params, searchParams }: PlayerPageProps): Promise<Metadata> {
+  const { type, id } = await params;
+  const { season, episode } = await searchParams;
+  if (type !== 'movie' && type !== 'tv') {
+    return { title: 'Player — FreePlix' };
   }
 
-  if (error || !item) {
+  const item = await safeGetServerMediaDetails(type, Number(id));
+  if (!item) {
+    return { title: 'Player — FreePlix' };
+  }
+
+  const title = 'title' in item ? item.title : item.name;
+  const suffix = type === 'tv' && season && episode ? ` (S${season}E${episode})` : '';
+  return {
+    title: `Watch ${title}${suffix} — FreePlix`,
+    description: item.overview || `Watch ${title} on FreePlix.`,
+  };
+}
+
+export default async function PlayerPage({ params, searchParams }: PlayerPageProps) {
+  const { type, id } = await params;
+  const { season, episode } = await searchParams;
+  const isValidType = type === 'movie' || type === 'tv';
+  const numericId = Number(id);
+  const item = isValidType ? await safeGetServerMediaDetails(type, numericId) : null;
+
+  if (!isValidType || !item) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-500 text-lg mb-4">{error || 'Video not found'}</p>
+          <p className="text-red-500 text-lg mb-4">Video not found</p>
           <Button asChild variant="outline">
-            <Link href={`/detail/${params.type}/${params.id}`}>Back to Details</Link>
+            <Link href={isValidType ? `/detail/${type}/${id}` : '/'}>Back to Details</Link>
           </Button>
         </div>
       </div>
@@ -71,32 +54,23 @@ export default function PlayerPage() {
 
   const title = 'title' in item ? item.title : item.name;
   const displayTitle =
-    params.type === 'tv' && season && episode
+    type === 'tv' && season && episode
       ? `${title} - Season ${season} Episode ${episode}`
       : title;
 
-  // Build Vidking Player URL
-  let playerUrl = '';
-  if (params.type === 'movie') {
-    playerUrl = `https://www.vidking.net/embed/movie/${params.id}?autoPlay=true&episodeSelector=true`;
-  } else {
-    // TV show with season and episode
-    const seasonNum = season || '1';
-    const episodeNum = episode || '1';
-    playerUrl = `https://www.vidking.net/embed/tv/${params.id}/${seasonNum}/${episodeNum}?autoPlay=true&episodeSelector=true&nextEpisode=true`;
-  }
+  const playerUrl =
+    type === 'movie'
+      ? `https://www.vidking.net/embed/movie/${id}?autoPlay=true&episodeSelector=true`
+      : `https://www.vidking.net/embed/tv/${id}/${season || '1'}/${episode || '1'}?autoPlay=true&episodeSelector=true&nextEpisode=true`;
 
   return (
     <div className="min-h-screen bg-black flex flex-col">
+      <PlayerPositionTracker id={numericId} type={type} season={season} episode={episode} />
+
       {/* Player Header - Top Bar */}
       <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-gray-800">
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="gap-2 text-white hover:bg-white/20"
-        >
-          <Link href={`/detail/${params.type}/${params.id}`}>
+        <Button asChild variant="ghost" size="sm" className="gap-2 text-white hover:bg-white/20">
+          <Link href={`/detail/${type}/${id}`}>
             <ArrowLeft className="w-4 h-4" />
             Back
           </Link>
@@ -134,13 +108,13 @@ export default function PlayerPage() {
                 <p className="text-gray-400 text-sm">Rating</p>
                 <p className="text-white font-semibold">★ {item.vote_average.toFixed(1)}/10</p>
               </div>
-              {params.type === 'movie' && 'runtime' in item && item.runtime && (
+              {type === 'movie' && 'runtime' in item && item.runtime && (
                 <div>
                   <p className="text-gray-400 text-sm">Duration</p>
                   <p className="text-white font-semibold">{item.runtime} min</p>
                 </div>
               )}
-              {params.type === 'tv' && 'number_of_seasons' in item && (
+              {type === 'tv' && 'number_of_seasons' in item && (
                 <div>
                   <p className="text-gray-400 text-sm">Seasons</p>
                   <p className="text-white font-semibold">{item.number_of_seasons}</p>

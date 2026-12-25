@@ -1,0 +1,180 @@
+'use client';
+
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import type { NewReleaseItem } from '@/lib/tmdb-server';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import SearchResults from '@/components/search-results';
+import AllMoviesSection from '@/components/all-movies-section';
+import AllShowsSection from '@/components/all-shows-section';
+import NewReleasesSection from '@/components/new-releases-section';
+import Header from '@/components/header';
+import { SkeletonGrid } from '@/components/skeletons';
+import { GroqRecommendations } from '@/components/groq-recommendations';
+import { fetchSearch } from '@/lib/api';
+import { ENABLE_AI_FEATURES } from '@/lib/features';
+
+export type HomeTab = 'new' | 'movies' | 'tv' | 'all-movies' | 'search';
+
+interface HomeClientProps {
+  initialTab: HomeTab;
+  initialQuery: string;
+  initialSearchResults: (TMDBMovie | TMDBTVShow)[];
+  initialNewReleases: NewReleaseItem[];
+  initialNewHasMore: boolean;
+  initialMovies: TMDBMovie[];
+  initialShows: TMDBTVShow[];
+}
+
+export default function HomeClient({
+  initialTab,
+  initialQuery,
+  initialSearchResults,
+  initialNewReleases,
+  initialNewHasMore,
+  initialMovies,
+  initialShows,
+}: HomeClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<HomeTab>(initialTab);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>(initialSearchResults);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const lastFetchedQueryRef = useRef(initialQuery);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab') as HomeTab | null;
+    const allowedTabs: HomeTab[] = ENABLE_AI_FEATURES
+      ? ['new', 'movies', 'tv', 'all-movies']
+      : ['new', 'tv', 'all-movies'];
+    if (tab && allowedTabs.includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
+  // Re-run search only when URL ?q param changes after SSR
+  useEffect(() => {
+    const q = searchParams.get('q') || '';
+    setSearchQuery(q);
+
+    if (!q.trim()) return;
+    if (q === lastFetchedQueryRef.current) {
+      setActiveTab('search');
+      return;
+    }
+
+    lastFetchedQueryRef.current = q;
+
+    const runSearch = async () => {
+      try {
+        setLoading(true);
+        setActiveTab('search');
+        const results = await fetchSearch(q, 'all');
+        const combined = [...results.movies, ...results.tvShows];
+        setSearchResults(combined);
+        setError('');
+      } catch {
+        setError('Search failed. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    runSearch();
+  }, [searchParams]);
+
+  const handleSearch = useCallback(
+    (query: string) => {
+      router.push(`/?q=${encodeURIComponent(query)}`);
+    },
+    [router]
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header onSearch={handleSearch} />
+
+      <main className="container mx-auto px-4 py-8">
+        {error && (
+          <div className="rounded-2xl bg-red-500/10 border border-red-500/20 px-5 py-4 text-red-400 mb-6 text-sm">
+            {error}
+          </div>
+        )}
+
+        {/* ── Apple-style segmented tabs ──────────────────── */}
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as HomeTab)}>
+          <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
+            <TabsTrigger
+              value="new"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              ✨ New
+            </TabsTrigger>
+            {ENABLE_AI_FEATURES && (
+              <TabsTrigger
+                value="movies"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                ✦ For You
+              </TabsTrigger>
+            )}
+            <TabsTrigger
+              value="all-movies"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              🎬 Movies
+            </TabsTrigger>
+            <TabsTrigger
+              value="tv"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+            >
+              📺 Shows
+            </TabsTrigger>
+            {searchQuery && (
+              <TabsTrigger
+                value="search"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                🔍 Results
+              </TabsTrigger>
+            )}
+          </TabsList>
+
+          <TabsContent value="new">
+            <NewReleasesSection
+              initialItems={initialNewReleases}
+              initialHasMore={initialNewHasMore}
+            />
+          </TabsContent>
+
+          {ENABLE_AI_FEATURES && (
+            <TabsContent value="movies">
+              <GroqRecommendations />
+            </TabsContent>
+          )}
+
+          <TabsContent value="all-movies">
+            <AllMoviesSection initialMovies={initialMovies} />
+          </TabsContent>
+
+          <TabsContent value="tv">
+            <AllShowsSection initialShows={initialShows} />
+          </TabsContent>
+
+          {searchQuery && (
+            <TabsContent value="search">
+              {loading && activeTab === 'search' ? (
+                <SkeletonGrid count={12} />
+              ) : (
+                <SearchResults results={searchResults} />
+              )}
+            </TabsContent>
+          )}
+        </Tabs>
+      </main>
+    </div>
+  );
+}

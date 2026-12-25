@@ -1,89 +1,16 @@
-'use client';
+import WatchlistClient from '@/components/watchlist-client';
+import { getServerUserCollection, type ServerWatchlistItem } from '@/lib/user-data-server';
 
-import { useBackendActions } from '@/lib/hooks/useBackendActions';
-import Header from '@/components/header';
-import Link from 'next/link';
-import Image from 'next/image';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Bookmark, Trash2 } from 'lucide-react';
-import { getTMDBImageUrl } from '@/lib/tmdb-image';
+export const dynamic = 'force-dynamic';
 
-export default function WatchlistPage() {
-  const { watchlist, removeFromWatchlist } = useBackendActions();
+export const metadata = {
+  title: 'Watchlist — FreePlix',
+};
 
-  if (watchlist.length === 0) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Header />
-        <main className="container mx-auto px-4 py-8">
-          <h1 className="text-3xl font-bold mb-8">Watchlist</h1>
-          <div className="text-center py-12">
-            <Bookmark className="w-12 h-12 text-gray-400 mx-auto mb-4 opacity-50" />
-            <p className="text-muted-foreground text-lg">No items in watchlist</p>
-            <p className="text-sm text-muted-foreground mt-2">Add movies and TV shows to watch later</p>
-            <Button asChild className="mt-6">
-              <Link href="/">Browse Content</Link>
-            </Button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-8">Watchlist ({watchlist.length})</h1>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {watchlist.map((item) => {
-            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
-
-            return (
-              <div key={`${item.type}-${item.id}`} className="group">
-                  <Card className="relative overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full flex flex-col">
-                    <Link href={`/detail/${item.type}/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${item.title}`} />
-                    <div className="relative aspect-[2/3] overflow-hidden bg-muted">
-                      {imageUrl ? (
-                        <Image
-                          src={imageUrl}
-                          alt={item.title}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                          No Image
-                        </div>
-                      )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 right-2 bg-black/50 hover:bg-red-600 z-20"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          removeFromWatchlist(item.id, item.type);
-                        }}
-                      >
-                        <Trash2 className="w-5 h-5 text-white" />
-                      </Button>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col gap-2">
-                      <h3 className="font-semibold line-clamp-2">{item.title}</h3>
-                      <div className="flex items-center justify-between mt-auto">
-                        <span className="text-xs bg-muted px-2 py-1 rounded">
-                          {item.type === 'movie' ? 'Movie' : 'TV Show'}
-                        </span>
-                      </div>
-                    </div>
-                  </Card>
-              </div>
-            );
-          })}
-        </div>
-      </main>
-    </div>
+export default async function WatchlistPage() {
+  const { authenticated, items } = await getServerUserCollection<ServerWatchlistItem>(
+    'watchlist',
+    { addedAt: -1 }
   );
+  return <WatchlistClient initialItems={items} authenticated={authenticated} />;
 }

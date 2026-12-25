@@ -1,8 +1,12 @@
 import type { Metadata } from 'next'
+import { getServerSession } from 'next-auth'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import AppProviders from '@/components/app-providers'
 import RouteMetadata from '@/components/route-metadata'
+import { authOptions } from '@/lib/auth'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'FreePlix',
@@ -26,11 +30,18 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  let session = null
+  try {
+    session = await getServerSession(authOptions)
+  } catch {
+    session = null
+  }
+
   return (
     <html lang="en" className="dark">
       <head>
@@ -43,7 +54,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders session={session}>{children}</AppProviders>
         <RouteMetadata />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

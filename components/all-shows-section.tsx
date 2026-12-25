@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { TMDBTVShow } from '@/lib/tmdb';
-import { useAppStore } from '@/lib/store';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchPopularTVShows } from '@/lib/api';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
@@ -12,23 +11,45 @@ import { Button } from '@/components/ui/button';
 import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
 
-const WATCHED_BUTTON_OFFSET_CLASS = 'left-14';
+interface AllShowsSectionProps {
+  initialShows?: TMDBTVShow[];
+}
 
-export default function AllShowsSection() {
-  const { isFavorite } = useAppStore();
-  const { addFavorite, removeFavorite, addToAlreadyWatched, removeFromAlreadyWatched, isAlreadyWatched, addToWatchlist, removeFromWatchlist, isInWatchlist } = useBackendActions();
+export default function AllShowsSection({ initialShows = [] }: AllShowsSectionProps) {
+  const {
+    favorites,
+    alreadyWatched,
+    watchlist,
+    addFavorite,
+    removeFavorite,
+    addToAlreadyWatched,
+    removeFromAlreadyWatched,
+    addToWatchlist,
+    removeFromWatchlist,
+  } = useBackendActions();
 
-  const [shows, setShows] = useState<TMDBTVShow[]>([]);
+  const hasInitialData = initialShows.length > 0;
+  const [shows, setShows] = useState<TMDBTVShow[]>(initialShows);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
-  const [watchedIds, setWatchedIds] = useState<Set<number>>(new Set());
-  const [watchlistIds, setWatchlistIds] = useState<Set<number>>(new Set());
+  const [initialLoading, setInitialLoading] = useState(!hasInitialData);
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
   const pageRef = useRef(1);
+
+  const favoriteIds = useMemo(
+    () => new Set(favorites.filter((f) => f.type === 'tv').map((f) => f.id)),
+    [favorites]
+  );
+  const watchedIds = useMemo(
+    () => new Set(alreadyWatched.filter((w) => w.type === 'tv').map((w) => w.id)),
+    [alreadyWatched]
+  );
+  const watchlistIds = useMemo(
+    () => new Set(watchlist.filter((w) => w.type === 'tv').map((w) => w.id)),
+    [watchlist]
+  );
 
   const fetchShows = useCallback(async (pageNum: number) => {
     if (isFetching.current) return;
@@ -43,27 +64,6 @@ export default function AllShowsSection() {
           const existingIds = new Set(prev.map((s) => s.id));
           return [...prev, ...results.filter((s: TMDBTVShow) => !existingIds.has(s.id))];
         });
-        setFavoriteIds((prev) => {
-          const updated = new Set(prev);
-          results.forEach((s: TMDBTVShow) => {
-            if (isFavorite(s.id, 'tv')) updated.add(s.id);
-          });
-          return updated;
-        });
-        setWatchedIds((prev) => {
-          const updated = new Set(prev);
-          results.forEach((s: TMDBTVShow) => {
-            if (isAlreadyWatched(s.id, 'tv')) updated.add(s.id);
-          });
-          return updated;
-        });
-        setWatchlistIds((prev) => {
-          const updated = new Set(prev);
-          results.forEach((s: TMDBTVShow) => {
-            if (isInWatchlist(s.id, 'tv')) updated.add(s.id);
-          });
-          return updated;
-        });
       }
     } catch (err) {
       console.error('[AllShowsSection] Failed to fetch shows:', err);
@@ -72,10 +72,12 @@ export default function AllShowsSection() {
       setInitialLoading(false);
       isFetching.current = false;
     }
-  }, [isFavorite, isAlreadyWatched, isInWatchlist]);
+  }, []);
 
   useEffect(() => {
-    fetchShows(1);
+    if (!hasInitialData) {
+      fetchShows(1);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -95,48 +97,39 @@ export default function AllShowsSection() {
   }, [hasMore, fetchShows]);
 
   const handleFavoriteClick = (item: TMDBTVShow) => {
-    const isCurrentlyFavorite = favoriteIds.has(item.id);
-    if (isCurrentlyFavorite) {
+    if (favoriteIds.has(item.id)) {
       removeFavorite(item.id, 'tv');
-      setFavoriteIds((prev) => { const next = new Set(prev); next.delete(item.id); return next; });
     } else {
       addFavorite({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date: item.first_air_date });
-      setFavoriteIds((prev) => new Set([...prev, item.id]));
     }
   };
 
   const handleWatchedClick = (e: React.MouseEvent, item: TMDBTVShow) => {
     e.preventDefault();
     e.stopPropagation();
-    const isWatched = watchedIds.has(item.id);
-    if (isWatched) {
+    if (watchedIds.has(item.id)) {
       removeFromAlreadyWatched(item.id, 'tv');
-      setWatchedIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
     } else {
       addToAlreadyWatched({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, addedAt: Date.now() });
-      setWatchedIds((prev) => new Set([...prev, item.id]));
     }
   };
 
   const handleWatchlistClick = (e: React.MouseEvent, item: TMDBTVShow) => {
     e.preventDefault();
     e.stopPropagation();
-    const inWatchlist = watchlistIds.has(item.id);
-    if (inWatchlist) {
+    if (watchlistIds.has(item.id)) {
       removeFromWatchlist(item.id, 'tv');
-      setWatchlistIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
     } else {
       addToWatchlist({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, addedAt: Date.now() });
-      setWatchlistIds((prev) => new Set([...prev, item.id]));
     }
   };
 
   return (
     <>
       {initialLoading ? (
-        <SkeletonGrid count={12} columns={4} />
+        <SkeletonGrid count={12} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
           {shows.map((item) => {
             const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const isFav = favoriteIds.has(item.id);
@@ -145,7 +138,7 @@ export default function AllShowsSection() {
               const year = item.first_air_date?.slice(0, 4);
               return (
                 <div key={`tv-${item.id}`} className="group h-full">
-                  <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600">
+                  <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600 flex flex-col">
                     <Link href={`/detail/tv/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${item.name}`} />
                     <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
                       {imageUrl ? (
@@ -155,47 +148,47 @@ export default function AllShowsSection() {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                        <div className="bg-white/30 backdrop-blur-sm p-4 rounded-full hover:bg-white/50 transition-all">
-                          <svg className="w-8 h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                        <div className="bg-white/30 backdrop-blur-sm p-3 sm:p-4 rounded-full hover:bg-white/50 transition-all">
+                          <svg className="w-6 h-6 sm:w-8 sm:h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                         </div>
                       </div>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 right-3 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
+                        className="absolute top-2 right-2 sm:top-3 sm:right-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                         onClick={(e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
                       >
-                        <Heart className="w-5 h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
+                        <Heart className="w-4 h-4 sm:w-5 sm:h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
                       </Button>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-3 left-3 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
+                        className="absolute top-2 left-2 sm:top-3 sm:left-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                         onClick={(e: React.MouseEvent) => handleWatchlistClick(e, item)}
                         title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
                       >
-                        <Bookmark className="w-5 h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
+                        <Bookmark className="w-4 h-4 sm:w-5 sm:h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
                       </Button>
                       {/* Watched Button */}
                       <Button
                         size="icon"
                         variant="ghost"
-                        className={`absolute top-3 ${WATCHED_BUTTON_OFFSET_CLASS} bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20`}
+                        className="absolute top-2 left-11 sm:top-3 sm:left-14 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
                         onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
                         title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
                       >
-                        <CheckCircle className="w-5 h-5" fill={isWatched ? 'currentColor' : 'none'} color={isWatched ? '#22c55e' : 'white'} />
+                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" fill={isWatched ? 'currentColor' : 'none'} color={isWatched ? '#22c55e' : 'white'} />
                       </Button>
-                      <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1">
+                      <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 backdrop-blur-sm px-2 py-0.5 sm:py-1 rounded-lg flex items-center gap-1">
                         <span className="text-xs font-bold text-yellow-400">★</span>
                         <span className="text-xs font-semibold text-white">{item.vote_average.toFixed(1)}</span>
                       </div>
                     </div>
-                    <div className="p-4 flex-1 flex flex-col gap-3 bg-gradient-to-b from-black/40 to-black/80">
-                      <h3 className="font-bold text-sm leading-tight text-white line-clamp-2 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">{item.name}</h3>
+                    <div className="p-3 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-3 bg-gradient-to-b from-black/40 to-black/80">
+                      <h3 className="font-bold text-xs sm:text-sm leading-tight text-white line-clamp-2 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">{item.name}</h3>
                       <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-600/30">
-                        <span className="text-xs text-gray-400 font-medium">{year}</span>
-                        <span className="text-xs px-2 py-1 bg-purple-600/40 text-purple-300 rounded-full font-semibold">Series</span>
+                        <span className="text-[11px] sm:text-xs text-gray-400 font-medium">{year}</span>
+                        <span className="text-[10px] sm:text-xs px-2 py-0.5 sm:py-1 bg-purple-600/40 text-purple-300 rounded-full font-semibold">Series</span>
                       </div>
                     </div>
                   </div>

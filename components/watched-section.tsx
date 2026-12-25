@@ -1,6 +1,8 @@
 'use client';
 
-import { useAppStore } from '@/lib/store';
+import { useEffect, useState } from 'react';
+import { useBackendActions } from '@/lib/hooks/useBackendActions';
+import type { ServerAlreadyWatchedItem } from '@/lib/user-data-server';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -8,16 +10,35 @@ import { CheckCircle, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
-export default function WatchedSection() {
-  const { alreadyWatched, removeFromAlreadyWatched } = useAppStore();
+interface WatchedSectionProps {
+  initialItems?: ServerAlreadyWatchedItem[];
+  authenticated?: boolean;
+}
 
-  if (alreadyWatched.length === 0) {
+export default function WatchedSection({
+  initialItems = [],
+  authenticated = false,
+}: WatchedSectionProps) {
+  const { alreadyWatched, removeFromAlreadyWatched } = useBackendActions();
+  const [hydrated, setHydrated] = useState(false);
+  const [removedKeys, setRemovedKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  const displayedItems =
+    !hydrated || (authenticated && alreadyWatched.length === 0 && initialItems.length > 0)
+      ? initialItems.filter((item) => !removedKeys.has(`${item.type}-${item.id}`))
+      : alreadyWatched;
+
+  if (displayedItems.length === 0) {
     return (
       <div className="text-center py-12 text-gray-400">
         <CheckCircle className="w-10 h-10 mx-auto mb-3 opacity-40" />
         <p className="text-lg font-medium mb-1">No watched movies yet</p>
         <p className="text-sm text-gray-500">
-          Mark movies and shows as watched from their detail page. Your "Already Watched" list helps us give you better recommendations.
+          Mark movies and shows as watched from their detail page to keep track of what you&apos;ve seen.
         </p>
       </div>
     );
@@ -28,15 +49,12 @@ export default function WatchedSection() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-white">Already Watched</h2>
-          <p className="text-sm text-gray-400 mt-1">
-            Based on these, we&apos;ll recommend similar titles for you
-          </p>
         </div>
-        <span className="text-sm text-gray-500">{alreadyWatched.length} title{alreadyWatched.length !== 1 ? 's' : ''}</span>
+        <span className="text-sm text-gray-500">{displayedItems.length} title{displayedItems.length !== 1 ? 's' : ''}</span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {alreadyWatched.map((item) => {
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
+        {displayedItems.map((item) => {
           const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
           const timeAgo = (() => {
             try {
@@ -84,6 +102,8 @@ export default function WatchedSection() {
                 className="absolute top-2 right-2 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full w-7 h-7 transition-all duration-200 z-10"
                 onClick={(e) => {
                   e.preventDefault();
+                  e.stopPropagation();
+                  setRemovedKeys((prev) => new Set(prev).add(`${item.type}-${item.id}`));
                   removeFromAlreadyWatched(item.id, item.type);
                 }}
               >
