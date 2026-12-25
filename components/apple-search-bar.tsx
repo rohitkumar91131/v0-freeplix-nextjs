@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Search, X, Film, Tv, History, Trash2, User } from '@/components/icons';
+import { Search, X, Film, Tv, History, Trash2, User, Star } from '@/components/icons';
 import type { TMDBMovie, TMDBTVShow, TMDBPersonSummary } from '@/lib/tmdb';
 import Image from 'next/image';
 import gsap from 'gsap';
@@ -50,7 +50,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
     const [suggestionsError, setSuggestionsError] = useState(false);
 
     const inputRef = useRef<HTMLInputElement>(null);
-    const formRef = useRef<HTMLFormElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
     const searchIconBtnRef = useRef<HTMLButtonElement>(null);
     const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
     const timelineRef = useRef<gsap.core.Timeline | null>(null);
@@ -68,9 +68,9 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       timelineRef.current?.kill();
 
       const tl = gsap.timeline({
-        defaults: { ease: 'power4.inOut' },
+        defaults: { ease: 'power3.out' },
         onComplete: () => {
-          inputRef.current?.focus();
+          inputRef.current?.focus({ preventScroll: true });
         },
       });
       timelineRef.current = tl;
@@ -80,27 +80,30 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       if (logoRef?.current) fadeTargets.push(logoRef.current);
       if (navLinksRef?.current) fadeTargets.push(navLinksRef.current);
       if (fadeTargets.length) {
-        tl.to(fadeTargets, { opacity: 0, y: -6, duration: 0.22, stagger: 0.04 });
+        tl.to(fadeTargets, { opacity: 0, y: -6, duration: 0.2, stagger: 0.03 });
       }
 
-      // Seq 2 (overlap): search icon fades out, form fades/expands in
-      tl.to(searchIconBtnRef.current, { opacity: 0, scale: 0.8, duration: 0.18 }, '-=0.1');
-      // The form is rendered only when isOpen=true; we animate it in next tick via useEffect
+      // Seq 2 (overlap): search icon fades out
+      if (searchIconBtnRef.current) {
+        tl.to(searchIconBtnRef.current, { opacity: 0, scale: 0.85, duration: 0.16 }, '-=0.12');
+      }
 
       // Seq 3 (overlap): fade in blur overlay
       if (overlayRef?.current) {
         gsap.set(overlayRef.current, { display: 'block', opacity: 0 });
-        tl.to(overlayRef.current, { opacity: 1, duration: 0.28 }, '-=0.15');
+        tl.to(overlayRef.current, { opacity: 1, duration: 0.24 }, '-=0.14');
       }
     }, [logoRef, navLinksRef, overlayRef, onOpenChange]);
 
-    // Animate the form in after it mounts
+    // Animate the expanded search panel in and focus the input immediately on mount
     useEffect(() => {
-      if (isOpen && formRef.current) {
+      if (!isOpen) return;
+      inputRef.current?.focus({ preventScroll: true });
+      if (panelRef.current) {
         gsap.fromTo(
-          formRef.current,
-          { opacity: 0, scaleX: 0.85, transformOrigin: 'right center' },
-          { opacity: 1, scaleX: 1, duration: 0.32, ease: 'power4.inOut' }
+          panelRef.current,
+          { opacity: 0, y: -6, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out', clearProps: 'transform' }
         );
       }
     }, [isOpen]);
@@ -113,38 +116,39 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
       timelineRef.current?.kill();
 
       const tl = gsap.timeline({
-        defaults: { ease: 'power4.inOut' },
+        defaults: { ease: 'power3.inOut' },
         onComplete: () => {
           isOpenRef.current = false;
           setIsOpen(false);
           setQuery('');
           setSuggestions([]);
           setSuggestionsError(false);
-          // restore logo/nav visibility instantly (GSAP cleaned up)
-          if (logoRef?.current) gsap.set(logoRef.current, { opacity: 1, y: 0 });
-          if (navLinksRef?.current) gsap.set(navLinksRef.current, { opacity: 1, y: 0 });
-          if (searchIconBtnRef.current) gsap.set(searchIconBtnRef.current, { opacity: 1, scale: 1 });
+          // restore logo/nav visibility cleanly (clear GSAP inline styles)
+          if (logoRef?.current) gsap.set(logoRef.current, { clearProps: 'transform,opacity' });
+          if (navLinksRef?.current) gsap.set(navLinksRef.current, { clearProps: 'transform,opacity' });
+          if (searchIconBtnRef.current) gsap.set(searchIconBtnRef.current, { clearProps: 'transform,opacity' });
           if (overlayRef?.current) gsap.set(overlayRef.current, { display: 'none', opacity: 0 });
         },
       });
       timelineRef.current = tl;
 
-      // Shrink the form first
-      if (formRef.current) {
-        tl.to(formRef.current, { opacity: 0, scaleX: 0.85, transformOrigin: 'right center', duration: 0.22 });
+      // Fade out the search bar + dropdown together
+      if (panelRef.current) {
+        tl.to(panelRef.current, { opacity: 0, y: -4, scale: 0.98, duration: 0.18 });
       }
 
       // Fade out overlay
       if (overlayRef?.current) {
-        tl.to(overlayRef.current, { opacity: 0, duration: 0.2 }, '-=0.1');
+        tl.to(overlayRef.current, { opacity: 0, duration: 0.18 }, '-=0.1');
       }
 
-      // Fade logo + nav back in
+      // Fade logo + nav + icon back in
       const fadeTargets: HTMLElement[] = [];
       if (logoRef?.current) fadeTargets.push(logoRef.current);
+      if (searchIconBtnRef.current) fadeTargets.push(searchIconBtnRef.current);
       if (navLinksRef?.current) fadeTargets.push(navLinksRef.current);
       if (fadeTargets.length) {
-        tl.to(fadeTargets, { opacity: 1, y: 0, duration: 0.24, stagger: 0.05 }, '-=0.05');
+        tl.to(fadeTargets, { opacity: 1, y: 0, scale: 1, duration: 0.22, stagger: 0.03 }, '-=0.06');
       }
     }, [logoRef, navLinksRef, overlayRef, onOpenChange]);
 
@@ -207,235 +211,240 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
     const showHistoryDropdown = isOpen && !query.trim() && searchHistory.length > 0;
 
     return (
-      /* Search container — grows into available space when open */
-      <div className={`relative z-50 ${isOpen ? 'flex-1 min-w-0' : 'flex-none'}`}>
-        {/* Collapsed: magnifying-glass icon button */}
+      <>
+        {/* Collapsed: magnifying-glass icon button (stays in header flow so header height never jumps) */}
         <button
           ref={searchIconBtnRef}
+          type="button"
           onClick={openSearch}
           aria-label="Open search"
-          className={`w-9 h-9 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors ${isOpen ? 'pointer-events-none absolute' : ''}`}
+          className={`w-9 h-9 rounded-full flex items-center justify-center flex-none text-white/60 hover:text-white hover:bg-white/10 transition-colors ${isOpen ? 'pointer-events-none' : ''}`}
         >
           <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
         </button>
 
-        {/* Expanded: full frosted-glass input */}
+        {/* Expanded: full-width overlay anchored to the relative header container */}
         {isOpen && (
-          <>
-          <form ref={formRef} onSubmit={handleSubmit}>
-            <div
-              className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg"
-              style={{
-                background: 'rgba(255,255,255,0.10)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
-              }}
-            >
-              <Search className="w-4 h-4 text-white/50 shrink-0" strokeWidth={1.75} />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search movies, shows, actors…"
-                className="flex-1 bg-transparent text-white text-sm placeholder-white/40 outline-none min-w-0"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                  className="flex-none text-white/40 hover:text-white/70 transition-colors"
+          <div className="absolute inset-x-3 sm:inset-x-4 top-1/2 -translate-y-1/2 z-50">
+            <div ref={panelRef} className="relative w-full max-w-2xl mx-auto">
+              <form onSubmit={handleSubmit}>
+                <div
+                  className="flex items-center gap-2 sm:gap-2.5 rounded-2xl px-3 sm:px-3.5 py-2 border border-white/15 shadow-lg bg-[#1c1c1e]/95 sm:bg-white/10 sm:backdrop-blur-xl"
                 >
-                  <X className="w-3.5 h-3.5" strokeWidth={2} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={closeSearch}
-                className="flex-none text-sm font-medium hover:opacity-80 transition-opacity pl-1"
-                style={{ color: 'var(--apple-blue)' }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-
-          {/* Suggestions dropdown — outside form so GSAP form-opacity doesn't hide it */}
-          {showDropdown && (
-              <div
-                className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-hidden"
-                style={{
-                  background: 'rgba(22,22,24,0.97)',
-                  backdropFilter: 'blur(40px)',
-                  WebkitBackdropFilter: 'blur(40px)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  zIndex: 60,
-                }}
-              >
-                {suggestionsLoading && (
-                  <div className="flex items-center gap-2 px-4 py-3 text-white/40 text-sm">
-                    <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
-                    Searching…
-                  </div>
-                )}
-                {!suggestionsLoading && suggestionsError && (
-                  <div className="px-4 py-3 text-white/40 text-sm">
-                    Could not load suggestions. Press Enter to search.
-                  </div>
-                )}
-                {!suggestionsLoading &&
-                  !suggestionsError &&
-                  suggestions.map((item, idx) => {
-                    const isPerson = item.mediaType === 'person';
-                    const title = isPerson
-                      ? item.name
-                      : item.mediaType === 'movie'
-                        ? item.title
-                        : item.name;
-                    const year = isPerson
-                      ? item.known_for_department || 'Actor'
-                      : item.mediaType === 'movie'
-                        ? item.release_date?.slice(0, 4)
-                        : item.first_air_date?.slice(0, 4);
-                    const imageUrl = getTMDBImageUrl(
-                      isPerson ? item.profile_path : item.poster_path,
-                      'w342'
-                    );
-                    const href = isPerson
-                      ? `/person/${item.id}`
-                      : `/detail/${item.mediaType}/${item.id}`;
-                    return (
-                      <Link
-                        key={`${item.mediaType}-${item.id}`}
-                        href={href}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
-                        style={{
-                          borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
-                        }}
-                        onClick={handleSuggestionClick}
-                      >
-                        <div className={`flex-none w-8 ${isPerson ? 'h-8 rounded-full' : 'h-12 rounded-lg'} overflow-hidden bg-white/10 shrink-0`}>
-                          {imageUrl ? (
-                            <Image
-                              src={imageUrl}
-                              alt={title}
-                              width={32}
-                              height={isPerson ? 32 : 48}
-                              className="object-cover w-full h-full"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-white/20">
-                              {isPerson ? (
-                                <User className="w-4 h-4" strokeWidth={1.5} />
-                              ) : item.mediaType === 'movie' ? (
-                                <Film className="w-4 h-4" strokeWidth={1.5} />
-                              ) : (
-                                <Tv className="w-4 h-4" strokeWidth={1.5} />
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-sm font-medium truncate group-hover:text-blue-400 transition-colors">
-                            {title}
-                          </p>
-                          <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
-                            <span>
-                              {isPerson ? 'Person' : item.mediaType === 'movie' ? 'Movie' : 'TV Show'}
-                            </span>
-                            {year && (
-                              <>
-                                <span className="opacity-40">·</span>
-                                <span>{year}</span>
-                              </>
-                            )}
-                            {!isPerson && (
-                              <>
-                                <span className="opacity-40">·</span>
-                                <span>★ {item.vote_average.toFixed(1)}</span>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                        <span
-                          className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                          style={{
-                            background: isPerson
-                              ? 'rgba(52,199,89,0.18)'
-                              : item.mediaType === 'movie'
-                                ? 'rgba(0,122,255,0.18)'
-                                : 'rgba(175,82,222,0.18)',
-                            color: isPerson
-                              ? '#34C759'
-                              : item.mediaType === 'movie'
-                                ? 'var(--apple-blue)'
-                                : '#AF52DE',
-                          }}
-                        >
-                          {isPerson ? 'Actor' : item.mediaType === 'movie' ? 'Film' : 'Series'}
-                        </span>
-                      </Link>
-                    );
-                  })}
-              </div>
-            )}
-
-            {showHistoryDropdown && (
-              <div
-                className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-hidden"
-                style={{
-                  background: 'rgba(22,22,24,0.97)',
-                  backdropFilter: 'blur(40px)',
-                  WebkitBackdropFilter: 'blur(40px)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  zIndex: 60,
-                }}
-              >
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
-                  <div className="text-white/60 text-xs font-medium">Recent searches</div>
+                  <Search className="w-4 h-4 text-white/50 shrink-0" strokeWidth={1.75} />
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    enterKeyHint="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search movies, shows, actors…"
+                    className="flex-1 bg-transparent text-white text-base sm:text-sm placeholder-white/40 outline-none min-w-0"
+                    autoFocus
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery('');
+                        inputRef.current?.focus({ preventScroll: true });
+                      }}
+                      aria-label="Clear search"
+                      className="flex-none p-1 text-white/40 hover:text-white/70 transition-colors"
+                    >
+                      <X className="w-4 h-4" strokeWidth={2} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={clearSearchHistory}
-                    className="text-white/45 hover:text-white/80 text-xs"
+                    onClick={closeSearch}
+                    className="flex-none text-sm font-medium hover:opacity-80 transition-opacity pl-1 whitespace-nowrap"
+                    style={{ color: 'var(--apple-blue)' }}
                   >
-                    Clear all
+                    Cancel
                   </button>
                 </div>
-                {searchHistory.map((item, idx) => (
-                  <div
-                    key={`${item.query}-${idx}`}
-                    className="flex items-center border-t border-white/6 first:border-t-0"
-                  >
+              </form>
+
+              {/* Suggestions dropdown — full width of search bar & scrollable above mobile keyboard */}
+              {showDropdown && (
+                <div
+                  className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-y-auto overscroll-contain max-h-[min(52dvh,380px)] sm:max-h-[min(68vh,460px)]"
+                  style={{
+                    background: 'rgba(22,22,24,0.98)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    zIndex: 60,
+                  }}
+                >
+                  {suggestionsLoading && (
+                    <div className="flex items-center gap-2 px-4 py-3 text-white/40 text-sm">
+                      <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
+                      Searching…
+                    </div>
+                  )}
+                  {!suggestionsLoading && suggestionsError && (
+                    <div className="px-4 py-3 text-white/40 text-sm">
+                      Could not load suggestions. Press Enter to search.
+                    </div>
+                  )}
+                  {!suggestionsLoading &&
+                    !suggestionsError &&
+                    suggestions.map((item, idx) => {
+                      const isPerson = item.mediaType === 'person';
+                      const title = isPerson
+                        ? item.name
+                        : item.mediaType === 'movie'
+                          ? item.title
+                          : item.name;
+                      const year = isPerson
+                        ? item.known_for_department || 'Actor'
+                        : item.mediaType === 'movie'
+                          ? item.release_date?.slice(0, 4)
+                          : item.first_air_date?.slice(0, 4);
+                      const imageUrl = getTMDBImageUrl(
+                        isPerson ? item.profile_path : item.poster_path,
+                        'w342'
+                      );
+                      const href = isPerson
+                        ? `/person/${item.id}`
+                        : `/detail/${item.mediaType}/${item.id}`;
+                      return (
+                        <Link
+                          key={`${item.mediaType}-${item.id}`}
+                          href={href}
+                          className="w-full flex items-center gap-3 px-3.5 sm:px-4 py-2.5 hover:bg-white/6 active:bg-white/10 transition-colors text-left group"
+                          style={{
+                            borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                          }}
+                          onClick={handleSuggestionClick}
+                        >
+                          <div className={`flex-none w-8 ${isPerson ? 'h-8 rounded-full' : 'h-12 rounded-lg'} overflow-hidden bg-white/10 shrink-0`}>
+                            {imageUrl ? (
+                              <Image
+                                src={imageUrl}
+                                alt={title}
+                                width={32}
+                                height={isPerson ? 32 : 48}
+                                className="object-cover w-full h-full"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-white/20">
+                                {isPerson ? (
+                                  <User className="w-4 h-4" strokeWidth={1.5} />
+                                ) : item.mediaType === 'movie' ? (
+                                  <Film className="w-4 h-4" strokeWidth={1.5} />
+                                ) : (
+                                  <Tv className="w-4 h-4" strokeWidth={1.5} />
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white text-sm font-medium truncate group-hover:text-blue-400 transition-colors">
+                              {title}
+                            </p>
+                            <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
+                              <span>
+                                {isPerson ? 'Person' : item.mediaType === 'movie' ? 'Movie' : 'TV Show'}
+                              </span>
+                              {year && (
+                                <>
+                                  <span className="opacity-40">·</span>
+                                  <span>{year}</span>
+                                </>
+                              )}
+                              {!isPerson && (
+                                <>
+                                  <span className="opacity-40">·</span>
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
+                                    {item.vote_average.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                          <span
+                            className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                            style={{
+                              background: isPerson
+                                ? 'rgba(52,199,89,0.18)'
+                                : item.mediaType === 'movie'
+                                  ? 'rgba(0,122,255,0.18)'
+                                  : 'rgba(175,82,222,0.18)',
+                              color: isPerson
+                                ? '#34C759'
+                                : item.mediaType === 'movie'
+                                  ? 'var(--apple-blue)'
+                                  : '#AF52DE',
+                            }}
+                          >
+                            {isPerson ? 'Actor' : item.mediaType === 'movie' ? 'Film' : 'Series'}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                </div>
+              )}
+
+              {/* Recent searches dropdown — full width & scrollable above mobile keyboard */}
+              {showHistoryDropdown && (
+                <div
+                  className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-y-auto overscroll-contain max-h-[min(52dvh,380px)] sm:max-h-[min(68vh,460px)]"
+                  style={{
+                    background: 'rgba(22,22,24,0.98)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    zIndex: 60,
+                  }}
+                >
+                  <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-[#161618]/98">
+                    <div className="text-white/60 text-xs font-medium">Recent searches</div>
                     <button
                       type="button"
-                      className="flex-1 flex items-center gap-2.5 px-4 py-2.5 hover:bg-white/6 transition-colors text-left"
-                      onClick={() => {
-                        addSearchHistory(item.query);
-                        if (onSearchSubmit) onSearchSubmit(item.query);
-                        else router.push(`/?q=${encodeURIComponent(item.query)}`);
-                        closeSearch();
-                      }}
+                      onClick={clearSearchHistory}
+                      className="text-white/45 hover:text-white/80 text-xs"
                     >
-                      <History className="w-3.5 h-3.5 text-white/35 shrink-0" />
-                      <span className="text-sm text-white/80 truncate">{item.query}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="px-3 text-white/35 hover:text-red-400"
-                      onClick={() => removeSearchHistory(item.query)}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      Clear all
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
-          </>
+                  {searchHistory.map((item, idx) => (
+                    <div
+                      key={`${item.query}-${idx}`}
+                      className="flex items-center border-t border-white/6 first:border-t-0"
+                    >
+                      <button
+                        type="button"
+                        className="flex-1 min-w-0 flex items-center gap-2.5 px-4 py-3 hover:bg-white/6 active:bg-white/10 transition-colors text-left"
+                        onClick={() => {
+                          addSearchHistory(item.query);
+                          if (onSearchSubmit) onSearchSubmit(item.query);
+                          else router.push(`/?q=${encodeURIComponent(item.query)}`);
+                          closeSearch();
+                        }}
+                      >
+                        <History className="w-3.5 h-3.5 text-white/35 shrink-0" />
+                        <span className="text-sm text-white/80 truncate">{item.query}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${item.query} from search history`}
+                        className="flex-none p-3 text-white/35 hover:text-red-400 active:text-red-400 transition-colors"
+                        onClick={() => removeSearchHistory(item.query)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         )}
-      </div>
+      </>
     );
   }
 );

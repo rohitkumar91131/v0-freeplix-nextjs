@@ -77,9 +77,15 @@ export default function Header({ onSearch }: HeaderProps) {
       <header
         className="sticky top-0 z-50 border-b border-white/8 bg-[#0d0d0d]/95 md:bg-[#0d0d0d]/75 md:backdrop-blur-xl md:backdrop-saturate-150"
       >
-        <div className="container mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="relative container mx-auto px-4 py-3 flex items-center gap-3">
           {/* ── Logo ── */}
-          <Link ref={logoRef} href="/" className="flex items-center gap-2 flex-none">
+          <Link
+            ref={logoRef}
+            href="/"
+            aria-hidden={isSearchOpen}
+            tabIndex={isSearchOpen ? -1 : undefined}
+            className={`flex items-center gap-2 flex-none ${isSearchOpen ? 'pointer-events-none' : ''}`}
+          >
             <img
               src="https://res.cloudinary.com/dkaxd3wha/image/upload/v1777030040/1_wyfico.png"
               alt="FreePlix Logo"
@@ -98,7 +104,11 @@ export default function Header({ onSearch }: HeaderProps) {
           />
 
           {/* ── Nav links (icon-only; hover reveals label) ── */}
-          <nav ref={navLinksRef} className="flex items-center gap-1 flex-none ml-auto">
+          <nav
+            ref={navLinksRef}
+            aria-hidden={isSearchOpen}
+            className={`flex items-center gap-1 flex-none ml-auto ${isSearchOpen ? 'pointer-events-none' : ''}`}
+          >
             {NAV_LINKS.map(({ href, icon: Icon, label, color, hiddenSm }) => (
               <Link
                 key={href}

@@ -144,10 +144,10 @@ export default function HomeClient({
 
         {/* ── Apple-style segmented tabs ──────────────────── */}
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as HomeTab)}>
-          <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
+          <TabsList className="mb-8 h-auto max-w-full overflow-x-auto justify-start rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
             <TabsTrigger
               value="new"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               <Sparkles className="w-4 h-4" />
               New
@@ -155,7 +155,7 @@ export default function HomeClient({
             {ENABLE_AI_FEATURES && (
               <TabsTrigger
                 value="movies"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
                 <Sparkles className="w-4 h-4" />
                 For You
@@ -163,14 +163,14 @@ export default function HomeClient({
             )}
             <TabsTrigger
               value="all-movies"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               <Film className="w-4 h-4" />
               Movies
             </TabsTrigger>
             <TabsTrigger
               value="tv"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               <Tv className="w-4 h-4" />
               Shows
@@ -178,7 +178,7 @@ export default function HomeClient({
             {searchQuery && (
               <TabsTrigger
                 value="search"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-3 sm:px-4 py-1.5 gap-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
                 <Search className="w-4 h-4" />
                 Results
