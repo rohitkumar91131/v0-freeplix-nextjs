@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import gsap from 'gsap';
 import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import type { NewReleaseItem } from '@/lib/tmdb-server';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,6 +11,7 @@ import AllMoviesSection from '@/components/all-movies-section';
 import AllShowsSection from '@/components/all-shows-section';
 import NewReleasesSection from '@/components/new-releases-section';
 import Header from '@/components/header';
+import ScrollToTopButton from '@/components/scroll-to-top';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { fetchSearch } from '@/lib/api';
@@ -54,6 +56,8 @@ export default function HomeClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const lastFetchedQueryRef = useRef(initialQuery);
+  const tabContentRef = useRef<HTMLDivElement>(null);
+  const hasMountedTabRef = useRef(false);
 
   useEffect(() => {
     const tab = searchParams.get('tab') as HomeTab | null;
@@ -64,6 +68,25 @@ export default function HomeClient({
       setActiveTab(tab);
     }
   }, [searchParams]);
+
+  // Smooth GSAP panel reveal when switching tabs
+  useEffect(() => {
+    if (!hasMountedTabRef.current) {
+      hasMountedTabRef.current = true;
+      return;
+    }
+    const panel = tabContentRef.current;
+    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const tween = gsap.fromTo(
+      panel,
+      { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out', clearProps: 'transform,opacity' }
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [activeTab]);
 
   // Re-run search only when URL ?q param changes after SSR
   useEffect(() => {
@@ -119,81 +142,85 @@ export default function HomeClient({
           <TabsList className="mb-8 rounded-2xl p-1 gap-0.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
             <TabsTrigger
               value="new"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               ✨ New
             </TabsTrigger>
             {ENABLE_AI_FEATURES && (
               <TabsTrigger
                 value="movies"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
                 ✦ For You
               </TabsTrigger>
             )}
             <TabsTrigger
               value="all-movies"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               🎬 Movies
             </TabsTrigger>
             <TabsTrigger
               value="tv"
-              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
             >
               📺 Shows
             </TabsTrigger>
             {searchQuery && (
               <TabsTrigger
                 value="search"
-                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-all data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                className="rounded-xl text-sm font-medium px-4 py-1.5 transition-colors data-[state=active]:bg-[#007AFF] data-[state=active]:text-white data-[state=active]:shadow-sm"
               >
                 🔍 Results
               </TabsTrigger>
             )}
           </TabsList>
 
-          <TabsContent value="new">
-            <NewReleasesSection
-              initialItems={initialNewReleases}
-              initialNextPage={initialNewNextPage}
-              initialHasMore={initialNewHasMore}
-            />
-          </TabsContent>
-
-          {ENABLE_AI_FEATURES && (
-            <TabsContent value="movies">
-              <GroqRecommendations />
+          <div ref={tabContentRef}>
+            <TabsContent value="new">
+              <NewReleasesSection
+                initialItems={initialNewReleases}
+                initialNextPage={initialNewNextPage}
+                initialHasMore={initialNewHasMore}
+              />
             </TabsContent>
-          )}
 
-          <TabsContent value="all-movies">
-            <AllMoviesSection
-              initialMovies={initialMovies}
-              initialNextPage={initialMoviesNextPage}
-              initialHasMore={initialMoviesHasMore}
-            />
-          </TabsContent>
+            {ENABLE_AI_FEATURES && (
+              <TabsContent value="movies">
+                <GroqRecommendations />
+              </TabsContent>
+            )}
 
-          <TabsContent value="tv">
-            <AllShowsSection
-              initialShows={initialShows}
-              initialNextPage={initialShowsNextPage}
-              initialHasMore={initialShowsHasMore}
-            />
-          </TabsContent>
-
-          {searchQuery && (
-            <TabsContent value="search">
-              {loading && activeTab === 'search' ? (
-                <SkeletonGrid count={12} />
-              ) : (
-                <SearchResults results={searchResults} />
-              )}
+            <TabsContent value="all-movies">
+              <AllMoviesSection
+                initialMovies={initialMovies}
+                initialNextPage={initialMoviesNextPage}
+                initialHasMore={initialMoviesHasMore}
+              />
             </TabsContent>
-          )}
+
+            <TabsContent value="tv">
+              <AllShowsSection
+                initialShows={initialShows}
+                initialNextPage={initialShowsNextPage}
+                initialHasMore={initialShowsHasMore}
+              />
+            </TabsContent>
+
+            {searchQuery && (
+              <TabsContent value="search">
+                {loading && activeTab === 'search' ? (
+                  <SkeletonGrid count={12} />
+                ) : (
+                  <SearchResults results={searchResults} />
+                )}
+              </TabsContent>
+            )}
+          </div>
         </Tabs>
       </main>
+
+      <ScrollToTopButton />
     </div>
   );
 }

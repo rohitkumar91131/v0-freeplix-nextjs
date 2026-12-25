@@ -1,15 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { TMDBMovie } from '@/lib/tmdb';
+import type { TMDBMovie } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchPopularMovies } from '@/lib/api';
-import { getTMDBImageUrl } from '@/lib/tmdb-image';
-import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
+import VirtualMediaGrid from '@/components/virtual-media-grid';
+import MediaCard, { type MediaCardData } from '@/components/media-card';
 
 interface AllMoviesSectionProps {
   initialMovies?: TMDBMovie[];
@@ -42,7 +39,6 @@ export default function AllMoviesSection({
   const [initialLoading, setInitialLoading] = useState(!hasInitialData);
   const [hydrated, setHydrated] = useState(false);
 
-  const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
   const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
 
@@ -67,9 +63,23 @@ export default function AllMoviesSection({
     [watchlist]
   );
 
+  const moviesMapRef = useRef<Map<number, TMDBMovie>>(new Map());
+  useEffect(() => {
+    const map = new Map<number, TMDBMovie>();
+    movies.forEach((m) => map.set(m.id, m));
+    moviesMapRef.current = map;
+  }, [movies]);
+
   const visibleMovies = useMemo(() => {
-    if (!hydrated) return movies;
-    return movies.filter((m) => !watchedIds.has(m.id));
+    const filtered = hydrated ? movies.filter((m) => !watchedIds.has(m.id)) : movies;
+    return filtered.map<MediaCardData>((m) => ({
+      id: m.id,
+      media_type: 'movie',
+      title: m.title,
+      poster_path: m.poster_path,
+      vote_average: m.vote_average,
+      dateLabel: m.release_date?.slice(0, 4) || '',
+    }));
   }, [movies, hydrated, watchedIds]);
 
   const fetchMovies = useCallback(async (pageNum: number) => {
@@ -104,125 +114,118 @@ export default function AllMoviesSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasMore && !isFetching.current) {
-          fetchMovies(nextPageRef.current);
-        }
-      },
-      { threshold: 0.1 }
-    );
-    const target = observerTarget.current;
-    if (target) observer.observe(target);
-    return () => { if (target) observer.unobserve(target); };
-  }, [hasMore, fetchMovies]);
+  const handleLoadMore = useCallback(() => {
+    fetchMovies(nextPageRef.current);
+  }, [fetchMovies]);
 
-  const handleFavoriteClick = (item: TMDBMovie) => {
-    if (favoriteIds.has(item.id)) {
-      removeFavorite(item.id, 'movie');
-    } else {
-      addFavorite({ id: item.id, type: 'movie', title: item.title, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date: item.release_date });
-    }
-  };
+  const handleToggleFavorite = useCallback(
+    (id: number) => {
+      const item = moviesMapRef.current.get(id);
+      if (!item) return;
+      if (favoriteIds.has(id)) {
+        removeFavorite(id, 'movie');
+      } else {
+        addFavorite({
+          id: item.id,
+          type: 'movie',
+          title: item.title,
+          poster_path: item.poster_path,
+          overview: item.overview,
+          vote_average: item.vote_average,
+          date: item.release_date,
+        });
+      }
+    },
+    [favoriteIds, addFavorite, removeFavorite]
+  );
 
-  const handleWatchedClick = (e: React.MouseEvent, item: TMDBMovie) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (watchedIds.has(item.id)) {
-      removeFromAlreadyWatched(item.id, 'movie');
-    } else {
-      addToAlreadyWatched({ id: item.id, type: 'movie', title: item.title, poster_path: item.poster_path, addedAt: Date.now() });
-    }
-  };
+  const handleToggleWatched = useCallback(
+    (id: number) => {
+      const item = moviesMapRef.current.get(id);
+      if (!item) return;
+      if (watchedIds.has(id)) {
+        removeFromAlreadyWatched(id, 'movie');
+      } else {
+        addToAlreadyWatched({
+          id: item.id,
+          type: 'movie',
+          title: item.title,
+          poster_path: item.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [watchedIds, addToAlreadyWatched, removeFromAlreadyWatched]
+  );
 
-  const handleWatchlistClick = (e: React.MouseEvent, item: TMDBMovie) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (watchlistIds.has(item.id)) {
-      removeFromWatchlist(item.id, 'movie');
-    } else {
-      addToWatchlist({ id: item.id, type: 'movie', title: item.title, poster_path: item.poster_path, addedAt: Date.now() });
-    }
-  };
+  const handleToggleWatchlist = useCallback(
+    (id: number) => {
+      const item = moviesMapRef.current.get(id);
+      if (!item) return;
+      if (watchlistIds.has(id)) {
+        removeFromWatchlist(id, 'movie');
+      } else {
+        addToWatchlist({
+          id: item.id,
+          type: 'movie',
+          title: item.title,
+          poster_path: item.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [watchlistIds, addToWatchlist, removeFromWatchlist]
+  );
+
+  const getItemKey = useCallback((item: MediaCardData) => `movie-${item.id}`, []);
+
+  const renderCard = useCallback(
+    (item: MediaCardData, index: number) => (
+      <MediaCard
+        item={item}
+        isFav={favoriteIds.has(item.id)}
+        isWatched={watchedIds.has(item.id)}
+        inWatchlist={watchlistIds.has(item.id)}
+        priority={index < 4}
+        onToggleFavorite={handleToggleFavorite}
+        onToggleWatched={handleToggleWatched}
+        onToggleWatchlist={handleToggleWatchlist}
+      />
+    ),
+    [
+      favoriteIds,
+      watchedIds,
+      watchlistIds,
+      handleToggleFavorite,
+      handleToggleWatched,
+      handleToggleWatchlist,
+    ]
+  );
 
   return (
     <>
       {initialLoading ? (
         <SkeletonGrid count={12} />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          {visibleMovies.map((item) => {
-            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
-            const isFav = favoriteIds.has(item.id);
-            const isWatched = watchedIds.has(item.id);
-            const inWatchlist = watchlistIds.has(item.id);
-              const year = item.release_date?.slice(0, 4);
-              return (
-                <div key={`movie-${item.id}`} className="group h-full">
-                  <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600 flex flex-col">
-                    <Link href={`/detail/movie/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${item.title}`} />
-                    <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
-                      {imageUrl ? (
-                        <Image src={imageUrl} alt={item.title} fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">No Image</div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                        <div className="bg-white/30 backdrop-blur-sm p-3 sm:p-4 rounded-full hover:bg-white/50 transition-all">
-                          <svg className="w-6 h-6 sm:w-8 sm:h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                        </div>
-                      </div>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 right-2 sm:top-3 sm:right-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
-                      >
-                        <Heart className="w-4 h-4 sm:w-5 sm:h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 left-2 sm:top-3 sm:left-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => handleWatchlistClick(e, item)}
-                        title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                      >
-                        <Bookmark className="w-4 h-4 sm:w-5 sm:h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
-                      </Button>
-                      {/* Watched Button */}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 left-11 sm:top-3 sm:left-14 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
-                        title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
-                      >
-                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" fill={isWatched ? 'currentColor' : 'none'} color={isWatched ? '#22c55e' : 'white'} />
-                      </Button>
-                      <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 backdrop-blur-sm px-2 py-0.5 sm:py-1 rounded-lg flex items-center gap-1">
-                        <span className="text-xs font-bold text-yellow-400">★</span>
-                        <span className="text-xs font-semibold text-white">{item.vote_average.toFixed(1)}</span>
-                      </div>
-                    </div>
-                    <div className="p-3 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-3 bg-gradient-to-b from-black/40 to-black/80">
-                      <h3 className="font-bold text-xs sm:text-sm leading-tight text-white line-clamp-2 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">{item.title}</h3>
-                      <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-600/30">
-                        <span className="text-[11px] sm:text-xs text-gray-400 font-medium">{year}</span>
-                        <span className="text-[10px] sm:text-xs px-2 py-0.5 sm:py-1 bg-blue-600/40 text-blue-300 rounded-full font-semibold">Film</span>
-                      </div>
-                    </div>
-                  </div>
-              </div>
-            );
-          })}
-        </div>
+        <VirtualMediaGrid
+          items={visibleMovies}
+          getItemKey={getItemKey}
+          renderItem={renderCard}
+          hasMore={hasMore}
+          loading={loading}
+          onEndReached={handleLoadMore}
+          resetKey="all-movies"
+        />
       )}
-      <div ref={observerTarget} className="py-8 flex justify-center">
-        {loading && (
+      <div className="py-6 flex justify-center min-h-[48px]">
+        {loading && !initialLoading && (
           <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <svg className="animate-spin h-5 w-5 text-purple-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <svg
+              className="animate-spin h-5 w-5 text-purple-400"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>

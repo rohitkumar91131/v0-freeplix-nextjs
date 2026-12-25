@@ -75,12 +75,7 @@ export default function Header({ onSearch }: HeaderProps) {
       />
 
       <header
-        className="sticky top-0 z-50 border-b border-white/8"
-        style={{
-          background: 'rgba(13,13,13,0.75)',
-          backdropFilter: 'saturate(180%) blur(20px)',
-          WebkitBackdropFilter: 'saturate(180%) blur(20px)',
-        }}
+        className="sticky top-0 z-50 border-b border-white/8 bg-[#0d0d0d]/95 md:bg-[#0d0d0d]/75 md:backdrop-blur-xl md:backdrop-saturate-150"
       >
         <div className="container mx-auto px-4 py-3 flex items-center gap-3">
           {/* ── Logo ── */}

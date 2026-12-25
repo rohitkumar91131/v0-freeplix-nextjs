@@ -1,15 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { TMDBTVShow } from '@/lib/tmdb';
+import type { TMDBTVShow } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchPopularTVShows } from '@/lib/api';
-import { getTMDBImageUrl } from '@/lib/tmdb-image';
-import { Button } from '@/components/ui/button';
-import { Heart, CheckCircle, Bookmark } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
+import VirtualMediaGrid from '@/components/virtual-media-grid';
+import MediaCard, { type MediaCardData } from '@/components/media-card';
 
 interface AllShowsSectionProps {
   initialShows?: TMDBTVShow[];
@@ -42,7 +39,6 @@ export default function AllShowsSection({
   const [initialLoading, setInitialLoading] = useState(!hasInitialData);
   const [hydrated, setHydrated] = useState(false);
 
-  const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
   const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
 
@@ -67,9 +63,23 @@ export default function AllShowsSection({
     [watchlist]
   );
 
+  const showsMapRef = useRef<Map<number, TMDBTVShow>>(new Map());
+  useEffect(() => {
+    const map = new Map<number, TMDBTVShow>();
+    shows.forEach((s) => map.set(s.id, s));
+    showsMapRef.current = map;
+  }, [shows]);
+
   const visibleShows = useMemo(() => {
-    if (!hydrated) return shows;
-    return shows.filter((s) => !watchedIds.has(s.id));
+    const filtered = hydrated ? shows.filter((s) => !watchedIds.has(s.id)) : shows;
+    return filtered.map<MediaCardData>((s) => ({
+      id: s.id,
+      media_type: 'tv',
+      title: s.name,
+      poster_path: s.poster_path,
+      vote_average: s.vote_average,
+      dateLabel: s.first_air_date?.slice(0, 4) || '',
+    }));
   }, [shows, hydrated, watchedIds]);
 
   const fetchShows = useCallback(async (pageNum: number) => {
@@ -104,125 +114,118 @@ export default function AllShowsSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasMore && !isFetching.current) {
-          fetchShows(nextPageRef.current);
-        }
-      },
-      { threshold: 0.1 }
-    );
-    const target = observerTarget.current;
-    if (target) observer.observe(target);
-    return () => { if (target) observer.unobserve(target); };
-  }, [hasMore, fetchShows]);
+  const handleLoadMore = useCallback(() => {
+    fetchShows(nextPageRef.current);
+  }, [fetchShows]);
 
-  const handleFavoriteClick = (item: TMDBTVShow) => {
-    if (favoriteIds.has(item.id)) {
-      removeFavorite(item.id, 'tv');
-    } else {
-      addFavorite({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, overview: item.overview, vote_average: item.vote_average, date: item.first_air_date });
-    }
-  };
+  const handleToggleFavorite = useCallback(
+    (id: number) => {
+      const item = showsMapRef.current.get(id);
+      if (!item) return;
+      if (favoriteIds.has(id)) {
+        removeFavorite(id, 'tv');
+      } else {
+        addFavorite({
+          id: item.id,
+          type: 'tv',
+          title: item.name,
+          poster_path: item.poster_path,
+          overview: item.overview,
+          vote_average: item.vote_average,
+          date: item.first_air_date,
+        });
+      }
+    },
+    [favoriteIds, addFavorite, removeFavorite]
+  );
 
-  const handleWatchedClick = (e: React.MouseEvent, item: TMDBTVShow) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (watchedIds.has(item.id)) {
-      removeFromAlreadyWatched(item.id, 'tv');
-    } else {
-      addToAlreadyWatched({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, addedAt: Date.now() });
-    }
-  };
+  const handleToggleWatched = useCallback(
+    (id: number) => {
+      const item = showsMapRef.current.get(id);
+      if (!item) return;
+      if (watchedIds.has(id)) {
+        removeFromAlreadyWatched(id, 'tv');
+      } else {
+        addToAlreadyWatched({
+          id: item.id,
+          type: 'tv',
+          title: item.name,
+          poster_path: item.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [watchedIds, addToAlreadyWatched, removeFromAlreadyWatched]
+  );
 
-  const handleWatchlistClick = (e: React.MouseEvent, item: TMDBTVShow) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (watchlistIds.has(item.id)) {
-      removeFromWatchlist(item.id, 'tv');
-    } else {
-      addToWatchlist({ id: item.id, type: 'tv', title: item.name, poster_path: item.poster_path, addedAt: Date.now() });
-    }
-  };
+  const handleToggleWatchlist = useCallback(
+    (id: number) => {
+      const item = showsMapRef.current.get(id);
+      if (!item) return;
+      if (watchlistIds.has(id)) {
+        removeFromWatchlist(id, 'tv');
+      } else {
+        addToWatchlist({
+          id: item.id,
+          type: 'tv',
+          title: item.name,
+          poster_path: item.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [watchlistIds, addToWatchlist, removeFromWatchlist]
+  );
+
+  const getItemKey = useCallback((item: MediaCardData) => `tv-${item.id}`, []);
+
+  const renderCard = useCallback(
+    (item: MediaCardData, index: number) => (
+      <MediaCard
+        item={item}
+        isFav={favoriteIds.has(item.id)}
+        isWatched={watchedIds.has(item.id)}
+        inWatchlist={watchlistIds.has(item.id)}
+        priority={index < 4}
+        onToggleFavorite={handleToggleFavorite}
+        onToggleWatched={handleToggleWatched}
+        onToggleWatchlist={handleToggleWatchlist}
+      />
+    ),
+    [
+      favoriteIds,
+      watchedIds,
+      watchlistIds,
+      handleToggleFavorite,
+      handleToggleWatched,
+      handleToggleWatchlist,
+    ]
+  );
 
   return (
     <>
       {initialLoading ? (
         <SkeletonGrid count={12} />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          {visibleShows.map((item) => {
-            const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
-            const isFav = favoriteIds.has(item.id);
-            const isWatched = watchedIds.has(item.id);
-            const inWatchlist = watchlistIds.has(item.id);
-              const year = item.first_air_date?.slice(0, 4);
-              return (
-                <div key={`tv-${item.id}`} className="group h-full">
-                  <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 cursor-pointer border border-gray-700/50 hover:border-gray-600 flex flex-col">
-                    <Link href={`/detail/tv/${item.id}`} className="absolute inset-0 z-10" aria-label={`Open details for ${item.name}`} />
-                    <div className="relative aspect-[2/3] overflow-hidden bg-black/40">
-                      {imageUrl ? (
-                        <Image src={imageUrl} alt={item.name} fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">No Image</div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-                        <div className="bg-white/30 backdrop-blur-sm p-3 sm:p-4 rounded-full hover:bg-white/50 transition-all">
-                          <svg className="w-6 h-6 sm:w-8 sm:h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                        </div>
-                      </div>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 right-2 sm:top-3 sm:right-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-red-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); handleFavoriteClick(item); }}
-                      >
-                        <Heart className="w-4 h-4 sm:w-5 sm:h-5" fill={isFav ? 'currentColor' : 'none'} color={isFav ? '#ef4444' : 'white'} />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 left-2 sm:top-3 sm:left-3 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-purple-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => handleWatchlistClick(e, item)}
-                        title={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                      >
-                        <Bookmark className="w-4 h-4 sm:w-5 sm:h-5" fill={inWatchlist ? 'currentColor' : 'none'} color={inWatchlist ? '#c084fc' : 'white'} />
-                      </Button>
-                      {/* Watched Button */}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute top-2 left-11 sm:top-3 sm:left-14 h-8 w-8 sm:h-9 sm:w-9 bg-black/60 hover:bg-green-600/80 backdrop-blur-sm rounded-full transition-all duration-300 z-20"
-                        onClick={(e: React.MouseEvent) => handleWatchedClick(e, item)}
-                        title={isWatched ? 'Remove from Watched' : 'Mark as Watched'}
-                      >
-                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" fill={isWatched ? 'currentColor' : 'none'} color={isWatched ? '#22c55e' : 'white'} />
-                      </Button>
-                      <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/70 backdrop-blur-sm px-2 py-0.5 sm:py-1 rounded-lg flex items-center gap-1">
-                        <span className="text-xs font-bold text-yellow-400">★</span>
-                        <span className="text-xs font-semibold text-white">{item.vote_average.toFixed(1)}</span>
-                      </div>
-                    </div>
-                    <div className="p-3 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-3 bg-gradient-to-b from-black/40 to-black/80">
-                      <h3 className="font-bold text-xs sm:text-sm leading-tight text-white line-clamp-2 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-purple-400 group-hover:to-pink-400 group-hover:bg-clip-text transition-all duration-300">{item.name}</h3>
-                      <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-600/30">
-                        <span className="text-[11px] sm:text-xs text-gray-400 font-medium">{year}</span>
-                        <span className="text-[10px] sm:text-xs px-2 py-0.5 sm:py-1 bg-purple-600/40 text-purple-300 rounded-full font-semibold">Series</span>
-                      </div>
-                    </div>
-                  </div>
-              </div>
-            );
-          })}
-        </div>
+        <VirtualMediaGrid
+          items={visibleShows}
+          getItemKey={getItemKey}
+          renderItem={renderCard}
+          hasMore={hasMore}
+          loading={loading}
+          onEndReached={handleLoadMore}
+          resetKey="all-shows"
+        />
       )}
-      <div ref={observerTarget} className="py-8 flex justify-center">
-        {loading && (
+      <div className="py-6 flex justify-center min-h-[48px]">
+        {loading && !initialLoading && (
           <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <svg className="animate-spin h-5 w-5 text-purple-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <svg
+              className="animate-spin h-5 w-5 text-purple-400"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>

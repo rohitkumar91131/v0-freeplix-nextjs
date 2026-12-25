@@ -131,7 +131,13 @@
     @apply bg-background text-foreground;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
   }
+}
+
+/* Isolate card layout/paint so scrolling stays 60fps on mobile */
+.media-card-contain {
+  contain: layout style paint;
 }
 
 /* ─── Apple-style scroll bar ───────────────────────────────── */
