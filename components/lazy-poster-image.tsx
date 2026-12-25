@@ -47,6 +47,15 @@ const LazyPosterImage = React.memo(function LazyPosterImage({
     return () => observer.disconnect();
   }, [priority, shouldLoad, posterPath]);
 
+  useEffect(() => {
+    if (!shouldLoad) return;
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+      img.style.opacity = '1';
+    }
+  }, [shouldLoad, posterPath]);
+
   const handleLoad = () => {
     setLoaded(true);
     const img = imgRef.current;
@@ -58,12 +67,17 @@ const LazyPosterImage = React.memo(function LazyPosterImage({
       img.style.opacity = '1';
       return;
     }
-    gsap.to(img, {
-      opacity: 1,
-      duration: 0.28,
-      ease: 'power2.out',
-      overwrite: 'auto',
-    });
+    gsap.fromTo(
+      img,
+      { opacity: 0.35 },
+      {
+        opacity: 1,
+        duration: 0.2,
+        ease: 'power2.out',
+        overwrite: 'auto',
+        clearProps: 'opacity',
+      }
+    );
   };
 
   if (!posterPath) {

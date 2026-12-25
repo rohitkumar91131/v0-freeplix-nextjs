@@ -28,22 +28,26 @@ function VirtualRow({
   rowKey,
   shouldAnimate,
   onAnimated,
-  measureRef,
+  onMeasureNode,
   children,
 }: {
   rowKey: string;
   shouldAnimate: boolean;
   onAnimated: (key: string) => void;
-  measureRef?: React.RefObject<HTMLDivElement | null>;
+  onMeasureNode?: (node: HTMLDivElement | null) => void;
   children: React.ReactNode;
 }) {
-  const localRef = useRef<HTMLDivElement>(null);
+  const localRef = useRef<HTMLDivElement | null>(null);
+  const initialAnimateRef = useRef(shouldAnimate);
+  const rowKeyRef = useRef(rowKey);
+  const onAnimatedRef = useRef(onAnimated);
+  onAnimatedRef.current = onAnimated;
 
   useEffect(() => {
-    const el = measureRef?.current ?? localRef.current;
-    if (!el || !shouldAnimate) return;
+    const el = localRef.current;
+    if (!el || !initialAnimateRef.current) return;
 
-    onAnimated(rowKey);
+    onAnimatedRef.current(rowKeyRef.current);
 
     if (
       typeof window !== 'undefined' &&
@@ -54,24 +58,30 @@ function VirtualRow({
 
     const tween = gsap.fromTo(
       el,
-      { opacity: 0, y: 18 },
+      { y: 14 },
       {
-        opacity: 1,
         y: 0,
-        duration: 0.34,
+        duration: 0.28,
         ease: 'power3.out',
-        clearProps: 'transform,opacity',
+        clearProps: 'transform',
+        overwrite: 'auto',
       }
     );
 
     return () => {
       tween.kill();
+      gsap.set(el, { clearProps: 'transform,opacity' });
     };
-  }, [rowKey, shouldAnimate, onAnimated, measureRef]);
+  }, []);
+
+  const setRefs = (node: HTMLDivElement | null) => {
+    localRef.current = node;
+    onMeasureNode?.(node);
+  };
 
   return (
     <div
-      ref={measureRef ?? localRef}
+      ref={setRefs}
       className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6"
     >
       {children}
@@ -254,7 +264,13 @@ export default function VirtualMediaGrid<T>({
         rowKey={rowKey}
         shouldAnimate={shouldAnimate}
         onAnimated={markRowAnimated}
-        measureRef={rowIndex === clampedStart ? firstRowRef : undefined}
+        onMeasureNode={
+          rowIndex === clampedStart
+            ? (node) => {
+                firstRowRef.current = node;
+              }
+            : undefined
+        }
       >
         {rowItems.map((item, offset) => (
           <React.Fragment key={getItemKey(item)}>
