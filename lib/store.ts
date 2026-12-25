@@ -149,8 +149,13 @@ export const useAppStore = create<AppStore>()(
           const exists = state.alreadyWatched.some(
             (w) => w.id === item.id && w.type === item.type
           );
-          if (exists) return state;
-          return { alreadyWatched: [item, ...state.alreadyWatched] };
+          const nextWatchlist = state.watchlist.filter(
+            (w) => !(w.id === item.id && w.type === item.type)
+          );
+          return {
+            alreadyWatched: exists ? state.alreadyWatched : [item, ...state.alreadyWatched],
+            watchlist: nextWatchlist,
+          };
         }),
       removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
@@ -167,8 +172,13 @@ export const useAppStore = create<AppStore>()(
           const exists = state.watchlist.some(
             (w) => w.id === item.id && w.type === item.type
           );
-          if (exists) return state;
-          return { watchlist: [item, ...state.watchlist] };
+          const nextAlreadyWatched = state.alreadyWatched.filter(
+            (w) => !(w.id === item.id && w.type === item.type)
+          );
+          return {
+            watchlist: exists ? state.watchlist : [item, ...state.watchlist],
+            alreadyWatched: nextAlreadyWatched,
+          };
         }),
       removeFromWatchlist: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
@@ -203,10 +213,16 @@ export const useAppStore = create<AppStore>()(
       setEpisodeState: (tvId: number, season: number, episode: number, state: Partial<EpisodeState>) =>
         set((prev) => {
           const key = `${tvId}-${season}-${episode}`;
+          const nextState: EpisodeState = { ...prev.episodeStates[key], ...state };
+          if (state.watched === true) {
+            nextState.inWatchlist = false;
+          } else if (state.inWatchlist === true) {
+            nextState.watched = false;
+          }
           return {
             episodeStates: {
               ...prev.episodeStates,
-              [key]: { ...prev.episodeStates[key], ...state },
+              [key]: nextState,
             },
           };
         }),
@@ -232,6 +248,35 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'freeplix-store',
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        const watchedKeys = new Set(
+          state.alreadyWatched.map((item) => `${item.type}-${item.id}`)
+        );
+        const hasOverlap = state.watchlist.some((item) =>
+          watchedKeys.has(`${item.type}-${item.id}`)
+        );
+        if (!hasOverlap) return;
+
+        const watchedMap = new Map(
+          state.alreadyWatched.map((item) => [`${item.type}-${item.id}`, item])
+        );
+        const cleanWatchlist = state.watchlist.filter((item) => {
+          const key = `${item.type}-${item.id}`;
+          const watchedItem = watchedMap.get(key);
+          if (!watchedItem) return true;
+          if ((item.addedAt ?? 0) > (watchedItem.addedAt ?? 0)) {
+            watchedMap.delete(key);
+            return true;
+          }
+          return false;
+        });
+
+        useAppStore.setState({
+          alreadyWatched: Array.from(watchedMap.values()),
+          watchlist: cleanWatchlist,
+        });
+      },
     }
   )
 );

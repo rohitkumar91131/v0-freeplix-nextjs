@@ -2,6 +2,37 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/mongodb';
 
+function resolveExclusiveLists(
+  alreadyWatched: any[] = [],
+  watchlist: any[] = []
+): { cleanWatched: any[]; cleanWatchlist: any[] } {
+  const watchedMap = new Map<string, any>();
+  for (const item of alreadyWatched) {
+    if (item?.id != null && item?.type) {
+      watchedMap.set(`${item.type}-${item.id}`, item);
+    }
+  }
+
+  const cleanWatchlist: any[] = [];
+  for (const item of watchlist) {
+    if (item?.id == null || !item?.type) continue;
+    const key = `${item.type}-${item.id}`;
+    const watchedEntry = watchedMap.get(key);
+    if (!watchedEntry) {
+      cleanWatchlist.push(item);
+    } else if ((item.addedAt ?? 0) > (watchedEntry.addedAt ?? 0)) {
+      // More recently added to watchlist -> keep in watchlist, drop from watched
+      watchedMap.delete(key);
+      cleanWatchlist.push(item);
+    }
+  }
+
+  return {
+    cleanWatched: Array.from(watchedMap.values()),
+    cleanWatchlist,
+  };
+}
+
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
@@ -21,12 +52,16 @@ export async function GET() {
     ]);
 
     const strip = (arr: any[]) => arr.map(({ _id, userId: _uid, updatedAt: _u, ...rest }) => rest);
+    const { cleanWatched, cleanWatchlist } = resolveExclusiveLists(
+      strip(watchedDocs),
+      strip(watchlistDocs)
+    );
 
     return Response.json({
       favorites: strip(favDocs),
       watchHistory: strip(historyDocs),
-      alreadyWatched: strip(watchedDocs),
-      watchlist: strip(watchlistDocs),
+      alreadyWatched: cleanWatched,
+      watchlist: cleanWatchlist,
       searchHistory: strip(searchHistoryDocs),
     });
   } catch (error: any) {
@@ -44,6 +79,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { favorites, watchHistory, alreadyWatched, watchlist, searchHistory } = body;
+    const { cleanWatched, cleanWatchlist } = resolveExclusiveLists(alreadyWatched, watchlist);
 
     const db = await getDb();
     const userId = session.user.email;
@@ -53,7 +89,7 @@ export async function POST(request: Request) {
         await db.collection('favorites').deleteMany({ userId });
         if (favorites?.length) {
           await db.collection('favorites').insertMany(
-            favorites.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+            favorites.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),
@@ -61,23 +97,23 @@ export async function POST(request: Request) {
         await db.collection('watchHistory').deleteMany({ userId });
         if (watchHistory?.length) {
           await db.collection('watchHistory').insertMany(
-            watchHistory.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+            watchHistory.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),
       (async () => {
         await db.collection('alreadyWatched').deleteMany({ userId });
-        if (alreadyWatched?.length) {
+        if (cleanWatched.length) {
           await db.collection('alreadyWatched').insertMany(
-            alreadyWatched.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+            cleanWatched.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),
       (async () => {
         await db.collection('watchlist').deleteMany({ userId });
-        if (watchlist?.length) {
+        if (cleanWatchlist.length) {
           await db.collection('watchlist').insertMany(
-            watchlist.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+            cleanWatchlist.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),
@@ -85,7 +121,7 @@ export async function POST(request: Request) {
         await db.collection('searchHistory').deleteMany({ userId });
         if (searchHistory?.length) {
           await db.collection('searchHistory').insertMany(
-            searchHistory.map((item: any) => ({ userId, ...item, updatedAt: new Date() }))
+            searchHistory.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),

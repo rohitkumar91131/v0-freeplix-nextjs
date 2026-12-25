@@ -23,11 +23,14 @@ export async function POST(request: Request) {
     const userId = session.user.email;
 
     if (action === 'add') {
-      await db.collection('alreadyWatched').updateOne(
-        { userId, id: item.id, type: item.type },
-        { $set: { userId, ...item, updatedAt: new Date() } },
-        { upsert: true }
-      );
+      await Promise.all([
+        db.collection('alreadyWatched').updateOne(
+          { userId, id: item.id, type: item.type },
+          { $set: { ...item, userId, updatedAt: new Date() } },
+          { upsert: true }
+        ),
+        db.collection('watchlist').deleteOne({ userId, id: item.id, type: item.type }),
+      ]);
     } else if (action === 'remove') {
       await db.collection('alreadyWatched').deleteOne({ userId, id: item.id, type: item.type });
     } else {

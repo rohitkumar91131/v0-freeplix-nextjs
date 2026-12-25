@@ -74,6 +74,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         addedAt: Date.now(),
       });
       setWatchedIds((prev) => new Set([...prev, item.id]));
+      setWatchlistIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
     }
   };
 
@@ -93,6 +94,7 @@ export default function MediaGrid({ items, type }: MediaGridProps) {
         addedAt: Date.now(),
       });
       setWatchlistIds((prev) => new Set([...prev, item.id]));
+      setWatchedIds((prev) => { const s = new Set(prev); s.delete(item.id); return s; });
     }
   };
 
