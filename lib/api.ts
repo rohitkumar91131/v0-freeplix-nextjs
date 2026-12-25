@@ -59,19 +59,46 @@ export async function fetchSeasonDetails(tvId: number, season: number) {
   return res.json();
 }
 
+export async function fetchEpisodeDetails(tvId: number, season: number, episode: number) {
+  const res = await fetch(`/api/tmdb/tv/${tvId}/season/${season}/episode/${episode}`);
+  if (!res.ok) throw new Error('Failed to fetch episode details');
+  return res.json();
+}
+
 export async function fetchSearch(query: string, type: 'all' | 'movie' | 'tv' = 'all', page = 1) {
   const params = new URLSearchParams({ q: query, type, page: String(page) });
   const res = await fetch(`/api/tmdb/search?${params}`);
   if (!res.ok) throw new Error('Search failed');
-  return res.json() as Promise<{ movies: any[]; tvShows: any[] }>;
+  return res.json() as Promise<{ movies: any[]; tvShows: any[]; people?: any[] }>;
 }
 
-export type NewReleaseCategory = 'all' | 'movies' | 'shows' | 'upcoming';
+export type NewReleaseCategory = 'all' | 'movies' | 'shows' | 'airing-today' | 'upcoming';
 
 export async function fetchNewReleases(category: NewReleaseCategory = 'all', page = 1) {
   const params = new URLSearchParams({ category, page: String(page) });
   const res = await fetch(`/api/tmdb/new?${params}`);
   if (!res.ok) throw new Error('Failed to fetch new releases');
+  return res.json() as Promise<{ results: any[]; page: number; nextPage?: number; hasMore: boolean }>;
+}
+
+export type BrowseMode = 'popular' | 'top_rated' | 'trending';
+
+export async function fetchDiscoverMedia(options: {
+  type: 'movie' | 'tv';
+  mode?: BrowseMode;
+  genreId?: number | null;
+  language?: string | null;
+  page?: number;
+}) {
+  const params = new URLSearchParams({
+    type: options.type,
+    mode: options.mode || 'popular',
+    page: String(options.page || 1),
+  });
+  if (options.genreId) params.set('genre', String(options.genreId));
+  if (options.language) params.set('language', options.language);
+  const res = await fetch(`/api/tmdb/discover?${params}`);
+  if (!res.ok) throw new Error('Failed to fetch discover media');
   return res.json() as Promise<{ results: any[]; page: number; nextPage?: number; hasMore: boolean }>;
 }
 

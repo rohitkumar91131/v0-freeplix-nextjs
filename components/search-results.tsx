@@ -1,16 +1,20 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import Link from 'next/link';
+import type { TMDBMovie, TMDBTVShow, TMDBPersonSummary } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
+import LazyPosterImage from '@/components/lazy-poster-image';
+import { Users } from 'lucide-react';
 
 interface SearchResultsProps {
   results: (TMDBMovie | TMDBTVShow)[];
+  people?: TMDBPersonSummary[];
 }
 
-export default function SearchResults({ results }: SearchResultsProps) {
+export default function SearchResults({ results, people = [] }: SearchResultsProps) {
   const {
     favorites,
     alreadyWatched,
@@ -156,7 +160,7 @@ export default function SearchResults({ results }: SearchResultsProps) {
     ]
   );
 
-  if (cardItems.length === 0) {
+  if (cardItems.length === 0 && people.length === 0) {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground text-lg">No results found</p>
@@ -165,11 +169,52 @@ export default function SearchResults({ results }: SearchResultsProps) {
   }
 
   return (
-    <VirtualMediaGrid
-      items={cardItems}
-      getItemKey={getItemKey}
-      renderItem={renderCard}
-      resetKey={`search-${cardItems.length}-${cardItems[0]?.id ?? 0}`}
-    />
+    <div className="space-y-8">
+      {people.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <Users className="w-5 h-5 text-blue-400" />
+            Actors &amp; People ({people.length})
+          </h3>
+          <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 snap-x">
+            {people.slice(0, 12).map((person) => (
+              <Link
+                key={person.id}
+                href={`/person/${person.id}`}
+                className="group shrink-0 w-28 sm:w-36 snap-start rounded-xl overflow-hidden border border-white/10 bg-zinc-900/70 hover:border-blue-500/50 transition-transform duration-200 hover:-translate-y-1 text-center media-card-contain"
+              >
+                <div className="aspect-[2/3] w-full overflow-hidden bg-zinc-900">
+                  <LazyPosterImage posterPath={person.profile_path} alt={person.name} />
+                </div>
+                <div className="p-2">
+                  <p className="text-xs font-semibold line-clamp-1 group-hover:text-blue-400">
+                    {person.name}
+                  </p>
+                  {person.known_for_department && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-1">
+                      {person.known_for_department}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {cardItems.length > 0 && (
+        <section className="space-y-3">
+          {people.length > 0 && (
+            <h3 className="text-lg font-bold">Movies &amp; Shows ({cardItems.length})</h3>
+          )}
+          <VirtualMediaGrid
+            items={cardItems}
+            getItemKey={getItemKey}
+            renderItem={renderCard}
+            resetKey={`search-${cardItems.length}-${cardItems[0]?.id ?? 0}`}
+          />
+        </section>
+      )}
+    </div>
   );
 }

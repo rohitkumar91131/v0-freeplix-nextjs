@@ -6,7 +6,7 @@ import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchNewReleases, NewReleaseCategory } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Flame, Film, Tv, CalendarClock } from 'lucide-react';
+import { Flame, Film, Tv, CalendarClock, Radio } from 'lucide-react';
 import { SkeletonGrid } from '@/components/skeletons';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
@@ -23,6 +23,7 @@ const CATEGORIES: Array<{
   { id: 'all', label: 'All New', icon: Flame },
   { id: 'movies', label: 'New Movies', icon: Film },
   { id: 'shows', label: 'New Shows', icon: Tv },
+  { id: 'airing-today', label: 'Airing Today', icon: Radio },
   { id: 'upcoming', label: 'Upcoming', icon: CalendarClock },
 ];
 

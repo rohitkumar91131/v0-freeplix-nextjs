@@ -10,9 +10,11 @@ import ScrollToTopButton from '@/components/scroll-to-top';
 import LazyPosterImage from '@/components/lazy-poster-image';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
+import ImageGallery, { type GallerySection } from '@/components/image-gallery';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 import {
   ArrowLeft,
@@ -27,11 +29,13 @@ import {
   ChevronDown,
   ChevronUp,
   Sparkles,
-  Camera,
+  Images,
+  ListOrdered,
 } from 'lucide-react';
 
 type FilmographyFilter = 'all' | 'movie' | 'tv' | 'crew';
 type FilmographySort = 'popular' | 'newest';
+type PersonMainTab = 'filmography' | 'gallery' | 'timeline';
 
 interface PersonClientProps {
   person: TMDBPerson;
@@ -79,7 +83,6 @@ function dedupeCredits(credits: TMDBPersonCredit[]): TMDBPersonCredit[] {
     if (!existing) {
       map.set(key, credit);
     } else {
-      // Combine multiple roles/jobs on the same title cleanly
       const existingRole = existing.character || existing.job || '';
       const nextRole = credit.character || credit.job || '';
       if (nextRole && !existingRole.includes(nextRole)) {
@@ -108,6 +111,7 @@ export default function PersonClient({ person }: PersonClientProps) {
     removeFromWatchlist,
   } = useBackendActions();
 
+  const [mainTab, setMainTab] = useState<PersonMainTab>('filmography');
   const [filter, setFilter] = useState<FilmographyFilter>('all');
   const [sortBy, setSortBy] = useState<FilmographySort>('popular');
   const [bioExpanded, setBioExpanded] = useState(false);
@@ -120,7 +124,6 @@ export default function PersonClient({ person }: PersonClientProps) {
     applyBrowserMetadata({ title: person.name, emoji: '🎭' });
   }, [person.name]);
 
-  // Smooth GSAP hero reveal
   useEffect(() => {
     const el = heroRef.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -134,7 +137,6 @@ export default function PersonClient({ person }: PersonClientProps) {
     };
   }, [person.id]);
 
-  // Smooth GSAP transition when changing filmography filter/sort
   useEffect(() => {
     if (!hasMountedFilterRef.current) {
       hasMountedFilterRef.current = true;
@@ -171,7 +173,6 @@ export default function PersonClient({ person }: PersonClientProps) {
     return map;
   }, [castCredits, crewCredits]);
 
-  // Top "Known For" highlights (prioritizing postered titles with strong vote_count + popularity)
   const knownFor = useMemo(() => {
     const pool = castCredits.length > 0 ? castCredits : crewCredits;
     return [...pool]
@@ -228,6 +229,58 @@ export default function PersonClient({ person }: PersonClientProps) {
       };
     });
   }, [castCredits, crewCredits, filter, sortBy]);
+
+  // Career Timeline grouped by year (newest first)
+  const timelineGroups = useMemo(() => {
+    const all = [...castCredits, ...crewCredits];
+    const seen = new Set<string>();
+    const unique: TMDBPersonCredit[] = [];
+    for (const c of all) {
+      const key = `${c.media_type}-${c.id}-${c.character || c.job || ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(c);
+    }
+
+    unique.sort((a, b) => getCreditDate(b).localeCompare(getCreditDate(a)));
+
+    const groups = new Map<string, TMDBPersonCredit[]>();
+    for (const item of unique) {
+      const year = getCreditDate(item).slice(0, 4) || 'Upcoming / TBA';
+      const arr = groups.get(year) ?? [];
+      arr.push(item);
+      groups.set(year, arr);
+    }
+    return Array.from(groups.entries());
+  }, [castCredits, crewCredits]);
+
+  // Full Actor Image Gallery: Profile Photos + Tagged Scene Images
+  const gallerySections = useMemo<GallerySection[]>(() => {
+    const profilePhotos = person.images?.profiles ?? [];
+    const taggedScenes = (person.tagged_images?.results ?? []).map((img) => ({
+      ...img,
+      caption: img.media?.title || img.media?.name || undefined,
+    }));
+    return [
+      {
+        id: 'profiles',
+        label: 'Photos',
+        aspect: 'poster',
+        images: profilePhotos,
+      },
+      {
+        id: 'tagged',
+        label: 'Scene Stills',
+        aspect: 'video',
+        images: taggedScenes,
+      },
+    ];
+  }, [person.images?.profiles, person.tagged_images?.results]);
+
+  const totalGalleryCount = useMemo(
+    () => gallerySections.reduce((sum, s) => sum + s.images.length, 0),
+    [gallerySections]
+  );
 
   const favoriteKeys = useMemo(
     () => new Set(favorites.map((f) => `${f.type}-${f.id}`)),
@@ -337,7 +390,6 @@ export default function PersonClient({ person }: PersonClientProps) {
   const age = calculateAge(person.birthday, person.deathday);
   const biography = person.biography?.trim() || '';
   const isLongBio = biography.length > 420;
-  const photos = (person.images?.profiles ?? []).slice(0, 12);
 
   const externalLinks = [
     person.external_ids?.imdb_id
@@ -383,13 +435,12 @@ export default function PersonClient({ person }: PersonClientProps) {
                   </Badge>
                 )}
                 <Badge variant="outline" className="rounded-full text-xs">
-                  {castCredits.length} Credits
+                  {movieCount} Movies • {tvCount} Shows
                 </Badge>
               </div>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{person.name}</h1>
             </div>
 
-            {/* Personal Metadata */}
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
               {birthdayFormatted && (
                 <div className="flex items-center gap-2">
@@ -417,7 +468,6 @@ export default function PersonClient({ person }: PersonClientProps) {
               )}
             </div>
 
-            {/* External / Social Links */}
             {externalLinks.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {externalLinks.map((link) => (
@@ -437,7 +487,6 @@ export default function PersonClient({ person }: PersonClientProps) {
               </div>
             )}
 
-            {/* Biography */}
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-lg">Biography</CardTitle>
@@ -541,136 +590,184 @@ export default function PersonClient({ person }: PersonClientProps) {
           </section>
         )}
 
-        {/* ── Photos Strip ─────────────────────────────────────── */}
-        {photos.length > 1 && (
-          <section className="space-y-4">
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <Camera className="w-5 h-5 text-blue-400" />
-              Photos ({photos.length})
-            </h2>
-            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-              {photos.map((photo) => (
-                <div
-                  key={photo.file_path}
-                  className="shrink-0 w-28 sm:w-36 aspect-[2/3] rounded-xl overflow-hidden border border-white/10 bg-zinc-900 snap-start media-card-contain"
+        {/* ── Main Tabs: Filmography | Actor Image Gallery | Timeline ── */}
+        <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as PersonMainTab)}>
+          <TabsList
+            className="rounded-2xl p-1 gap-1 flex-wrap h-auto"
+            style={{ background: 'rgba(255,255,255,0.07)' }}
+          >
+            <TabsTrigger
+              value="filmography"
+              className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+            >
+              <Film className="w-4 h-4" />
+              Filmography ({castCredits.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="gallery"
+              className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+            >
+              <Images className="w-4 h-4" />
+              Image Gallery ({totalGalleryCount})
+            </TabsTrigger>
+            <TabsTrigger
+              value="timeline"
+              className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+            >
+              <ListOrdered className="w-4 h-4" />
+              Career Timeline
+            </TabsTrigger>
+          </TabsList>
+
+          {/* ── Filmography Tab ── */}
+          <TabsContent value="filmography" className="mt-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant={filter === 'all' ? 'default' : 'outline'}
+                  onClick={() => setFilter('all')}
+                  className={`rounded-full gap-1.5 ${
+                    filter === 'all'
+                      ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                  }`}
                 >
-                  <LazyPosterImage posterPath={photo.file_path} alt={person.name} />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── Full Filmography (Virtualized 4/3/2 Grid) ────────── */}
-        <section className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-2xl font-bold">
-              Filmography ({filteredCredits.length})
-            </h2>
-
-            {/* Sort toggle */}
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant={sortBy === 'popular' ? 'default' : 'outline'}
-                onClick={() => setSortBy('popular')}
-                className={`rounded-full gap-1.5 ${
-                  sortBy === 'popular'
-                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                    : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5" />
-                Popular
-              </Button>
-              <Button
-                size="sm"
-                variant={sortBy === 'newest' ? 'default' : 'outline'}
-                onClick={() => setSortBy('newest')}
-                className={`rounded-full gap-1.5 ${
-                  sortBy === 'newest'
-                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                    : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                Newest
-              </Button>
-            </div>
-          </div>
-
-          {/* Filter pills */}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={filter === 'all' ? 'default' : 'outline'}
-              onClick={() => setFilter('all')}
-              className={`rounded-full gap-1.5 ${
-                filter === 'all'
-                  ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                  : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-              }`}
-            >
-              All ({castCredits.length})
-            </Button>
-            <Button
-              size="sm"
-              variant={filter === 'movie' ? 'default' : 'outline'}
-              onClick={() => setFilter('movie')}
-              className={`rounded-full gap-1.5 ${
-                filter === 'movie'
-                  ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                  : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-              }`}
-            >
-              <Film className="w-3.5 h-3.5" />
-              Movies ({movieCount})
-            </Button>
-            <Button
-              size="sm"
-              variant={filter === 'tv' ? 'default' : 'outline'}
-              onClick={() => setFilter('tv')}
-              className={`rounded-full gap-1.5 ${
-                filter === 'tv'
-                  ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                  : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-              }`}
-            >
-              <Tv className="w-3.5 h-3.5" />
-              TV Shows ({tvCount})
-            </Button>
-            {crewCredits.length > 0 && (
-              <Button
-                size="sm"
-                variant={filter === 'crew' ? 'default' : 'outline'}
-                onClick={() => setFilter('crew')}
-                className={`rounded-full gap-1.5 ${
-                  filter === 'crew'
-                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                    : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
-                }`}
-              >
-                <Clapperboard className="w-3.5 h-3.5" />
-                Crew ({crewCredits.length})
-              </Button>
-            )}
-          </div>
-
-          <div ref={gridWrapperRef}>
-            {filteredCredits.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground text-sm">
-                No titles found in this category.
+                  All ({castCredits.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === 'movie' ? 'default' : 'outline'}
+                  onClick={() => setFilter('movie')}
+                  className={`rounded-full gap-1.5 ${
+                    filter === 'movie'
+                      ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                  }`}
+                >
+                  <Film className="w-3.5 h-3.5" />
+                  Movies ({movieCount})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === 'tv' ? 'default' : 'outline'}
+                  onClick={() => setFilter('tv')}
+                  className={`rounded-full gap-1.5 ${
+                    filter === 'tv'
+                      ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                  }`}
+                >
+                  <Tv className="w-3.5 h-3.5" />
+                  TV Shows ({tvCount})
+                </Button>
+                {crewCredits.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant={filter === 'crew' ? 'default' : 'outline'}
+                    onClick={() => setFilter('crew')}
+                    className={`rounded-full gap-1.5 ${
+                      filter === 'crew'
+                        ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                        : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    <Clapperboard className="w-3.5 h-3.5" />
+                    Crew ({crewCredits.length})
+                  </Button>
+                )}
               </div>
-            ) : (
-              <VirtualMediaGrid
-                items={filteredCredits}
-                getItemKey={getItemKey}
-                renderItem={renderCard}
-                resetKey={`person-${person.id}-${filter}-${sortBy}`}
-              />
-            )}
-          </div>
-        </section>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={sortBy === 'popular' ? 'default' : 'outline'}
+                  onClick={() => setSortBy('popular')}
+                  className={`rounded-full gap-1.5 ${
+                    sortBy === 'popular'
+                      ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  Popular
+                </Button>
+                <Button
+                  size="sm"
+                  variant={sortBy === 'newest' ? 'default' : 'outline'}
+                  onClick={() => setSortBy('newest')}
+                  className={`rounded-full gap-1.5 ${
+                    sortBy === 'newest'
+                      ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  Newest
+                </Button>
+              </div>
+            </div>
+
+            <div ref={gridWrapperRef}>
+              {filteredCredits.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground text-sm">
+                  No titles found in this category.
+                </div>
+              ) : (
+                <VirtualMediaGrid
+                  items={filteredCredits}
+                  getItemKey={getItemKey}
+                  renderItem={renderCard}
+                  resetKey={`person-${person.id}-${filter}-${sortBy}`}
+                />
+              )}
+            </div>
+          </TabsContent>
+
+          {/* ── Full Actor Image Gallery Tab (Photos + Tagged Scene Stills) ── */}
+          <TabsContent value="gallery" className="mt-6">
+            <ImageGallery
+              sections={gallerySections}
+              emptyMessage={`No gallery images available for ${person.name}.`}
+            />
+          </TabsContent>
+
+          {/* ── Career Timeline Tab ── */}
+          <TabsContent value="timeline" className="mt-6">
+            <Card>
+              <CardContent className="pt-6 space-y-6">
+                {timelineGroups.map(([year, credits]) => (
+                  <div key={year} className="space-y-2 border-l-2 border-white/15 pl-4">
+                    <h3 className="text-sm font-bold text-blue-400">{year}</h3>
+                    <div className="space-y-2">
+                      {credits.map((credit, idx) => (
+                        <Link
+                          key={`${credit.media_type}-${credit.id}-${idx}`}
+                          href={`/detail/${credit.media_type}/${credit.id}`}
+                          className="flex items-center justify-between gap-3 py-1.5 px-2.5 -mx-2.5 rounded-lg hover:bg-white/5 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-white truncate">
+                              {getCreditTitle(credit)}
+                            </p>
+                            {(credit.character || credit.job) && (
+                              <p className="text-xs text-muted-foreground truncate">
+                                {credit.character ? `as ${credit.character}` : credit.job}
+                              </p>
+                            )}
+                          </div>
+                          <Badge variant="outline" className="text-[11px] shrink-0">
+                            {credit.media_type === 'movie' ? 'Film' : 'Series'}
+                          </Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </main>
 
       <ScrollToTopButton />

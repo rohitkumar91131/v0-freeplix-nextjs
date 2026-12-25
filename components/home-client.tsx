@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import gsap from 'gsap';
-import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import type { TMDBMovie, TMDBTVShow, TMDBPersonSummary } from '@/lib/tmdb';
 import type { NewReleaseItem } from '@/lib/tmdb-server';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SearchResults from '@/components/search-results';
@@ -23,6 +23,7 @@ interface HomeClientProps {
   initialTab: HomeTab;
   initialQuery: string;
   initialSearchResults: (TMDBMovie | TMDBTVShow)[];
+  initialSearchPeople?: TMDBPersonSummary[];
   initialNewReleases: NewReleaseItem[];
   initialNewNextPage: number;
   initialNewHasMore: boolean;
@@ -38,6 +39,7 @@ export default function HomeClient({
   initialTab,
   initialQuery,
   initialSearchResults,
+  initialSearchPeople = [],
   initialNewReleases,
   initialNewNextPage,
   initialNewHasMore,
@@ -53,6 +55,7 @@ export default function HomeClient({
   const [activeTab, setActiveTab] = useState<HomeTab>(initialTab);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [searchResults, setSearchResults] = useState<(TMDBMovie | TMDBTVShow)[]>(initialSearchResults);
+  const [searchPeople, setSearchPeople] = useState<TMDBPersonSummary[]>(initialSearchPeople);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const lastFetchedQueryRef = useRef(initialQuery);
@@ -108,6 +111,7 @@ export default function HomeClient({
         const results = await fetchSearch(q, 'all');
         const combined = [...results.movies, ...results.tvShows];
         setSearchResults(combined);
+        setSearchPeople(results.people ?? []);
         setError('');
       } catch {
         setError('Search failed. Please try again.');
@@ -212,7 +216,7 @@ export default function HomeClient({
                 {loading && activeTab === 'search' ? (
                   <SkeletonGrid count={12} />
                 ) : (
-                  <SearchResults results={searchResults} />
+                  <SearchResults results={searchResults} people={searchPeople} />
                 )}
               </TabsContent>
             )}

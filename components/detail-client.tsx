@@ -1,23 +1,52 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import type { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import type {
+  TMDBCastMember,
+  TMDBCrewMember,
+  TMDBMovie,
+  TMDBTVShow,
+  TMDBWatchProviderRegion,
+} from '@/lib/tmdb';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Heart, Play, ArrowLeft, CheckCircle, Bookmark, Clapperboard, Sparkles } from 'lucide-react';
-import Header from '@/components/header';
-import SeasonSelector from '@/components/season-selector';
-import { getWatchPosition } from '@/lib/cookies';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import Header from '@/components/header';
+import ScrollToTopButton from '@/components/scroll-to-top';
+import SeasonSelector from '@/components/season-selector';
+import LazyPosterImage from '@/components/lazy-poster-image';
+import ImageGallery, { type GallerySection } from '@/components/image-gallery';
+import MediaCard, { type MediaCardData } from '@/components/media-card';
+import { getWatchPosition } from '@/lib/cookies';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
-import LazyPosterImage from '@/components/lazy-poster-image';
+import {
+  Heart,
+  Play,
+  ArrowLeft,
+  CheckCircle,
+  Bookmark,
+  Clapperboard,
+  Sparkles,
+  Users,
+  Images,
+  Video,
+  Briefcase,
+  MessageSquare,
+  ExternalLink,
+  Tv,
+  CalendarClock,
+  Layers,
+  Tag,
+  Globe,
+} from 'lucide-react';
 
 const DETAIL_AI_DISPLAY_COUNT = 10;
 const DETAIL_AI_REQUEST_COUNT = 12;
@@ -31,6 +60,65 @@ interface DetailClientProps {
   item: TMDBMovie | TMDBTVShow;
   type: 'movie' | 'tv';
   id: string;
+}
+
+function formatMoney(amount?: number): string | null {
+  if (!amount || amount <= 0) return null;
+  if (amount >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(2)}B`;
+  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`;
+  return `$${amount.toLocaleString('en-US')}`;
+}
+
+function formatVotes(count?: number): string {
+  if (!count || count <= 0) return '';
+  if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
+  return String(count);
+}
+
+function getCertification(item: TMDBMovie | TMDBTVShow, type: 'movie' | 'tv'): string | null {
+  if (type === 'movie' && 'release_dates' in item && item.release_dates?.results) {
+    const regions = item.release_dates.results;
+    const preferred =
+      regions.find((r) => r.iso_3166_1 === 'IN') ||
+      regions.find((r) => r.iso_3166_1 === 'US') ||
+      regions[0];
+    const cert = preferred?.release_dates?.find((d) => d.certification?.trim())?.certification;
+    return cert?.trim() || null;
+  }
+  if (type === 'tv' && 'content_ratings' in item && item.content_ratings?.results) {
+    const regions = item.content_ratings.results;
+    const preferred =
+      regions.find((r) => r.iso_3166_1 === 'IN') ||
+      regions.find((r) => r.iso_3166_1 === 'US') ||
+      regions[0];
+    return preferred?.rating?.trim() || null;
+  }
+  return null;
+}
+
+function getWatchProviders(
+  item: TMDBMovie | TMDBTVShow
+): { region: string; data: TMDBWatchProviderRegion } | null {
+  const results = item['watch/providers']?.results;
+  if (!results) return null;
+  for (const code of ['IN', 'US', 'GB']) {
+    const candidate = results[code];
+    if (
+      candidate &&
+      (candidate.flatrate?.length ||
+        candidate.free?.length ||
+        candidate.ads?.length ||
+        candidate.rent?.length ||
+        candidate.buy?.length)
+    ) {
+      return { region: code, data: candidate };
+    }
+  }
+  const firstKey = Object.keys(results).find((code) => {
+    const c = results[code];
+    return c?.flatrate?.length || c?.rent?.length || c?.buy?.length;
+  });
+  return firstKey ? { region: firstKey, data: results[firstKey] } : null;
 }
 
 export default function DetailClient({ item, type, id }: DetailClientProps) {
@@ -49,8 +137,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
     watchlist,
   } = useBackendActions();
 
-  const [isTrailerOpen, setIsTrailerOpen] = useState(false);
+  const [activeVideo, setActiveVideo] = useState<{ key: string; name: string } | null>(null);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
+  const [mediaHubTab, setMediaHubTab] = useState<'cast' | 'gallery' | 'videos' | 'crew' | 'reviews'>('cast');
+  const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
+
   const [aiSimilarLoading, setAiSimilarLoading] = useState(false);
   const [aiSimilarError, setAiSimilarError] = useState('');
   const [aiSimilarMovies, setAiSimilarMovies] = useState<AISimilarItem[]>([]);
@@ -73,15 +164,222 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
   const backdropUrl = getTMDBImageUrl(item.backdrop_path, 'w780');
   const posterUrl = getTMDBImageUrl(item.poster_path, 'w342');
   const releaseYear = ('release_date' in item ? item.release_date : item.first_air_date)?.slice(0, 4);
+  const certification = useMemo(() => getCertification(item, type), [item, type]);
+  const watchProviders = useMemo(() => getWatchProviders(item), [item]);
 
-  const trailer =
-    item.videos?.results?.find(
-      (video) =>
-        video.site === 'YouTube' &&
-        (video.type === 'Trailer' || video.type === 'Teaser') &&
-        (video.official || video.type === 'Trailer')
-    ) || item.videos?.results?.find((video) => video.site === 'YouTube');
-  const trailerUrl = trailer ? `https://www.youtube.com/embed/${trailer.key}?autoplay=1&rel=0` : null;
+  const youtubeVideos = useMemo(
+    () => (item.videos?.results ?? []).filter((v) => v.site === 'YouTube'),
+    [item.videos?.results]
+  );
+  const primaryTrailer = useMemo(
+    () =>
+      youtubeVideos.find(
+        (v) => (v.type === 'Trailer' || v.type === 'Teaser') && (v.official || v.type === 'Trailer')
+      ) || youtubeVideos[0],
+    [youtubeVideos]
+  );
+
+  // Full cast (prefer aggregate_credits on TV shows so all seasons + episode counts appear)
+  const castList = useMemo<TMDBCastMember[]>(() => {
+    if (type === 'tv' && 'aggregate_credits' in item && item.aggregate_credits?.cast?.length) {
+      return item.aggregate_credits.cast.slice(0, 24);
+    }
+    return (item.credits?.cast ?? []).slice(0, 24);
+  }, [item, type]);
+
+  // Deduplicated key crew
+  const crewList = useMemo<TMDBCrewMember[]>(() => {
+    const rawCrew =
+      type === 'tv' && 'aggregate_credits' in item && item.aggregate_credits?.crew?.length
+        ? item.aggregate_credits.crew
+        : item.credits?.crew ?? [];
+
+    const priorityJobs = new Set([
+      'Director',
+      'Writer',
+      'Screenplay',
+      'Story',
+      'Executive Producer',
+      'Producer',
+      'Director of Photography',
+      'Original Music Composer',
+      'Music',
+      'Editor',
+      'Creator',
+    ]);
+
+    const seen = new Map<number, TMDBCrewMember>();
+    for (const member of rawCrew) {
+      const job = member.job || member.jobs?.[0]?.job || member.department || '';
+      if (!seen.has(member.id)) {
+        seen.set(member.id, { ...member, job });
+      } else if (priorityJobs.has(job)) {
+        const prev = seen.get(member.id)!;
+        if (prev.job && !prev.job.includes(job)) {
+          seen.set(member.id, { ...prev, job: `${prev.job}, ${job}` });
+        }
+      }
+    }
+
+    return Array.from(seen.values())
+      .sort((a, b) => {
+        const aPrio = priorityJobs.has((a.job || '').split(',')[0].trim()) ? 1 : 0;
+        const bPrio = priorityJobs.has((b.job || '').split(',')[0].trim()) ? 1 : 0;
+        return bPrio - aPrio;
+      })
+      .slice(0, 20);
+  }, [item, type]);
+
+  const directors = useMemo(
+    () =>
+      (item.credits?.crew ?? []).filter((m) => m.job === 'Director'),
+    [item.credits?.crew]
+  );
+
+  // Image Gallery sections (Backdrops, Posters, Logos)
+  const gallerySections = useMemo<GallerySection[]>(
+    () => [
+      {
+        id: 'backdrops',
+        label: 'Backdrops',
+        aspect: 'video',
+        images: item.images?.backdrops ?? [],
+      },
+      {
+        id: 'posters',
+        label: 'Posters',
+        aspect: 'poster',
+        images: item.images?.posters ?? [],
+      },
+      {
+        id: 'logos',
+        label: 'Logos',
+        aspect: 'logo',
+        images: item.images?.logos ?? [],
+      },
+    ],
+    [item.images]
+  );
+  const totalGalleryImages = useMemo(
+    () => gallerySections.reduce((sum, s) => sum + s.images.length, 0),
+    [gallerySections]
+  );
+
+  const keywords = useMemo(() => {
+    if (type === 'movie' && 'keywords' in item) {
+      return (item.keywords as { keywords?: Array<{ id: number; name: string }> })?.keywords ?? [];
+    }
+    if (type === 'tv' && 'keywords' in item) {
+      return (item.keywords as { results?: Array<{ id: number; name: string }> })?.results ?? [];
+    }
+    return [];
+  }, [item, type]);
+
+  const reviews = item.reviews?.results ?? [];
+
+  // Native TMDB Similar & Recommended titles (deduped)
+  const relatedMedia = useMemo(() => {
+    const recList = (item.recommendations?.results ?? []) as (TMDBMovie | TMDBTVShow)[];
+    const simList = (item.similar?.results ?? []) as (TMDBMovie | TMDBTVShow)[];
+    const map = new Map<number, TMDBMovie | TMDBTVShow>();
+    for (const entry of [...recList, ...simList]) {
+      if (entry.id !== item.id && !map.has(entry.id)) {
+        map.set(entry.id, entry);
+      }
+    }
+    return Array.from(map.values()).slice(0, 12);
+  }, [item.id, item.recommendations?.results, item.similar?.results]);
+
+  const relatedMap = useMemo(() => {
+    const map = new Map<number, TMDBMovie | TMDBTVShow>();
+    relatedMedia.forEach((m) => map.set(m.id, m));
+    return map;
+  }, [relatedMedia]);
+
+  const relatedCards = useMemo<MediaCardData[]>(
+    () =>
+      relatedMedia.map((entry) => ({
+        id: entry.id,
+        media_type: type,
+        title: 'title' in entry ? entry.title : entry.name,
+        poster_path: entry.poster_path,
+        vote_average: entry.vote_average ?? 0,
+        dateLabel: ('release_date' in entry ? entry.release_date : entry.first_air_date)?.slice(0, 4) || '',
+      })),
+    [relatedMedia, type]
+  );
+
+  const favoriteKeys = useMemo(
+    () => new Set(favorites.map((f) => `${f.type}-${f.id}`)),
+    [favorites]
+  );
+  const watchedKeys = useMemo(
+    () => new Set(alreadyWatched.map((w) => `${w.type}-${w.id}`)),
+    [alreadyWatched]
+  );
+  const watchlistKeys = useMemo(
+    () => new Set(watchlist.map((w) => `${w.type}-${w.id}`)),
+    [watchlist]
+  );
+
+  const handleToggleRelatedFavorite = useCallback(
+    (mediaId: number, mediaType: 'movie' | 'tv') => {
+      const entry = relatedMap.get(mediaId);
+      if (!entry) return;
+      if (favoriteKeys.has(`${mediaType}-${mediaId}`)) {
+        removeFavorite(mediaId, mediaType);
+      } else {
+        addFavorite({
+          id: mediaId,
+          type: mediaType,
+          title: 'title' in entry ? entry.title : entry.name,
+          poster_path: entry.poster_path,
+          overview: entry.overview,
+          vote_average: entry.vote_average,
+          date: ('release_date' in entry ? entry.release_date : entry.first_air_date) || '',
+        });
+      }
+    },
+    [relatedMap, favoriteKeys, addFavorite, removeFavorite]
+  );
+
+  const handleToggleRelatedWatched = useCallback(
+    (mediaId: number, mediaType: 'movie' | 'tv') => {
+      const entry = relatedMap.get(mediaId);
+      if (!entry) return;
+      if (watchedKeys.has(`${mediaType}-${mediaId}`)) {
+        removeFromAlreadyWatched(mediaId, mediaType);
+      } else {
+        addToAlreadyWatched({
+          id: mediaId,
+          type: mediaType,
+          title: 'title' in entry ? entry.title : entry.name,
+          poster_path: entry.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [relatedMap, watchedKeys, addToAlreadyWatched, removeFromAlreadyWatched]
+  );
+
+  const handleToggleRelatedWatchlist = useCallback(
+    (mediaId: number, mediaType: 'movie' | 'tv') => {
+      const entry = relatedMap.get(mediaId);
+      if (!entry) return;
+      if (watchlistKeys.has(`${mediaType}-${mediaId}`)) {
+        removeFromWatchlist(mediaId, mediaType);
+      } else {
+        addToWatchlist({
+          id: mediaId,
+          type: mediaType,
+          title: 'title' in entry ? entry.title : entry.name,
+          poster_path: entry.poster_path,
+          addedAt: Date.now(),
+        });
+      }
+    },
+    [relatedMap, watchlistKeys, addToWatchlist, removeFromWatchlist]
+  );
 
   useEffect(() => {
     const position = getWatchPosition(item.id);
@@ -123,12 +421,6 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
     router.push(`/player/${type}/${id}`);
   };
 
-  const scrollToAIRecommendations = () => {
-    requestAnimationFrame(() => {
-      aiRecommendationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
   const handleRecommendSimilarByAI = async () => {
     if (aiSimilarLoading) return;
     const seedTitle = title;
@@ -154,7 +446,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
           messages: [
             {
               role: 'user',
-              content: `Recommend at least ${DETAIL_AI_REQUEST_COUNT} similar ${mediaLabel} for "${seedTitle}". Final picks must be fresh and unseen for me. Focus on tone, story style, and emotional vibe. Context: ${seedOverview}`,
+              content: `Recommend at least ${DETAIL_AI_REQUEST_COUNT} similar ${mediaLabel} for "${seedTitle}". Final picks must be fresh and unseen for me. Context: ${seedOverview}`,
             },
           ],
           selectedMovies: [seedTitle],
@@ -180,7 +472,9 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
             .slice(0, DETAIL_AI_DISPLAY_COUNT)
         : [];
       setAiSimilarMovies(recommendations as AISimilarItem[]);
-      scrollToAIRecommendations();
+      requestAnimationFrame(() => {
+        aiRecommendationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } catch (err: any) {
       setAiSimilarError(err?.message || 'Failed to load AI recommendations');
       setAiSimilarMovies([]);
@@ -189,29 +483,62 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
     }
   };
 
-  const getRecommendationType = (movie: AISimilarItem): 'movie' | 'tv' => {
-    return movie.media_type === 'tv' ? 'tv' : 'movie';
-  };
+  // External links
+  const imdbId = item.external_ids?.imdb_id || ('imdb_id' in item ? item.imdb_id : null);
+  const externalLinks = [
+    imdbId ? { label: 'IMDb', href: `https://www.imdb.com/title/${imdbId}` } : null,
+    item.external_ids?.instagram_id
+      ? { label: 'Instagram', href: `https://www.instagram.com/${item.external_ids.instagram_id}` }
+      : null,
+    item.external_ids?.twitter_id
+      ? { label: 'X', href: `https://x.com/${item.external_ids.twitter_id}` }
+      : null,
+    item.homepage ? { label: 'Official Site', href: item.homepage } : null,
+  ].filter(Boolean) as Array<{ label: string; href: string }>;
+
+  const movieBudget = type === 'movie' && 'budget' in item ? formatMoney(item.budget) : null;
+  const movieRevenue = type === 'movie' && 'revenue' in item ? formatMoney(item.revenue) : null;
+  const collection =
+    type === 'movie' && 'belongs_to_collection' in item ? item.belongs_to_collection : null;
+  const nextEpisode =
+    type === 'tv' && 'next_episode_to_air' in item ? item.next_episode_to_air : null;
+  const tvCreators = type === 'tv' && 'created_by' in item ? item.created_by ?? [] : [];
+  const tvNetworks = type === 'tv' && 'networks' in item ? item.networks ?? [] : [];
+  const studios = item.production_companies ?? [];
+  const tvSeasons =
+    type === 'tv' && 'seasons' in item && item.seasons?.length
+      ? item.seasons
+      : type === 'tv' && 'number_of_seasons' in item && item.number_of_seasons
+        ? Array.from({ length: item.number_of_seasons }, (_, i) => ({
+            season_number: i + 1,
+            name: `Season ${i + 1}`,
+            episode_count: 0,
+            poster_path: null,
+          }))
+        : [];
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="w-full">
         {backdropUrl && (
-          <div className="relative h-[400px] w-full overflow-hidden">
+          <div className="relative h-[340px] sm:h-[420px] w-full overflow-hidden">
             <Image src={backdropUrl} alt={title} fill className="object-cover" priority />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/35 to-background" />
           </div>
         )}
 
-        <div className={`container mx-auto px-4 ${backdropUrl ? '-mt-32' : 'pt-8'} relative z-10 pb-8`}>
-          <Button asChild variant="ghost" size="sm" className="mb-6 gap-2">
+        <div
+          className={`container mx-auto px-4 ${backdropUrl ? '-mt-28 sm:-mt-36' : 'pt-8'} relative z-10 pb-12 space-y-8`}
+        >
+          <Button asChild variant="ghost" size="sm" className="gap-2">
             <Link href="/">
               <ArrowLeft className="w-4 h-4" /> Back
             </Link>
           </Button>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
+            {/* Poster */}
             <div className="md:col-span-1">
               {posterUrl ? (
                 <Image
@@ -219,46 +546,97 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   alt={title}
                   width={300}
                   height={450}
-                  className="rounded-lg shadow-lg w-full h-auto"
+                  className="rounded-xl shadow-2xl w-44 sm:w-56 md:w-full mx-auto h-auto border border-white/10"
                 />
               ) : (
-                <div className="rounded-lg bg-muted w-full aspect-[2/3] flex items-center justify-center">
+                <div className="rounded-xl bg-muted w-full aspect-[2/3] flex items-center justify-center">
                   No Image
                 </div>
               )}
             </div>
 
+            {/* Main Info */}
             <div className="md:col-span-3 space-y-6">
               <div>
-                <h1 className="text-3xl sm:text-4xl font-bold mb-2">{title}</h1>
-                <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                <h1 className="text-3xl sm:text-4xl font-bold mb-1.5">{title}</h1>
+                {item.tagline && (
+                  <p className="text-sm sm:text-base italic text-white/65 mb-3">
+                    “{item.tagline}”
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-sm text-muted-foreground">
+                  {certification && (
+                    <Badge variant="outline" className="border-white/30 text-white font-semibold">
+                      {certification}
+                    </Badge>
+                  )}
                   {releaseYear && <span>{releaseYear}</span>}
-                  <span>★ {item.vote_average.toFixed(1)}/10</span>
-                  {'runtime' in item && item.runtime && <span>{item.runtime} min</span>}
-                  {'number_of_seasons' in item && item.number_of_seasons && (
-                    <span>{item.number_of_seasons} Seasons</span>
+                  <span className="flex items-center gap-1 text-white font-medium">
+                    <span className="text-yellow-400">★</span>
+                    {item.vote_average.toFixed(1)}/10
+                    {item.vote_count ? (
+                      <span className="text-xs text-muted-foreground">
+                        ({formatVotes(item.vote_count)})
+                      </span>
+                    ) : null}
+                  </span>
+                  {'runtime' in item && item.runtime ? <span>{item.runtime} min</span> : null}
+                  {'number_of_seasons' in item && item.number_of_seasons ? (
+                    <span>
+                      {item.number_of_seasons} Seasons
+                      {'number_of_episodes' in item && item.number_of_episodes
+                        ? ` • ${item.number_of_episodes} Episodes`
+                        : ''}
+                    </span>
+                  ) : null}
+                  {item.status && (
+                    <Badge variant="secondary" className="text-xs">
+                      {item.status}
+                    </Badge>
                   )}
                 </div>
+
                 {item.genres && item.genres.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-3">
                     {item.genres.map((genre) => (
-                      <Badge key={genre.id} variant="secondary">
+                      <Badge key={genre.id} variant="secondary" className="rounded-full">
                         {genre.name}
                       </Badge>
                     ))}
                   </div>
                 )}
+
+                {externalLinks.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {externalLinks.map((link) => (
+                      <Button
+                        key={link.label}
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-full text-xs gap-1 border-white/15 bg-white/5"
+                      >
+                        <a href={link.href} target="_blank" rel="noopener noreferrer">
+                          {link.label}
+                          <ExternalLink className="w-3 h-3 opacity-70" />
+                        </a>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-2.5 sm:gap-3">
                 <Button
                   size="lg"
                   onClick={handlePlayClick}
-                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold text-lg px-8 rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105"
+                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold px-7 rounded-lg shadow-lg"
                 >
-                  <Play className="w-6 h-6 fill-white" />
+                  <Play className="w-5 h-5 fill-white" />
                   {type === 'tv' && watchPosition
-                    ? `Resume from Season ${watchPosition.season}`
+                    ? `Resume S${watchPosition.season} E${watchPosition.episode}`
                     : 'Play Now'}
                 </Button>
                 <Button size="lg" variant="outline" onClick={handleFavoriteClick} className="gap-2">
@@ -267,7 +645,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     fill={isFav ? 'currentColor' : 'none'}
                     color={isFav ? '#ef4444' : 'currentColor'}
                   />
-                  {isFav ? 'Favorited' : 'Add to Favorites'}
+                  {isFav ? 'Favorited' : 'Favorite'}
                 </Button>
                 <Button
                   size="lg"
@@ -311,12 +689,14 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   <Bookmark className="w-5 h-5" />
                   {isInList ? 'In Watchlist' : 'Add to Watchlist'}
                 </Button>
-                {trailerUrl && (
+                {primaryTrailer && (
                   <Button
                     size="lg"
                     variant="outline"
                     className="gap-2"
-                    onClick={() => setIsTrailerOpen(true)}
+                    onClick={() =>
+                      setActiveVideo({ key: primaryTrailer.key, name: `${title} — ${primaryTrailer.name}` })
+                    }
                   >
                     <Clapperboard className="w-5 h-5" />
                     Watch Trailer
@@ -329,86 +709,530 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     className="gap-2"
                     onClick={handleRecommendSimilarByAI}
                     disabled={aiSimilarLoading}
-                    aria-busy={aiSimilarLoading}
                   >
                     <Sparkles className="w-5 h-5" />
-                    {aiSimilarLoading ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span className="shimmer-text">Getting AI picks</span>
-                        <span className="loading-dots shimmer-text" aria-hidden="true" />
-                      </span>
-                    ) : (
-                      'Recommend Similar by AI'
-                    )}
+                    {aiSimilarLoading ? 'Getting AI picks...' : 'Recommend Similar by AI'}
                   </Button>
                 )}
               </div>
 
+              {/* Next Episode Banner (Ongoing TV Shows) */}
+              {nextEpisode && (
+                <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-3">
+                    <CalendarClock className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-300">
+                        Next Episode Airing
+                      </p>
+                      <p className="text-sm font-semibold text-white">
+                        S{nextEpisode.season_number} E{nextEpisode.episode_number}: {nextEpisode.name}
+                      </p>
+                    </div>
+                  </div>
+                  {nextEpisode.air_date && (
+                    <Badge className="bg-blue-600/80 text-white w-fit">
+                      {nextEpisode.air_date}
+                    </Badge>
+                  )}
+                </div>
+              )}
+
+              {/* Overview + TMDB Facts + Where to Watch */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Overview</CardTitle>
+                  <CardTitle className="text-lg">Overview &amp; Details</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-6">
                   <p className="text-muted-foreground leading-relaxed">{item.overview}</p>
+
+                  {/* Directors / Creators + Financial & Language Facts */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pt-4 border-t border-border/60 text-sm">
+                    {directors.length > 0 && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Director</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {directors.map((d) => (
+                            <Link
+                              key={d.id}
+                              href={`/person/${d.id}`}
+                              className="font-semibold text-blue-400 hover:underline"
+                            >
+                              {d.name}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {tvCreators.length > 0 && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Created By</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {tvCreators.map((c) => (
+                            <Link
+                              key={c.id}
+                              href={`/person/${c.id}`}
+                              className="font-semibold text-blue-400 hover:underline"
+                            >
+                              {c.name}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {movieBudget && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Budget</p>
+                        <p className="font-semibold">{movieBudget}</p>
+                      </div>
+                    )}
+                    {movieRevenue && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Box Office</p>
+                        <p className="font-semibold text-emerald-400">{movieRevenue}</p>
+                      </div>
+                    )}
+                    {item.original_language && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Original Language</p>
+                        <p className="font-semibold uppercase">{item.original_language}</p>
+                      </div>
+                    )}
+                    {item.spoken_languages && item.spoken_languages.length > 0 && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Languages</p>
+                        <p className="font-semibold line-clamp-2">
+                          {item.spoken_languages.map((l) => l.english_name || l.name).join(', ')}
+                        </p>
+                      </div>
+                    )}
+                    {type === 'tv' && 'type' in item && item.type && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Show Type</p>
+                        <p className="font-semibold">{item.type}</p>
+                      </div>
+                    )}
+                    {type === 'tv' && 'last_air_date' in item && item.last_air_date && (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Last Aired</p>
+                        <p className="font-semibold">{item.last_air_date}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Where to Watch (OTT Providers) */}
+                  {watchProviders && (
+                    <div className="pt-4 border-t border-border/60 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <p className="text-sm font-semibold flex items-center gap-2">
+                          <Tv className="w-4 h-4 text-blue-400" />
+                          Where to Watch ({watchProviders.region})
+                        </p>
+                        {watchProviders.data.link && (
+                          <a
+                            href={watchProviders.data.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                          >
+                            JustWatch / TMDB <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-4">
+                        {[
+                          { label: 'Stream', list: watchProviders.data.flatrate },
+                          { label: 'Free', list: watchProviders.data.free },
+                          { label: 'Rent', list: watchProviders.data.rent },
+                          { label: 'Buy', list: watchProviders.data.buy },
+                        ]
+                          .filter((group) => group.list && group.list.length > 0)
+                          .map((group) => (
+                            <div key={group.label} className="space-y-1.5">
+                              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                                {group.label}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {group.list!.slice(0, 6).map((provider) => (
+                                  <div
+                                    key={`${group.label}-${provider.provider_id}`}
+                                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10"
+                                    title={provider.provider_name}
+                                  >
+                                    {provider.logo_path && (
+                                      <img
+                                        src={`https://image.tmdb.org/t/p/w45${provider.logo_path}`}
+                                        alt={provider.provider_name}
+                                        className="w-5 h-5 rounded"
+                                      />
+                                    )}
+                                    <span className="text-xs font-medium">
+                                      {provider.provider_name}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Networks & Production Studios */}
+                  {(tvNetworks.length > 0 || studios.length > 0) && (
+                    <div className="pt-4 border-t border-border/60 space-y-2.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5" />
+                        {tvNetworks.length > 0 ? 'Networks & Studios' : 'Production Studios'}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {[...tvNetworks, ...studios].slice(0, 8).map((company) => (
+                          <div
+                            key={`${company.id}-${company.name}`}
+                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/90 text-zinc-900 text-xs font-semibold"
+                          >
+                            {company.logo_path ? (
+                              <img
+                                src={`https://image.tmdb.org/t/p/w92${company.logo_path}`}
+                                alt={company.name}
+                                className="h-4 w-auto max-w-[70px] object-contain"
+                              />
+                            ) : (
+                              <span>{company.name}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Keywords */}
+                  {keywords.length > 0 && (
+                    <div className="pt-4 border-t border-border/60 space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5" />
+                        Keywords
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {keywords.slice(0, 14).map((kw) => (
+                          <span
+                            key={kw.id}
+                            className="text-xs px-2.5 py-0.5 rounded-full bg-white/5 text-white/75 border border-white/10"
+                          >
+                            #{kw.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
-              {'number_of_seasons' in item && item.number_of_seasons && item.number_of_seasons > 0 && (
+              {/* Franchise / Collection Card (Movies) */}
+              {collection && (
+                <Link
+                  href={`/collection/${collection.id}`}
+                  className="group relative block rounded-2xl overflow-hidden border border-white/15 hover:border-blue-500/60 transition-all"
+                >
+                  {collection.backdrop_path && (
+                    <img
+                      src={`https://image.tmdb.org/t/p/w780${collection.backdrop_path}`}
+                      alt={collection.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:scale-105 transition-transform duration-500"
+                    />
+                  )}
+                  <div className="relative p-5 sm:p-6 bg-gradient-to-r from-black/85 via-black/65 to-black/40 flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5" /> Part of Collection
+                      </p>
+                      <h3 className="text-lg sm:text-xl font-bold text-white">
+                        {collection.name}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-white/75">
+                        Explore all movies &amp; image gallery in this franchise →
+                      </p>
+                    </div>
+                    <Button size="sm" className="rounded-full bg-[#007AFF] hover:bg-[#0062cc] shrink-0">
+                      View Collection
+                    </Button>
+                  </div>
+                </Link>
+              )}
+
+              {/* Seasons & Episodes (TV Shows — includes Season Gallery & Episode Gallery) */}
+              {type === 'tv' && tvSeasons.length > 0 && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Seasons &amp; Episodes</CardTitle>
+                    <CardTitle className="text-lg">Seasons, Episodes &amp; Galleries</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <SeasonSelector
-                      tvId={item.id}
-                      seasons={Array.from({ length: item.number_of_seasons }, (_, i) => ({
-                        season_number: i + 1,
-                        name: `Season ${i + 1}`,
-                        episode_count: 0,
-                        poster_path: null,
-                      }))}
-                    />
+                    <SeasonSelector tvId={item.id} seasons={tvSeasons} />
                   </CardContent>
                 </Card>
               )}
 
-              {item.credits && item.credits.cast.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Cast</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                      {item.credits.cast.slice(0, 12).map((actor) => (
-                        <Link
-                          key={actor.id}
-                          href={`/person/${actor.id}`}
-                          className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 hover:bg-white/[0.06] transition-all duration-200 hover:-translate-y-1 text-center media-card-contain"
+              {/* ── Tabbed Media Hub: Cast | Image Gallery | Videos | Crew | Reviews ── */}
+              <Card>
+                <CardContent className="pt-6 space-y-5">
+                  <Tabs
+                    value={mediaHubTab}
+                    onValueChange={(v) =>
+                      setMediaHubTab(v as 'cast' | 'gallery' | 'videos' | 'crew' | 'reviews')
+                    }
+                  >
+                    <TabsList
+                      className="rounded-2xl p-1 gap-1 flex-wrap h-auto"
+                      style={{ background: 'rgba(255,255,255,0.07)' }}
+                    >
+                      <TabsTrigger
+                        value="cast"
+                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                      >
+                        <Users className="w-4 h-4" />
+                        Cast ({castList.length})
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="gallery"
+                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                      >
+                        <Images className="w-4 h-4" />
+                        Image Gallery ({totalGalleryImages})
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="videos"
+                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                      >
+                        <Video className="w-4 h-4" />
+                        Videos ({youtubeVideos.length})
+                      </TabsTrigger>
+                      {crewList.length > 0 && (
+                        <TabsTrigger
+                          value="crew"
+                          className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
                         >
-                          <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
-                            <LazyPosterImage
-                              posterPath={actor.profile_path}
-                              alt={actor.name}
-                              className="md:group-hover:scale-105 transition-transform duration-300"
-                            />
-                          </div>
-                          <div className="p-2.5">
-                            <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400 transition-colors">
-                              {actor.name}
-                            </p>
-                            {actor.character && (
-                              <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                                {actor.character}
+                          <Briefcase className="w-4 h-4" />
+                          Crew ({crewList.length})
+                        </TabsTrigger>
+                      )}
+                      {reviews.length > 0 && (
+                        <TabsTrigger
+                          value="reviews"
+                          className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                          Reviews ({reviews.length})
+                        </TabsTrigger>
+                      )}
+                    </TabsList>
+
+                    {/* ── Cast Tab ── */}
+                    <TabsContent value="cast" className="mt-5">
+                      {castList.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-6 text-center">
+                          No cast information available.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                          {castList.map((actor) => {
+                            const roleName =
+                              actor.character || actor.roles?.[0]?.character || '';
+                            return (
+                              <Link
+                                key={actor.id}
+                                href={`/person/${actor.id}`}
+                                className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 hover:bg-white/[0.06] transition-transform duration-200 hover:-translate-y-1 text-center media-card-contain"
+                              >
+                                <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
+                                  <LazyPosterImage
+                                    posterPath={actor.profile_path}
+                                    alt={actor.name}
+                                    className="md:group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                  {actor.total_episode_count ? (
+                                    <div className="absolute bottom-1.5 right-1.5 bg-black/80 px-1.5 py-0.5 rounded text-[10px] text-white/90">
+                                      {actor.total_episode_count} ep
+                                    </div>
+                                  ) : null}
+                                </div>
+                                <div className="p-2.5">
+                                  <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400 transition-colors">
+                                    {actor.name}
+                                  </p>
+                                  {roleName && (
+                                    <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                                      {roleName}
+                                    </p>
+                                  )}
+                                </div>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    {/* ── Image Gallery Tab (Right next to Cast!) ── */}
+                    <TabsContent value="gallery" className="mt-5">
+                      <ImageGallery
+                        sections={gallerySections}
+                        emptyMessage={`No gallery images found for this ${type === 'movie' ? 'movie' : 'series'}.`}
+                      />
+                    </TabsContent>
+
+                    {/* ── Videos Tab ── */}
+                    <TabsContent value="videos" className="mt-5">
+                      {youtubeVideos.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-6 text-center">
+                          No videos or trailers available.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {youtubeVideos.slice(0, 12).map((video) => (
+                            <button
+                              key={video.id}
+                              type="button"
+                              onClick={() => setActiveVideo({ key: video.key, name: video.name })}
+                              className="group rounded-xl overflow-hidden border border-white/10 bg-zinc-900/70 hover:border-blue-500/50 text-left transition-transform duration-200 hover:-translate-y-0.5"
+                            >
+                              <div className="relative aspect-video bg-black overflow-hidden">
+                                <img
+                                  src={`https://img.youtube.com/vi/${video.key}/hqdefault.jpg`}
+                                  alt={video.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover md:group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                                  <div className="bg-red-600/90 p-3 rounded-full">
+                                    <Play className="w-5 h-5 text-white fill-white" />
+                                  </div>
+                                </div>
+                                <Badge className="absolute top-2 left-2 bg-black/80 text-white text-[11px]">
+                                  {video.type}
+                                </Badge>
+                              </div>
+                              <div className="p-3">
+                                <p className="text-xs sm:text-sm font-medium line-clamp-2">
+                                  {video.name}
+                                </p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    {/* ── Crew Tab ── */}
+                    <TabsContent value="crew" className="mt-5">
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                        {crewList.map((member) => (
+                          <Link
+                            key={member.id}
+                            href={`/person/${member.id}`}
+                            className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 text-center media-card-contain"
+                          >
+                            <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
+                              <LazyPosterImage posterPath={member.profile_path} alt={member.name} />
+                            </div>
+                            <div className="p-2.5">
+                              <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400">
+                                {member.name}
                               </p>
+                              {member.job && (
+                                <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                                  {member.job}
+                                </p>
+                              )}
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </TabsContent>
+
+                    {/* ── Reviews Tab ── */}
+                    <TabsContent value="reviews" className="mt-5 space-y-4">
+                      {reviews.slice(0, 8).map((review) => {
+                        const isExpanded = expandedReviews.has(review.id);
+                        const rating = review.author_details?.rating;
+                        const isLong = review.content.length > 360;
+                        return (
+                          <div
+                            key={review.id}
+                            className="p-4 rounded-xl border border-white/10 bg-white/[0.03] space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-sm">{review.author}</span>
+                                {typeof rating === 'number' && (
+                                  <Badge variant="secondary" className="text-xs gap-1">
+                                    <span className="text-yellow-400">★</span> {rating}/10
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {review.created_at?.slice(0, 10)}
+                              </span>
+                            </div>
+                            <p
+                              className={`text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-line ${
+                                !isExpanded && isLong ? 'line-clamp-4' : ''
+                              }`}
+                            >
+                              {review.content}
+                            </p>
+                            {isLong && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="px-0 h-auto text-xs text-blue-400 hover:bg-transparent"
+                                onClick={() =>
+                                  setExpandedReviews((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(review.id)) next.delete(review.id);
+                                    else next.add(review.id);
+                                    return next;
+                                  })
+                                }
+                              >
+                                {isExpanded ? 'Show less' : 'Read full review'}
+                              </Button>
                             )}
                           </div>
-                        </Link>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
+                        );
+                      })}
+                    </TabsContent>
+                  </Tabs>
+                </CardContent>
+              </Card>
+
+              {/* Native TMDB More Like This (Recommended + Similar) */}
+              {relatedCards.length > 0 && (
+                <section className="space-y-4">
+                  <h2 className="text-xl font-bold">More Like This</h2>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {relatedCards.map((card) => {
+                      const key = `${card.media_type}-${card.id}`;
+                      return (
+                        <MediaCard
+                          key={key}
+                          item={card}
+                          isFav={favoriteKeys.has(key)}
+                          isWatched={watchedKeys.has(key)}
+                          inWatchlist={watchlistKeys.has(key)}
+                          onToggleFavorite={handleToggleRelatedFavorite}
+                          onToggleWatched={handleToggleRelatedWatched}
+                          onToggleWatchlist={handleToggleRelatedWatchlist}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
               )}
 
+              {/* Legacy AI Similar section (hidden when ENABLE_AI_FEATURES is false) */}
               {ENABLE_AI_FEATURES && (
                 <div ref={aiRecommendationsRef}>
                   <Card>
@@ -420,57 +1244,21 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     </CardHeader>
                     <CardContent>
                       {aiSimilarError && <p className="text-sm text-red-500 mb-4">{aiSimilarError}</p>}
-                      {!aiSimilarLoading && !aiSimilarError && aiSimilarMovies.length === 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          Tap “Recommend Similar by AI” to load 10 similar picks.
-                        </p>
-                      )}
                       {!aiSimilarLoading && aiSimilarMovies.length > 0 && (
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                           {aiSimilarMovies.map((movie) => {
                             const movieTitle = 'title' in movie ? movie.title : movie.name;
-                            const moviePoster = getTMDBImageUrl(movie.poster_path, 'w342');
-                            const recommendationType = getRecommendationType(movie);
-                            const cardContent = (
-                              <>
-                                <div className="relative aspect-[2/3] bg-muted">
-                                  {moviePoster ? (
-                                    <Image
-                                      src={moviePoster}
-                                      alt={movieTitle}
-                                      fill
-                                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                                    />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground p-2 text-center">
-                                      No Image
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="p-2">
-                                  <p className="text-xs font-medium line-clamp-2">{movieTitle}</p>
-                                </div>
-                              </>
-                            );
-
-                            if (movie.isFallback) {
-                              return (
-                                <div
-                                  key={`ai-similar-${movie.id}`}
-                                  className="group rounded-lg overflow-hidden border bg-muted/20"
-                                >
-                                  {cardContent}
-                                </div>
-                              );
-                            }
-
+                            const recType = movie.media_type === 'tv' ? 'tv' : 'movie';
                             return (
                               <Link
                                 key={`ai-similar-${movie.id}`}
-                                href={`/detail/${recommendationType}/${movie.id}`}
-                                className="group rounded-lg overflow-hidden border bg-muted/20 hover:shadow-md transition-all"
+                                href={`/detail/${recType}/${movie.id}`}
+                                className="group rounded-lg overflow-hidden border bg-muted/20"
                               >
-                                {cardContent}
+                                <div className="aspect-[2/3]">
+                                  <LazyPosterImage posterPath={movie.poster_path} alt={movieTitle} />
+                                </div>
+                                <p className="p-2 text-xs font-medium line-clamp-2">{movieTitle}</p>
                               </Link>
                             );
                           })}
@@ -485,16 +1273,22 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
         </div>
       </main>
 
-      <Dialog open={isTrailerOpen} onOpenChange={setIsTrailerOpen}>
+      {/* YouTube Trailer / Video Modal */}
+      <Dialog
+        open={Boolean(activeVideo)}
+        onOpenChange={(open) => {
+          if (!open) setActiveVideo(null);
+        }}
+      >
         <DialogContent className="max-w-4xl p-2 sm:p-4">
           <DialogHeader className="px-2">
-            <DialogTitle>{title} Trailer</DialogTitle>
+            <DialogTitle>{activeVideo?.name}</DialogTitle>
           </DialogHeader>
-          {trailerUrl && (
+          {activeVideo && (
             <div className="w-full aspect-video overflow-hidden rounded-lg">
               <iframe
-                src={trailerUrl}
-                title={`${title} Trailer`}
+                src={`https://www.youtube.com/embed/${activeVideo.key}?autoplay=1&rel=0`}
+                title={activeVideo.name}
                 className="w-full h-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -504,6 +1298,8 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      <ScrollToTopButton />
     </div>
   );
 }

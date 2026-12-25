@@ -3,10 +3,43 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { TMDBTVShow } from '@/lib/tmdb';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
-import { fetchPopularTVShows } from '@/lib/api';
+import { fetchDiscoverMedia, type BrowseMode } from '@/lib/api';
+import { Button } from '@/components/ui/button';
 import { SkeletonGrid } from '@/components/skeletons';
 import VirtualMediaGrid from '@/components/virtual-media-grid';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
+import { Flame, Star, TrendingUp } from 'lucide-react';
+
+const SHOW_MODES: Array<{
+  id: BrowseMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'popular', label: 'Popular', icon: Flame },
+  { id: 'top_rated', label: 'Top Rated', icon: Star },
+  { id: 'trending', label: 'Trending', icon: TrendingUp },
+];
+
+const TV_GENRES = [
+  { id: 0, label: 'All Genres' },
+  { id: 10759, label: 'Action & Adventure' },
+  { id: 35, label: 'Comedy' },
+  { id: 18, label: 'Drama' },
+  { id: 10765, label: 'Sci-Fi & Fantasy' },
+  { id: 80, label: 'Crime' },
+  { id: 9648, label: 'Mystery' },
+  { id: 16, label: 'Animation / Anime' },
+  { id: 99, label: 'Documentary' },
+];
+
+const LANGUAGES = [
+  { code: '', label: 'All Languages' },
+  { code: 'hi', label: 'Hindi' },
+  { code: 'en', label: 'English' },
+  { code: 'ko', label: 'Korean' },
+  { code: 'ja', label: 'Japanese' },
+  { code: 'es', label: 'Spanish' },
+];
 
 interface AllShowsSectionProps {
   initialShows?: TMDBTVShow[];
@@ -33,6 +66,9 @@ export default function AllShowsSection({
   } = useBackendActions();
 
   const hasInitialData = initialShows.length > 0;
+  const [mode, setMode] = useState<BrowseMode>('popular');
+  const [genreId, setGenreId] = useState<number>(0);
+  const [language, setLanguage] = useState<string>('');
   const [shows, setShows] = useState<TMDBTVShow[]>(initialShows);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
@@ -41,6 +77,8 @@ export default function AllShowsSection({
 
   const isFetching = useRef(false);
   const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
+  const requestIdRef = useRef(0);
+  const skippedInitialFetchRef = useRef(hasInitialData);
 
   useEffect(() => {
     setHydrated(true);
@@ -82,41 +120,64 @@ export default function AllShowsSection({
     }));
   }, [shows, hydrated, watchedIds]);
 
-  const fetchShows = useCallback(async (pageNum: number) => {
-    if (isFetching.current) return;
-    isFetching.current = true;
-    setLoading(true);
-    try {
-      const { results, nextPage, hasMore: moreAvailable } = await fetchPopularTVShows(pageNum);
-      nextPageRef.current = nextPage ?? pageNum + 1;
-      if (moreAvailable === false || results.length === 0) {
-        setHasMore(Boolean(moreAvailable));
-      }
-      if (results.length > 0) {
-        setShows((prev) => {
-          const existingIds = new Set(prev.map((s) => s.id));
-          return [...prev, ...results.filter((s: TMDBTVShow) => !existingIds.has(s.id))];
+  const loadShows = useCallback(
+    async (
+      targetMode: BrowseMode,
+      targetGenre: number,
+      targetLang: string,
+      pageNum: number,
+      replace = false
+    ) => {
+      if (isFetching.current && !replace) return;
+      const reqId = ++requestIdRef.current;
+      isFetching.current = true;
+      setLoading(true);
+      if (replace) setInitialLoading(true);
+
+      try {
+        const { results, nextPage, hasMore: moreAvailable } = await fetchDiscoverMedia({
+          type: 'tv',
+          mode: targetMode,
+          genreId: targetGenre || null,
+          language: targetLang || null,
+          page: pageNum,
         });
+        if (reqId !== requestIdRef.current) return;
+
+        nextPageRef.current = nextPage ?? pageNum + 1;
+        setHasMore(Boolean(moreAvailable));
+        setShows((prev) => {
+          if (replace) return results as TMDBTVShow[];
+          const existingIds = new Set(prev.map((s) => s.id));
+          return [...prev, ...(results as TMDBTVShow[]).filter((s) => !existingIds.has(s.id))];
+        });
+      } catch (err) {
+        console.error('[AllShowsSection] Failed to fetch shows:', err);
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setLoading(false);
+          setInitialLoading(false);
+          isFetching.current = false;
+        }
       }
-    } catch (err) {
-      console.error('[AllShowsSection] Failed to fetch shows:', err);
-    } finally {
-      setLoading(false);
-      setInitialLoading(false);
-      isFetching.current = false;
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
-    if (!hasInitialData) {
-      fetchShows(1);
+    if (skippedInitialFetchRef.current && mode === 'popular' && genreId === 0 && language === '') {
+      skippedInitialFetchRef.current = false;
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    nextPageRef.current = 1;
+    setShows([]);
+    setHasMore(true);
+    loadShows(mode, genreId, language, 1, true);
+  }, [mode, genreId, language, loadShows]);
 
   const handleLoadMore = useCallback(() => {
-    fetchShows(nextPageRef.current);
-  }, [fetchShows]);
+    loadShows(mode, genreId, language, nextPageRef.current, false);
+  }, [mode, genreId, language, loadShows]);
 
   const handleToggleFavorite = useCallback(
     (id: number) => {
@@ -203,9 +264,66 @@ export default function AllShowsSection({
   );
 
   return (
-    <>
+    <div className="space-y-5">
+      {/* Mode + Genre + Language Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {SHOW_MODES.map(({ id, label, icon: Icon }) => {
+            const isActive = mode === id;
+            return (
+              <Button
+                key={id}
+                size="sm"
+                variant={isActive ? 'default' : 'outline'}
+                onClick={() => setMode(id)}
+                className={`rounded-full gap-1.5 ${
+                  isActive
+                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                    : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </Button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter shows by genre"
+            value={genreId}
+            onChange={(e) => setGenreId(Number(e.target.value))}
+            className="h-8 rounded-full bg-zinc-900 border border-white/15 px-3 text-xs text-white focus:outline-none focus:border-blue-500"
+          >
+            {TV_GENRES.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter shows by language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="h-8 rounded-full bg-zinc-900 border border-white/15 px-3 text-xs text-white focus:outline-none focus:border-blue-500"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code || 'all'} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {initialLoading ? (
         <SkeletonGrid count={12} />
+      ) : visibleShows.length === 0 ? (
+        <div className="text-center py-14 text-gray-400 text-sm">
+          No unwatched shows found for these filters.
+        </div>
       ) : (
         <VirtualMediaGrid
           items={visibleShows}
@@ -214,9 +332,10 @@ export default function AllShowsSection({
           hasMore={hasMore}
           loading={loading}
           onEndReached={handleLoadMore}
-          resetKey="all-shows"
+          resetKey={`shows-${mode}-${genreId}-${language}`}
         />
       )}
+
       <div className="py-6 flex justify-center min-h-[48px]">
         {loading && !initialLoading && (
           <div className="flex items-center gap-2 text-gray-400 text-sm">
@@ -233,6 +352,6 @@ export default function AllShowsSection({
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

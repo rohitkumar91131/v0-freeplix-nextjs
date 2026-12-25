@@ -10,15 +10,18 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Search, X, Film, Tv, History, Trash2 } from 'lucide-react';
-import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
+import { Search, X, Film, Tv, History, Trash2, User } from 'lucide-react';
+import type { TMDBMovie, TMDBTVShow, TMDBPersonSummary } from '@/lib/tmdb';
 import Image from 'next/image';
 import gsap from 'gsap';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchSearch } from '@/lib/api';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 
-type SuggestionItem = (TMDBMovie | TMDBTVShow) & { mediaType: 'movie' | 'tv' };
+type SuggestionItem =
+  | (TMDBMovie & { mediaType: 'movie' })
+  | (TMDBTVShow & { mediaType: 'tv' })
+  | (TMDBPersonSummary & { mediaType: 'person' });
 
 export interface AppleSearchBarHandle {
   openSearch: () => void;
@@ -161,9 +164,10 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
         try {
           const results = await fetchSearch(query.trim(), 'all');
           const combined: SuggestionItem[] = [
-            ...results.movies.slice(0, 4).map((m) => ({ ...m, mediaType: 'movie' as const })),
-            ...results.tvShows.slice(0, 4).map((t) => ({ ...t, mediaType: 'tv' as const })),
-          ].slice(0, 7);
+            ...(results.people ?? []).slice(0, 2).map((p) => ({ ...p, mediaType: 'person' as const })),
+            ...results.movies.slice(0, 3).map((m) => ({ ...m, mediaType: 'movie' as const })),
+            ...results.tvShows.slice(0, 3).map((t) => ({ ...t, mediaType: 'tv' as const })),
+          ].slice(0, 8);
           setSuggestions(combined);
         } catch {
           setSuggestions([]);
@@ -233,7 +237,7 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search movies, shows…"
+                placeholder="Search movies, shows, actors…"
                 className="flex-1 bg-transparent text-white text-sm placeholder-white/40 outline-none min-w-0"
                 autoComplete="off"
                 spellCheck={false}
@@ -285,34 +289,48 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 {!suggestionsLoading &&
                   !suggestionsError &&
                   suggestions.map((item, idx) => {
-                    const title = 'title' in item ? item.title : item.name;
-                    const year =
-                      'release_date' in item
+                    const isPerson = item.mediaType === 'person';
+                    const title = isPerson
+                      ? item.name
+                      : item.mediaType === 'movie'
+                        ? item.title
+                        : item.name;
+                    const year = isPerson
+                      ? item.known_for_department || 'Actor'
+                      : item.mediaType === 'movie'
                         ? item.release_date?.slice(0, 4)
                         : item.first_air_date?.slice(0, 4);
-                    const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
+                    const imageUrl = getTMDBImageUrl(
+                      isPerson ? item.profile_path : item.poster_path,
+                      'w342'
+                    );
+                    const href = isPerson
+                      ? `/person/${item.id}`
+                      : `/detail/${item.mediaType}/${item.id}`;
                     return (
                       <Link
                         key={`${item.mediaType}-${item.id}`}
-                        href={`/detail/${item.mediaType}/${item.id}`}
+                        href={href}
                         className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/6 transition-colors text-left group"
                         style={{
                           borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
                         }}
                         onClick={handleSuggestionClick}
                       >
-                        <div className="flex-none w-8 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
+                        <div className={`flex-none w-8 ${isPerson ? 'h-8 rounded-full' : 'h-12 rounded-lg'} overflow-hidden bg-white/10 shrink-0`}>
                           {imageUrl ? (
                             <Image
                               src={imageUrl}
                               alt={title}
                               width={32}
-                              height={48}
+                              height={isPerson ? 32 : 48}
                               className="object-cover w-full h-full"
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-white/20">
-                              {item.mediaType === 'movie' ? (
+                              {isPerson ? (
+                                <User className="w-4 h-4" strokeWidth={1.5} />
+                              ) : item.mediaType === 'movie' ? (
                                 <Film className="w-4 h-4" strokeWidth={1.5} />
                               ) : (
                                 <Tv className="w-4 h-4" strokeWidth={1.5} />
@@ -325,28 +343,39 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                             {title}
                           </p>
                           <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
-                            <span>{item.mediaType === 'movie' ? 'Movie' : 'TV Show'}</span>
+                            <span>
+                              {isPerson ? 'Person' : item.mediaType === 'movie' ? 'Movie' : 'TV Show'}
+                            </span>
                             {year && (
                               <>
                                 <span className="opacity-40">·</span>
                                 <span>{year}</span>
                               </>
                             )}
-                            <span className="opacity-40">·</span>
-                            <span>★ {item.vote_average.toFixed(1)}</span>
+                            {!isPerson && (
+                              <>
+                                <span className="opacity-40">·</span>
+                                <span>★ {item.vote_average.toFixed(1)}</span>
+                              </>
+                            )}
                           </p>
                         </div>
                         <span
                           className="flex-none text-[10px] font-semibold px-2 py-0.5 rounded-full"
                           style={{
-                            background:
-                              item.mediaType === 'movie'
+                            background: isPerson
+                              ? 'rgba(52,199,89,0.18)'
+                              : item.mediaType === 'movie'
                                 ? 'rgba(0,122,255,0.18)'
                                 : 'rgba(175,82,222,0.18)',
-                            color: item.mediaType === 'movie' ? 'var(--apple-blue)' : '#AF52DE',
+                            color: isPerson
+                              ? '#34C759'
+                              : item.mediaType === 'movie'
+                                ? 'var(--apple-blue)'
+                                : '#AF52DE',
                           }}
                         >
-                          {item.mediaType === 'movie' ? 'Film' : 'Series'}
+                          {isPerson ? 'Actor' : item.mediaType === 'movie' ? 'Film' : 'Series'}
                         </span>
                       </Link>
                     );

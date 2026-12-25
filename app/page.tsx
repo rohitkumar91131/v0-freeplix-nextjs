@@ -33,12 +33,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   // Load user's watched movies & shows on the server, then fetch & filter TMDB feeds
   const watchedKeys = await getServerWatchedKeys();
 
-  const [newReleasesData, moviesData, showsData, initialSearchResults] =
+  const [newReleasesData, moviesData, showsData, searchData] =
     await Promise.all([
       safeGetServerNewReleases('all', 1, watchedKeys),
       safeGetServerPopularMovies(1, watchedKeys),
       safeGetServerPopularTVShows(1, watchedKeys),
-      query ? safeGetServerSearch(query, 'all', 1) : Promise.resolve([]),
+      query
+        ? safeGetServerSearch(query, 'all', 1)
+        : Promise.resolve({ results: [], people: [] }),
     ]);
 
   return (
@@ -46,7 +48,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       <HomeClient
         initialTab={initialTab}
         initialQuery={query}
-        initialSearchResults={initialSearchResults}
+        initialSearchResults={searchData.results}
+        initialSearchPeople={searchData.people}
         initialNewReleases={newReleasesData.results}
         initialNewNextPage={newReleasesData.nextPage}
         initialNewHasMore={newReleasesData.hasMore}

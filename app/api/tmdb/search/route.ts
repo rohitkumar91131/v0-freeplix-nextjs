@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const page = Number(request.nextUrl.searchParams.get('page') || '1');
 
     if (!q.trim()) {
-      return Response.json({ movies: [], tvShows: [] });
+      return Response.json({ movies: [], tvShows: [], people: [] });
     }
 
     const client = getServerTMDBClient();
