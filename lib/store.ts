@@ -72,9 +72,13 @@ function isSameMedia(
   return String(entry.id) === String(id) && entry.type === type;
 }
 
+export type PersistedHomeTab = 'new' | 'movies' | 'tv' | 'all-movies';
+
 interface AppStore {
   mongoSynced: boolean;
   setMongoSynced: (synced: boolean) => void;
+  activeHomeTab: PersistedHomeTab;
+  setActiveHomeTab: (tab: PersistedHomeTab) => void;
   hydrateFromServer: (data: {
     favorites: FavoriteItem[];
     watchHistory: WatchHistoryItem[];
@@ -116,6 +120,8 @@ export const useAppStore = create<AppStore>()(
     (set, get) => ({
       mongoSynced: false,
       setMongoSynced: (synced: boolean) => set({ mongoSynced: synced }),
+      activeHomeTab: 'new',
+      setActiveHomeTab: (tab: PersistedHomeTab) => set({ activeHomeTab: tab }),
       hydrateFromServer: (data) =>
         set({
           favorites: data.favorites,
@@ -264,6 +270,7 @@ export const useAppStore = create<AppStore>()(
     {
       name: 'freeplix-store',
       partialize: (state) => ({
+        activeHomeTab: state.activeHomeTab,
         favorites: state.favorites,
         watchHistory: state.watchHistory,
         alreadyWatched: state.alreadyWatched,

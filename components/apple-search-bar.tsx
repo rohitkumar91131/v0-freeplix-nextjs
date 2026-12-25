@@ -218,9 +218,9 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
           type="button"
           onClick={openSearch}
           aria-label="Open search"
-          className={`w-9 h-9 rounded-full flex items-center justify-center flex-none text-white/60 hover:text-white hover:bg-white/10 transition-colors ${isOpen ? 'pointer-events-none' : ''}`}
+          className={`w-9 h-9 rounded-full flex items-center justify-center flex-none bg-white/[0.06] border border-white/10 text-white/75 hover:text-white hover:bg-white/12 transition-colors ${isOpen ? 'pointer-events-none' : ''}`}
         >
-          <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          <Search className="w-[17px] h-[17px]" strokeWidth={1.75} />
         </button>
 
         {/* Expanded: full-width overlay anchored to the relative header container */}
