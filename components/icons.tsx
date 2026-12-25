@@ -528,3 +528,12 @@ export const Dice6 = createIcon('Dice6', () => (
     <circle cx="15.5" cy="16" r="1" fill="currentColor" stroke="none" />
   </>
 ));
+
+export const RefreshCw = createIcon('RefreshCw', () => (
+  <>
+    <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16" />
+    <path d="M8 16H3v5" />
+  </>
+));

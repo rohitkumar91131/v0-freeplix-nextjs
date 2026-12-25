@@ -10,7 +10,7 @@ import { TMDBMovie, TMDBTVShow } from '@/lib/tmdb';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lightbulb, Heart, TrendingUp, Sparkles, CheckCircle, ArrowLeft } from '@/components/icons';
+import { Lightbulb, Heart, TrendingUp, Sparkles, CheckCircle, ArrowLeft, Film, Tv, Play, Star } from '@/components/icons';
 import { useInfiniteScroll } from '@/lib/hooks/useInfiniteScroll';
 
 interface Recommendation {
@@ -345,10 +345,10 @@ export function GroqRecommendations() {
                   <TrendingUp className="w-4 h-4" /> All
                 </Button>
                 <Button variant={filterType === 'movies' ? 'default' : 'outline'} size="sm" onClick={() => setFilterType('movies')} className="flex items-center gap-2">
-                  🎬 Movies
+                  <Film className="w-4 h-4" /> Movies
                 </Button>
                 <Button variant={filterType === 'tv' ? 'default' : 'outline'} size="sm" onClick={() => setFilterType('tv')} className="flex items-center gap-2">
-                  📺 TV Shows
+                  <Tv className="w-4 h-4" /> TV Shows
                 </Button>
               </>
             )}
@@ -394,7 +394,7 @@ export function GroqRecommendations() {
                           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                             <div className="bg-white/30 backdrop-blur-sm p-4 rounded-full hover:bg-white/50 transition-all">
-                              <svg className="w-8 h-8 text-white fill-white" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                              <Play className="w-8 h-8 text-white fill-white" />
                             </div>
                           </div>
 
@@ -426,7 +426,7 @@ export function GroqRecommendations() {
                           </Button>
 
                           <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1">
-                            <span className="text-xs font-bold text-yellow-400">★</span>
+                            <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
                             <span className="text-xs font-semibold text-white">{media.vote_average?.toFixed(1) || '0.0'}</span>
                           </div>
                           <div className={`absolute top-3 left-3 ${badge.className} backdrop-blur-sm px-2 py-1 rounded-lg`}>

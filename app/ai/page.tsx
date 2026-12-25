@@ -12,8 +12,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import Link from 'next/link';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
-import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark } from '@/components/icons';
+import { Bot, Plus, Mic, Sparkles, Send, Wand2, Popcorn, Clock3, Users, Dice6, X, Heart, CheckCircle, Bookmark, Star, AlertTriangle, RefreshCw, Tv } from '@/components/icons';
 import Image from 'next/image';
 
 type VibeType = 'default' | 'sci-fi' | 'horror' | 'romance' | 'comedy' | 'drama' | 'action' | 'mystery';
@@ -582,30 +583,51 @@ function AIDiscoveryPage() {
                     </div>
 
                     {chat.assistant.debate && (
-                      <div className="rounded-xl border border-purple-400/30 bg-purple-950/20 p-3 text-sm">
-                        <strong>⚔️ Movie Versus:</strong> {chat.assistant.debate}
+                      <div className="rounded-xl border border-purple-400/30 bg-purple-950/20 p-3 text-sm flex items-start gap-2">
+                        <Sparkles className="w-4 h-4 text-purple-300 shrink-0 mt-0.5" />
+                        <span><strong>Movie Versus:</strong> {chat.assistant.debate}</span>
                       </div>
                     )}
 
                     {chat.assistant.movies && chat.assistant.movies.length > 0 && (
                       <TooltipProvider>
-                        <div className="max-w-3xl">
+                        <div className="max-w-3xl space-y-4">
                           {chat.assistant.movies.map((movie) => (
                             <div key={movie.id} className="rounded-2xl border border-cyan-300/20 bg-black/45 overflow-hidden transition-all duration-300 hover:border-cyan-300/40 hover:-translate-y-1">
                               <div className="grid md:grid-cols-[220px_1fr]">
-                                <div className="relative aspect-[2/3] md:aspect-auto md:h-full min-h-72">
-                                  <Image
-                                    src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
-                                    alt={movie.title}
-                                    fill
-                                    className="object-cover"
-                                  />
-                                </div>
+                                {movie.id > 0 ? (
+                                  <Link href={`/detail/movie/${movie.id}`} className="relative block aspect-[2/3] md:aspect-auto md:h-full min-h-72">
+                                    <Image
+                                      src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
+                                      alt={movie.title}
+                                      fill
+                                      className="object-cover"
+                                    />
+                                  </Link>
+                                ) : (
+                                  <div className="relative aspect-[2/3] md:aspect-auto md:h-full min-h-72">
+                                    <Image
+                                      src={getTMDBImageUrl(movie.poster_path, 'w342') ?? '/placeholder.svg'}
+                                      alt={movie.title}
+                                      fill
+                                      className="object-cover"
+                                    />
+                                  </div>
+                                )}
                                 <div className="p-4 space-y-2">
                                   <div className="flex items-start justify-between gap-2">
-                                    <h3 className="font-semibold text-base">{movie.title}</h3>
-                                    <div className="flex items-center gap-2">
-                                      <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">★ {movie.vote_average.toFixed(1)}</Badge>
+                                    {movie.id > 0 ? (
+                                      <Link href={`/detail/movie/${movie.id}`} className="font-semibold text-base hover:text-cyan-300 transition-colors">
+                                        {movie.title}
+                                      </Link>
+                                    ) : (
+                                      <h3 className="font-semibold text-base">{movie.title}</h3>
+                                    )}
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <Badge className="bg-yellow-500/20 text-yellow-200 border border-yellow-400/30 gap-1">
+                                        <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                                        {movie.vote_average.toFixed(1)}
+                                      </Badge>
                                       <Button
                                         size="icon"
                                         variant="ghost"
@@ -657,10 +679,22 @@ function AIDiscoveryPage() {
                                       {movie.why}
                                     </TooltipContent>
                                   </Tooltip>
-                                  <p className="text-xs text-white/75"><strong>⚠️ Content:</strong> {movie.contentWarning}</p>
-                                  <p className="text-xs text-white/75"><strong>🛋️ Setting:</strong> {movie.setting}</p>
-                                  <p className="text-xs text-white/75"><strong>🍿 Snack:</strong> {movie.snack}</p>
-                                  <p className="text-xs text-fuchsia-200/90"><strong>🔄 Recasting:</strong> {movie.recasting}</p>
+                                  <p className="text-xs text-white/75 flex items-start gap-1.5">
+                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                    <span><strong>Content:</strong> {movie.contentWarning}</span>
+                                  </p>
+                                  <p className="text-xs text-white/75 flex items-start gap-1.5">
+                                    <Tv className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
+                                    <span><strong>Setting:</strong> {movie.setting}</span>
+                                  </p>
+                                  <p className="text-xs text-white/75 flex items-start gap-1.5">
+                                    <Popcorn className="w-3.5 h-3.5 text-yellow-300 shrink-0 mt-0.5" />
+                                    <span><strong>Snack:</strong> {movie.snack}</span>
+                                  </p>
+                                  <p className="text-xs text-fuchsia-200/90 flex items-start gap-1.5">
+                                    <RefreshCw className="w-3.5 h-3.5 text-fuchsia-300 shrink-0 mt-0.5" />
+                                    <span><strong>Recasting:</strong> {movie.recasting}</span>
+                                  </p>
                                 </div>
                               </div>
                             </div>
@@ -681,13 +715,14 @@ function AIDiscoveryPage() {
                     <p className="text-sm leading-6 whitespace-pre-wrap">{draftText || 'Thinking...'}</p>
                   </div>
                   {draftDebate && (
-                    <div className="mt-2 rounded-lg border border-purple-400/30 bg-purple-950/20 p-2 text-sm">
-                      <strong>⚔️ Movie Versus:</strong> {draftDebate}
+                    <div className="mt-2 rounded-lg border border-purple-400/30 bg-purple-950/20 p-2 text-sm flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-300 shrink-0 mt-0.5" />
+                      <span><strong>Movie Versus:</strong> {draftDebate}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="max-w-3xl">
+                <div className="max-w-3xl space-y-4">
                   {draftMovies.map((movie) => (
                     <div key={`draft-${movie.id}`} className="rounded-2xl border border-cyan-300/20 bg-black/45 overflow-hidden">
                       <div className="grid md:grid-cols-[220px_1fr]">

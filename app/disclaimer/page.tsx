@@ -88,7 +88,7 @@ export default function DisclaimerPage() {
               icon={<Cpu className="w-5 h-5 text-green-400" />}
               name="Groq AI (LLM API)"
               url="https://groq.com"
-              description="FreePlix uses the Groq API — which provides access to large language models such as LLaMA — to generate personalised movie and TV show recommendations based on the user's locally stored watch history and favourites. No personal data is transmitted beyond the titles of media the user has watched. Groq processes this as a text prompt and returns suggested titles only."
+              description="FreePlix uses the Groq API — powered by active production open-weight models such as OpenAI GPT-OSS 120B — to generate personalised movie and TV show recommendations based on the user's watch history, watchlist, and prompts. No personal data is transmitted beyond media titles and your search prompt."
               license="Groq Terms of Service"
               licenseUrl="https://groq.com/terms-of-service"
             />

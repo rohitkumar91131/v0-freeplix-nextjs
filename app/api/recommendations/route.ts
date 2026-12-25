@@ -1,6 +1,5 @@
-import { generateText } from 'ai';
-import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
+import { extractJsonObject, generateGroqJsonText } from '@/lib/groq';
 
 // 1. TYPE SAFETY: Define the expected structure of incoming media items
 interface MediaItem {
@@ -23,18 +22,8 @@ const recommendationsResponseSchema = z.object({
       reason: z.string().describe('A deeply psychological, emotionally piercing reason under 25 words mentioning pacing, visual atmosphere, or character decay.'),
       id: z.number(),
     })
-  ).length(10),
+  ).min(1).max(15),
 });
-
-function extractJsonObject(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?[\s\n]*/i, '').replace(/[\s\n]*```$/, '').trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown parse error';
-    throw new Error(`Failed to parse AI response as JSON: ${message}`);
-  }
-}
 
 // 2. PERFORMANCE: Efficiently get a random sample without shuffling massive arrays
 function getRandomSample<T>(array: T[], sampleSize: number): T[] {
@@ -52,10 +41,6 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-
-    const groq = createGroq({
-      apiKey: process.env.GROQ_API_KEY,
-    });
 
     const combinedHistory: MediaItem[] = [...watchHistory, ...favorites];
 
@@ -146,8 +131,8 @@ FORBIDDEN REASONS (NEVER DO THIS):
 - "Similar to other things you watched."
 `;
 
-    const { text } = await generateText({
-      model: groq('llama-3.3-70b-versatile'),
+    const { text, model } = await generateGroqJsonText({
+      apiKey: process.env.GROQ_API_KEY,
       prompt: `${prompt}
 
 Return ONLY valid JSON with this exact shape:
@@ -177,6 +162,7 @@ Rules:
     return Response.json({
       speciality: object.speciality,
       recommendations: object.recommendations,
+      model,
       timestamp: Date.now(),
     });
 

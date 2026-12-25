@@ -1,8 +1,7 @@
-import { generateText } from 'ai';
-import { createGroq } from '@ai-sdk/groq';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { getServerTMDBClient } from '@/lib/tmdb-server';
+import { extractJsonObject, generateGroqJsonText } from '@/lib/groq';
 
 export const dynamic = 'force-dynamic';
 
@@ -173,16 +172,6 @@ ${latestPrompt}
 `;
 }
 
-function extractJsonObject(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?[\s\n]*/i, '').replace(/[\s\n]*```$/, '').trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown parse error';
-    throw new Error(`Failed to parse AI response as JSON: ${message}`);
-  }
-}
-
 async function searchMovieInTMDB(title: string, year: number | undefined): Promise<CachedTMDBValue> {
   const normalizedTitle = title.trim().toLowerCase();
   const key = `${normalizedTitle}::${year ?? ''}`;
@@ -261,15 +250,14 @@ export async function POST(request: Request) {
     if (cachedAI && cachedAI.expiresAt > now) {
       payload = cachedAI.data;
     } else {
-      const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
       const prompt = buildPrompt(input, latestPrompt, shouldDebate, recommendationCount);
       const historyContext = messages
         .slice(0, -1)
         .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
         .join('\n');
 
-      const { text } = await generateText({
-        model: groq('llama-3.3-70b-versatile'),
+      const { text } = await generateGroqJsonText({
+        apiKey: process.env.GROQ_API_KEY,
         temperature: 0.6,
         prompt: `${prompt}
 
