@@ -63,3 +63,40 @@ export async function getServerUserCollection<T>(
     return { authenticated: false, items: [] };
   }
 }
+
+/**
+ * Fetches the set of `${type}-${id}` keys for all movies/shows the signed-in
+ * user has already watched (marked as watched OR present in watch history).
+ */
+export async function getServerWatchedKeys(): Promise<Set<string>> {
+  const watchedKeys = new Set<string>();
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) {
+      return watchedKeys;
+    }
+
+    const db = await getDb();
+    const userId = session.user.email;
+    const projection = { _id: 0, id: 1, type: 1 };
+
+    const [alreadyWatchedDocs, watchHistoryDocs] = await Promise.all([
+      db.collection('alreadyWatched').find({ userId }, { projection }).toArray(),
+      db.collection('watchHistory').find({ userId }, { projection }).toArray(),
+    ]);
+
+    for (const doc of alreadyWatchedDocs) {
+      if (doc?.id != null && (doc?.type === 'movie' || doc?.type === 'tv')) {
+        watchedKeys.add(`${doc.type}-${doc.id}`);
+      }
+    }
+    for (const doc of watchHistoryDocs) {
+      if (doc?.id != null && (doc?.type === 'movie' || doc?.type === 'tv')) {
+        watchedKeys.add(`${doc.type}-${doc.id}`);
+      }
+    }
+  } catch (err) {
+    console.error('[SSR] Failed to load watched keys:', err);
+  }
+  return watchedKeys;
+}

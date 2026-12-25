@@ -13,11 +13,18 @@ import { SkeletonGrid } from '@/components/skeletons';
 
 interface AllMoviesSectionProps {
   initialMovies?: TMDBMovie[];
+  initialNextPage?: number;
+  initialHasMore?: boolean;
 }
 
-export default function AllMoviesSection({ initialMovies = [] }: AllMoviesSectionProps) {
+export default function AllMoviesSection({
+  initialMovies = [],
+  initialNextPage = 2,
+  initialHasMore = true,
+}: AllMoviesSectionProps) {
   const {
     favorites,
+    watchHistory,
     alreadyWatched,
     watchlist,
     addFavorite,
@@ -30,36 +37,52 @@ export default function AllMoviesSection({ initialMovies = [] }: AllMoviesSectio
 
   const hasInitialData = initialMovies.length > 0;
   const [movies, setMovies] = useState<TMDBMovie[]>(initialMovies);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!hasInitialData);
+  const [hydrated, setHydrated] = useState(false);
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
-  const pageRef = useRef(1);
+  const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const favoriteIds = useMemo(
     () => new Set(favorites.filter((f) => f.type === 'movie').map((f) => f.id)),
     [favorites]
   );
   const watchedIds = useMemo(
-    () => new Set(alreadyWatched.filter((w) => w.type === 'movie').map((w) => w.id)),
-    [alreadyWatched]
+    () =>
+      new Set([
+        ...alreadyWatched.filter((w) => w.type === 'movie').map((w) => w.id),
+        ...watchHistory.filter((h) => h.type === 'movie').map((h) => h.id),
+      ]),
+    [alreadyWatched, watchHistory]
   );
   const watchlistIds = useMemo(
     () => new Set(watchlist.filter((w) => w.type === 'movie').map((w) => w.id)),
     [watchlist]
   );
 
+  const visibleMovies = useMemo(() => {
+    if (!hydrated) return movies;
+    return movies.filter((m) => !watchedIds.has(m.id));
+  }, [movies, hydrated, watchedIds]);
+
   const fetchMovies = useCallback(async (pageNum: number) => {
     if (isFetching.current) return;
     isFetching.current = true;
     setLoading(true);
     try {
-      const { results } = await fetchPopularMovies(pageNum);
-      if (results.length === 0) {
-        setHasMore(false);
-      } else {
+      const { results, nextPage, hasMore: moreAvailable } = await fetchPopularMovies(pageNum);
+      nextPageRef.current = nextPage ?? pageNum + 1;
+      if (moreAvailable === false || results.length === 0) {
+        setHasMore(Boolean(moreAvailable));
+      }
+      if (results.length > 0) {
         setMovies((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
           return [...prev, ...results.filter((m: TMDBMovie) => !existingIds.has(m.id))];
@@ -85,8 +108,7 @@ export default function AllMoviesSection({ initialMovies = [] }: AllMoviesSectio
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && hasMore && !isFetching.current) {
-          pageRef.current += 1;
-          fetchMovies(pageRef.current);
+          fetchMovies(nextPageRef.current);
         }
       },
       { threshold: 0.1 }
@@ -130,7 +152,7 @@ export default function AllMoviesSection({ initialMovies = [] }: AllMoviesSectio
         <SkeletonGrid count={12} />
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          {movies.map((item) => {
+          {visibleMovies.map((item) => {
             const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const isFav = favoriteIds.has(item.id);
             const isWatched = watchedIds.has(item.id);

@@ -22,9 +22,14 @@ interface HomeClientProps {
   initialQuery: string;
   initialSearchResults: (TMDBMovie | TMDBTVShow)[];
   initialNewReleases: NewReleaseItem[];
+  initialNewNextPage: number;
   initialNewHasMore: boolean;
   initialMovies: TMDBMovie[];
+  initialMoviesNextPage: number;
+  initialMoviesHasMore: boolean;
   initialShows: TMDBTVShow[];
+  initialShowsNextPage: number;
+  initialShowsHasMore: boolean;
 }
 
 export default function HomeClient({
@@ -32,9 +37,14 @@ export default function HomeClient({
   initialQuery,
   initialSearchResults,
   initialNewReleases,
+  initialNewNextPage,
   initialNewHasMore,
   initialMovies,
+  initialMoviesNextPage,
+  initialMoviesHasMore,
   initialShows,
+  initialShowsNextPage,
+  initialShowsHasMore,
 }: HomeClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -146,6 +156,7 @@ export default function HomeClient({
           <TabsContent value="new">
             <NewReleasesSection
               initialItems={initialNewReleases}
+              initialNextPage={initialNewNextPage}
               initialHasMore={initialNewHasMore}
             />
           </TabsContent>
@@ -157,11 +168,19 @@ export default function HomeClient({
           )}
 
           <TabsContent value="all-movies">
-            <AllMoviesSection initialMovies={initialMovies} />
+            <AllMoviesSection
+              initialMovies={initialMovies}
+              initialNextPage={initialMoviesNextPage}
+              initialHasMore={initialMoviesHasMore}
+            />
           </TabsContent>
 
           <TabsContent value="tv">
-            <AllShowsSection initialShows={initialShows} />
+            <AllShowsSection
+              initialShows={initialShows}
+              initialNextPage={initialShowsNextPage}
+              initialHasMore={initialShowsHasMore}
+            />
           </TabsContent>
 
           {searchQuery && (

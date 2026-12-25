@@ -13,11 +13,18 @@ import { SkeletonGrid } from '@/components/skeletons';
 
 interface AllShowsSectionProps {
   initialShows?: TMDBTVShow[];
+  initialNextPage?: number;
+  initialHasMore?: boolean;
 }
 
-export default function AllShowsSection({ initialShows = [] }: AllShowsSectionProps) {
+export default function AllShowsSection({
+  initialShows = [],
+  initialNextPage = 2,
+  initialHasMore = true,
+}: AllShowsSectionProps) {
   const {
     favorites,
+    watchHistory,
     alreadyWatched,
     watchlist,
     addFavorite,
@@ -30,36 +37,52 @@ export default function AllShowsSection({ initialShows = [] }: AllShowsSectionPr
 
   const hasInitialData = initialShows.length > 0;
   const [shows, setShows] = useState<TMDBTVShow[]>(initialShows);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!hasInitialData);
+  const [hydrated, setHydrated] = useState(false);
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
-  const pageRef = useRef(1);
+  const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const favoriteIds = useMemo(
     () => new Set(favorites.filter((f) => f.type === 'tv').map((f) => f.id)),
     [favorites]
   );
   const watchedIds = useMemo(
-    () => new Set(alreadyWatched.filter((w) => w.type === 'tv').map((w) => w.id)),
-    [alreadyWatched]
+    () =>
+      new Set([
+        ...alreadyWatched.filter((w) => w.type === 'tv').map((w) => w.id),
+        ...watchHistory.filter((h) => h.type === 'tv').map((h) => h.id),
+      ]),
+    [alreadyWatched, watchHistory]
   );
   const watchlistIds = useMemo(
     () => new Set(watchlist.filter((w) => w.type === 'tv').map((w) => w.id)),
     [watchlist]
   );
 
+  const visibleShows = useMemo(() => {
+    if (!hydrated) return shows;
+    return shows.filter((s) => !watchedIds.has(s.id));
+  }, [shows, hydrated, watchedIds]);
+
   const fetchShows = useCallback(async (pageNum: number) => {
     if (isFetching.current) return;
     isFetching.current = true;
     setLoading(true);
     try {
-      const { results } = await fetchPopularTVShows(pageNum);
-      if (results.length === 0) {
-        setHasMore(false);
-      } else {
+      const { results, nextPage, hasMore: moreAvailable } = await fetchPopularTVShows(pageNum);
+      nextPageRef.current = nextPage ?? pageNum + 1;
+      if (moreAvailable === false || results.length === 0) {
+        setHasMore(Boolean(moreAvailable));
+      }
+      if (results.length > 0) {
         setShows((prev) => {
           const existingIds = new Set(prev.map((s) => s.id));
           return [...prev, ...results.filter((s: TMDBTVShow) => !existingIds.has(s.id))];
@@ -85,8 +108,7 @@ export default function AllShowsSection({ initialShows = [] }: AllShowsSectionPr
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && hasMore && !isFetching.current) {
-          pageRef.current += 1;
-          fetchShows(pageRef.current);
+          fetchShows(nextPageRef.current);
         }
       },
       { threshold: 0.1 }
@@ -130,7 +152,7 @@ export default function AllShowsSection({ initialShows = [] }: AllShowsSectionPr
         <SkeletonGrid count={12} />
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          {shows.map((item) => {
+          {visibleShows.map((item) => {
             const imageUrl = getTMDBImageUrl(item.poster_path, 'w342');
             const isFav = favoriteIds.has(item.id);
             const isWatched = watchedIds.has(item.id);

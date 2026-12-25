@@ -1,6 +1,8 @@
 /**
  * Server-side TMDB client factory and SSR data helpers.
  * Uses TMDB_API_KEY so the key never reaches the browser.
+ * All feed helpers fetch from TMDB first, then test and filter out
+ * movies/shows the user has already watched right on the server.
  */
 import { TMDBClient, TMDBMovie, TMDBTVShow } from './tmdb';
 
@@ -9,6 +11,9 @@ export type NewCategory = 'all' | 'movies' | 'shows' | 'upcoming';
 export type NewReleaseItem =
   | (TMDBMovie & { media_type: 'movie'; badge: string })
   | (TMDBTVShow & { media_type: 'tv'; badge: string });
+
+const MIN_UNWATCHED_BATCH = 12;
+const MAX_BACKFILL_PAGES = 4;
 
 export function getServerTMDBClient(): TMDBClient {
   const apiKey = process.env.TMDB_API_KEY;
@@ -36,40 +41,39 @@ function interleave<T>(first: T[], second: T[]): T[] {
   return merged;
 }
 
-export async function getServerNewReleases(
-  category: NewCategory = 'all',
-  page = 1
-): Promise<{ results: NewReleaseItem[]; page: number; hasMore: boolean }> {
-  const client = getServerTMDBClient();
-
+async function fetchNewReleasesSinglePage(
+  client: TMDBClient,
+  category: NewCategory,
+  page: number
+): Promise<{ items: NewReleaseItem[]; totalPages: number }> {
   if (category === 'movies') {
     const data = await client.getNowPlayingMovies(page);
-    const results: NewReleaseItem[] = (data.results ?? []).map((movie) => ({
+    const items: NewReleaseItem[] = (data.results ?? []).map((movie) => ({
       ...movie,
       media_type: 'movie',
       badge: 'New Movie',
     }));
-    return { results, page, hasMore: page < (data.total_pages ?? 1) };
+    return { items, totalPages: data.total_pages ?? 1 };
   }
 
   if (category === 'shows') {
     const data = await client.getOnTheAirTVShows(page);
-    const results: NewReleaseItem[] = (data.results ?? []).map((show) => ({
+    const items: NewReleaseItem[] = (data.results ?? []).map((show) => ({
       ...show,
       media_type: 'tv',
       badge: 'On Air',
     }));
-    return { results, page, hasMore: page < (data.total_pages ?? 1) };
+    return { items, totalPages: data.total_pages ?? 1 };
   }
 
   if (category === 'upcoming') {
     const data = await client.getUpcomingMovies(page);
-    const results: NewReleaseItem[] = (data.results ?? []).map((movie) => ({
+    const items: NewReleaseItem[] = (data.results ?? []).map((movie) => ({
       ...movie,
       media_type: 'movie',
       badge: 'Upcoming',
     }));
-    return { results, page, hasMore: page < (data.total_pages ?? 1) };
+    return { items, totalPages: data.total_pages ?? 1 };
   }
 
   const [moviesData, showsData] = await Promise.all([
@@ -89,38 +93,176 @@ export async function getServerNewReleases(
     badge: 'On Air',
   }));
 
-  const results = interleave(movies, shows);
-  const maxPages = Math.max(moviesData.total_pages ?? 1, showsData.total_pages ?? 1);
-
-  return { results, page, hasMore: page < maxPages };
+  return {
+    items: interleave(movies, shows),
+    totalPages: Math.max(moviesData.total_pages ?? 1, showsData.total_pages ?? 1),
+  };
 }
 
-export async function safeGetServerNewReleases(category: NewCategory = 'all', page = 1) {
+/**
+ * Fetches New Releases from TMDB on the server, checks each item against
+ * `watchedKeys`, removes watched titles, and backfills across subsequent pages
+ * when needed so the feed stays full.
+ */
+export async function getServerNewReleases(
+  category: NewCategory = 'all',
+  startPage = 1,
+  watchedKeys: Set<string> = new Set()
+): Promise<{ results: NewReleaseItem[]; page: number; nextPage: number; hasMore: boolean }> {
+  const client = getServerTMDBClient();
+  const collected: NewReleaseItem[] = [];
+  const seenKeys = new Set<string>();
+
+  let currentPage = Math.max(1, Math.floor(startPage));
+  let totalPages = currentPage;
+  let pagesFetched = 0;
+
+  while (pagesFetched < MAX_BACKFILL_PAGES) {
+    const { items, totalPages: tmdbTotalPages } = await fetchNewReleasesSinglePage(
+      client,
+      category,
+      currentPage
+    );
+    totalPages = tmdbTotalPages;
+    pagesFetched += 1;
+
+    for (const item of items) {
+      const key = `${item.media_type}-${item.id}`;
+      if (watchedKeys.has(key) || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      collected.push(item);
+    }
+
+    if (currentPage >= totalPages || collected.length >= MIN_UNWATCHED_BATCH || watchedKeys.size === 0) {
+      break;
+    }
+    currentPage += 1;
+  }
+
+  return {
+    results: collected,
+    page: startPage,
+    nextPage: currentPage + 1,
+    hasMore: currentPage < totalPages,
+  };
+}
+
+/**
+ * Fetches Popular Movies from TMDB on the server, filters out watched movies,
+ * and backfills across pages when needed.
+ */
+export async function getServerPopularMovies(
+  startPage = 1,
+  watchedKeys: Set<string> = new Set()
+): Promise<{ results: TMDBMovie[]; page: number; nextPage: number; hasMore: boolean }> {
+  const client = getServerTMDBClient();
+  const collected: TMDBMovie[] = [];
+  const seenIds = new Set<number>();
+
+  let currentPage = Math.max(1, Math.floor(startPage));
+  let totalPages = currentPage;
+  let pagesFetched = 0;
+
+  while (pagesFetched < MAX_BACKFILL_PAGES) {
+    const data = await client.getPopularMoviesPage(currentPage);
+    totalPages = data.total_pages ?? 1;
+    pagesFetched += 1;
+
+    for (const movie of data.results ?? []) {
+      if (watchedKeys.has(`movie-${movie.id}`) || seenIds.has(movie.id)) continue;
+      seenIds.add(movie.id);
+      collected.push(movie);
+    }
+
+    if (currentPage >= totalPages || collected.length >= MIN_UNWATCHED_BATCH || watchedKeys.size === 0) {
+      break;
+    }
+    currentPage += 1;
+  }
+
+  return {
+    results: collected,
+    page: startPage,
+    nextPage: currentPage + 1,
+    hasMore: currentPage < totalPages,
+  };
+}
+
+/**
+ * Fetches Popular TV Shows from TMDB on the server, filters out watched shows,
+ * and backfills across pages when needed.
+ */
+export async function getServerPopularTVShows(
+  startPage = 1,
+  watchedKeys: Set<string> = new Set()
+): Promise<{ results: TMDBTVShow[]; page: number; nextPage: number; hasMore: boolean }> {
+  const client = getServerTMDBClient();
+  const collected: TMDBTVShow[] = [];
+  const seenIds = new Set<number>();
+
+  let currentPage = Math.max(1, Math.floor(startPage));
+  let totalPages = currentPage;
+  let pagesFetched = 0;
+
+  while (pagesFetched < MAX_BACKFILL_PAGES) {
+    const data = await client.getPopularTVShowsPage(currentPage);
+    totalPages = data.total_pages ?? 1;
+    pagesFetched += 1;
+
+    for (const show of data.results ?? []) {
+      if (watchedKeys.has(`tv-${show.id}`) || seenIds.has(show.id)) continue;
+      seenIds.add(show.id);
+      collected.push(show);
+    }
+
+    if (currentPage >= totalPages || collected.length >= MIN_UNWATCHED_BATCH || watchedKeys.size === 0) {
+      break;
+    }
+    currentPage += 1;
+  }
+
+  return {
+    results: collected,
+    page: startPage,
+    nextPage: currentPage + 1,
+    hasMore: currentPage < totalPages,
+  };
+}
+
+export async function safeGetServerNewReleases(
+  category: NewCategory = 'all',
+  page = 1,
+  watchedKeys: Set<string> = new Set()
+) {
   try {
-    return await getServerNewReleases(category, page);
+    return await getServerNewReleases(category, page, watchedKeys);
   } catch (err) {
     console.error('[SSR] Failed to fetch new releases:', err);
-    return { results: [] as NewReleaseItem[], page, hasMore: false };
+    return { results: [] as NewReleaseItem[], page, nextPage: page + 1, hasMore: false };
   }
 }
 
-export async function safeGetServerPopularMovies(page = 1): Promise<TMDBMovie[]> {
+export async function safeGetServerPopularMovies(
+  page = 1,
+  watchedKeys: Set<string> = new Set()
+) {
   try {
-    const client = getServerTMDBClient();
-    return await client.getPopularMovies(page);
+    return await getServerPopularMovies(page, watchedKeys);
   } catch (err) {
     console.error('[SSR] Failed to fetch popular movies:', err);
-    return [];
+    return { results: [] as TMDBMovie[], page, nextPage: page + 1, hasMore: false };
   }
 }
 
-export async function safeGetServerPopularTVShows(page = 1): Promise<TMDBTVShow[]> {
+export async function safeGetServerPopularTVShows(
+  page = 1,
+  watchedKeys: Set<string> = new Set()
+) {
   try {
-    const client = getServerTMDBClient();
-    return await client.getPopularTVShows(page);
+    return await getServerPopularTVShows(page, watchedKeys);
   } catch (err) {
     console.error('[SSR] Failed to fetch popular TV shows:', err);
-    return [];
+    return { results: [] as TMDBTVShow[], page, nextPage: page + 1, hasMore: false };
   }
 }
 

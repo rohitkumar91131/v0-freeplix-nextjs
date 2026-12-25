@@ -6,6 +6,7 @@ import {
   safeGetServerPopularTVShows,
   safeGetServerSearch,
 } from '@/lib/tmdb-server';
+import { getServerWatchedKeys } from '@/lib/user-data-server';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
 
 export const dynamic = 'force-dynamic';
@@ -29,11 +30,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       ? (rawTab as HomeTab)
       : 'new';
 
-  const [newReleasesData, initialMovies, initialShows, initialSearchResults] =
+  // Load user's watched movies & shows on the server, then fetch & filter TMDB feeds
+  const watchedKeys = await getServerWatchedKeys();
+
+  const [newReleasesData, moviesData, showsData, initialSearchResults] =
     await Promise.all([
-      safeGetServerNewReleases('all', 1),
-      safeGetServerPopularMovies(1),
-      safeGetServerPopularTVShows(1),
+      safeGetServerNewReleases('all', 1, watchedKeys),
+      safeGetServerPopularMovies(1, watchedKeys),
+      safeGetServerPopularTVShows(1, watchedKeys),
       query ? safeGetServerSearch(query, 'all', 1) : Promise.resolve([]),
     ]);
 
@@ -44,9 +48,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         initialQuery={query}
         initialSearchResults={initialSearchResults}
         initialNewReleases={newReleasesData.results}
+        initialNewNextPage={newReleasesData.nextPage}
         initialNewHasMore={newReleasesData.hasMore}
-        initialMovies={initialMovies}
-        initialShows={initialShows}
+        initialMovies={moviesData.results}
+        initialMoviesNextPage={moviesData.nextPage}
+        initialMoviesHasMore={moviesData.hasMore}
+        initialShows={showsData.results}
+        initialShowsNextPage={showsData.nextPage}
+        initialShowsHasMore={showsData.hasMore}
       />
     </Suspense>
   );

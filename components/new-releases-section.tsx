@@ -37,15 +37,18 @@ function formatDateLabel(dateStr?: string): string {
 
 export interface NewReleasesSectionProps {
   initialItems?: NewReleaseMedia[];
+  initialNextPage?: number;
   initialHasMore?: boolean;
 }
 
 export default function NewReleasesSection({
   initialItems = [],
+  initialNextPage = 2,
   initialHasMore = true,
 }: NewReleasesSectionProps) {
   const {
     favorites,
+    watchHistory,
     alreadyWatched,
     watchlist,
     addFavorite,
@@ -63,25 +66,39 @@ export default function NewReleasesSection({
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!hasInitialData);
   const [error, setError] = useState('');
+  const [hydrated, setHydrated] = useState(false);
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
-  const pageRef = useRef(1);
+  const nextPageRef = useRef(hasInitialData ? initialNextPage : 1);
   const requestIdRef = useRef(0);
   const skippedInitialFetchRef = useRef(hasInitialData);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const favoriteKeys = useMemo(
     () => new Set(favorites.map((f) => `${f.type}-${f.id}`)),
     [favorites]
   );
   const watchedKeys = useMemo(
-    () => new Set(alreadyWatched.map((w) => `${w.type}-${w.id}`)),
-    [alreadyWatched]
+    () =>
+      new Set([
+        ...alreadyWatched.map((w) => `${w.type}-${w.id}`),
+        ...watchHistory.map((h) => `${h.type}-${h.id}`),
+      ]),
+    [alreadyWatched, watchHistory]
   );
   const watchlistKeys = useMemo(
     () => new Set(watchlist.map((w) => `${w.type}-${w.id}`)),
     [watchlist]
   );
+
+  const visibleItems = useMemo(() => {
+    if (!hydrated) return items;
+    return items.filter((item) => !watchedKeys.has(`${item.media_type}-${item.id}`));
+  }, [items, hydrated, watchedKeys]);
 
   const loadPage = useCallback(async (targetCategory: NewReleaseCategory, pageNum: number, replace = false) => {
     if (isFetching.current && !replace) return;
@@ -95,11 +112,12 @@ export default function NewReleasesSection({
     }
 
     try {
-      const { results, hasMore: moreAvailable } = await fetchNewReleases(targetCategory, pageNum);
+      const { results, hasMore: moreAvailable, nextPage } = await fetchNewReleases(targetCategory, pageNum);
       if (currentRequestId !== requestIdRef.current) return;
 
       const typedResults = (results ?? []) as NewReleaseMedia[];
-      setHasMore(Boolean(moreAvailable) && typedResults.length > 0);
+      nextPageRef.current = nextPage ?? pageNum + 1;
+      setHasMore(Boolean(moreAvailable));
       setItems((prev) => {
         if (replace) return typedResults;
         const existingKeys = new Set(prev.map((item) => `${item.media_type}-${item.id}`));
@@ -127,7 +145,7 @@ export default function NewReleasesSection({
       skippedInitialFetchRef.current = false;
       return;
     }
-    pageRef.current = 1;
+    nextPageRef.current = 1;
     setItems([]);
     setHasMore(true);
     loadPage(category, 1, true);
@@ -137,8 +155,7 @@ export default function NewReleasesSection({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && hasMore && !isFetching.current && !initialLoading) {
-          pageRef.current += 1;
-          loadPage(category, pageRef.current, false);
+          loadPage(category, nextPageRef.current, false);
         }
       },
       { threshold: 0.1 }
@@ -242,7 +259,7 @@ export default function NewReleasesSection({
             size="sm"
             variant="outline"
             onClick={() => {
-              pageRef.current = 1;
+              nextPageRef.current = 1;
               loadPage(category, 1, true);
             }}
           >
@@ -253,13 +270,13 @@ export default function NewReleasesSection({
 
       {initialLoading ? (
         <SkeletonGrid count={12} />
-      ) : items.length === 0 && !error ? (
+      ) : visibleItems.length === 0 && !error ? (
         <div className="text-center py-16 text-gray-400 text-sm">
-          No new releases found right now.
+          No unwatched new releases found right now.
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const key = `${item.media_type}-${item.id}`;
             const title = item.media_type === 'movie' ? item.title : item.name;
             const rawDate = item.media_type === 'movie' ? item.release_date : item.first_air_date;

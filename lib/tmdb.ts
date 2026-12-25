@@ -73,6 +73,14 @@ class TMDBClient {
     return response.data.results;
   }
 
+  async getPopularMoviesPage(page = 1) {
+    const response = await this.client.get<{ results: TMDBMovie[]; total_pages: number }>(
+      '/movie/popular',
+      { params: { page } }
+    );
+    return response.data;
+  }
+
   async getTrendingMovies(page = 1) {
     const response = await this.client.get<{ results: TMDBMovie[] }>('/trending/movie/week', {
       params: { page },
@@ -92,6 +100,14 @@ class TMDBClient {
       params: { page },
     });
     return response.data.results;
+  }
+
+  async getPopularTVShowsPage(page = 1) {
+    const response = await this.client.get<{ results: TMDBTVShow[]; total_pages: number }>(
+      '/tv/popular',
+      { params: { page } }
+    );
+    return response.data;
   }
 
   async getNowPlayingMovies(page = 1) {

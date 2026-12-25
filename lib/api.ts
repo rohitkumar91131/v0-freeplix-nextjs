@@ -8,7 +8,7 @@
 export async function fetchPopularMovies(page = 1) {
   const res = await fetch(`/api/tmdb/movies/popular?page=${page}`);
   if (!res.ok) throw new Error('Failed to fetch popular movies');
-  return res.json() as Promise<{ results: any[]; page: number }>;
+  return res.json() as Promise<{ results: any[]; page: number; nextPage?: number; hasMore?: boolean }>;
 }
 
 export async function fetchTrendingMovies(page = 1) {
@@ -32,7 +32,7 @@ export async function fetchMovieRecommendations(id: number, page = 1) {
 export async function fetchPopularTVShows(page = 1) {
   const res = await fetch(`/api/tmdb/tv/popular?page=${page}`);
   if (!res.ok) throw new Error('Failed to fetch popular TV shows');
-  return res.json() as Promise<{ results: any[]; page: number }>;
+  return res.json() as Promise<{ results: any[]; page: number; nextPage?: number; hasMore?: boolean }>;
 }
 
 export async function fetchTrendingTVShows(page = 1) {
@@ -72,7 +72,7 @@ export async function fetchNewReleases(category: NewReleaseCategory = 'all', pag
   const params = new URLSearchParams({ category, page: String(page) });
   const res = await fetch(`/api/tmdb/new?${params}`);
   if (!res.ok) throw new Error('Failed to fetch new releases');
-  return res.json() as Promise<{ results: any[]; page: number; hasMore: boolean }>;
+  return res.json() as Promise<{ results: any[]; page: number; nextPage?: number; hasMore: boolean }>;
 }
 
 // ── User data ──────────────────────────────────────────────────────────────
