@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Star } from '@/components/icons';
+import { redirect } from 'next/navigation';
+import { AlertTriangle, ArrowLeft } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { resolveServerImdbId, safeGetServerMediaDetails } from '@/lib/tmdb-server';
-import { resolvePlayerEmbed } from '@/lib/player-provider';
-import PlayerPositionTracker from '@/components/player-position-tracker';
-import EmbedPlayerFrame from '@/components/embed-player-frame';
+import { buildVegaPlayWatchUrl } from '@/lib/player-provider';
 
 export const dynamic = 'force-dynamic';
 
 interface PlayerPageProps {
   params: Promise<{ type: string; id: string }>;
-  searchParams: Promise<{ season?: string; episode?: string; provider?: string }>;
+  searchParams: Promise<{ season?: string; episode?: string }>;
 }
 
 export async function generateMetadata({ params, searchParams }: PlayerPageProps): Promise<Metadata> {
@@ -34,22 +33,26 @@ export async function generateMetadata({ params, searchParams }: PlayerPageProps
   };
 }
 
-export default async function PlayerPage({ params, searchParams }: PlayerPageProps) {
+export default async function PlayerPage({ params }: PlayerPageProps) {
   const { type, id } = await params;
-  const { season, episode, provider } = await searchParams;
   const isValidType = type === 'movie' || type === 'tv';
   const numericId = Number(id);
-  const item = isValidType ? await safeGetServerMediaDetails(type, numericId) : null;
 
-  if (!isValidType || !item) {
+  if (!isValidType || !Number.isFinite(numericId) || numericId <= 0) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center px-4">
-        <div className="text-center space-y-4">
-          <p className="text-red-400 text-lg font-medium">Title not found or unavailable</p>
-          <Button asChild variant="outline" className="gap-2">
-            <Link href={isValidType ? `/detail/${type}/${id}` : '/'}>
+        <div className="max-w-md text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/25 text-amber-400 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <p className="text-white text-lg font-semibold">Title not found</p>
+          <p className="text-white/60 text-sm">
+            We could not resolve this title. Please go back and try another movie or show.
+          </p>
+          <Button asChild variant="outline" className="gap-2 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10">
+            <Link href="/">
               <ArrowLeft className="w-4 h-4" />
-              Back to Details
+              Back to Home
             </Link>
           </Button>
         </div>
@@ -57,92 +60,32 @@ export default async function PlayerPage({ params, searchParams }: PlayerPagePro
     );
   }
 
-  const title = 'title' in item ? item.title : item.name;
-  const displayTitle =
-    type === 'tv' && season && episode
-      ? `${title} - Season ${season} Episode ${episode}`
-      : title;
-  const detailHref = `/detail/${type}/${id}`;
-
   // Resolve IMDb ID on the server via TMDB external_ids (cached by type + TMDB ID)
-  const imdbId = await resolveServerImdbId(type, numericId, item);
+  const imdbId = await resolveServerImdbId(type, numericId);
+  const watchUrl = buildVegaPlayWatchUrl(type, imdbId);
 
-  // Resolve and validate the authorized embed provider URL on the server
-  const embedResolution = await resolvePlayerEmbed({
-    type,
-    tmdbId: numericId,
-    imdbId,
-    season,
-    episode,
-    requestedProvider: provider,
-  });
+  if (watchUrl) {
+    redirect(watchUrl);
+  }
 
+  // Clear fallback when no IMDb ID mapping exists on TMDB
   return (
-    <div className="min-h-screen bg-black flex flex-col">
-      <PlayerPositionTracker id={numericId} type={type} season={season} episode={episode} />
-
-      {/* Player Header - Top Bar */}
-      <div className="flex items-center justify-between px-4 py-3.5 bg-black/80 backdrop-blur-sm border-b border-white/10">
-        <Button asChild variant="ghost" size="sm" className="gap-2 text-white hover:bg-white/15 rounded-xl shrink-0">
-          <Link href={detailHref}>
+    <div className="min-h-screen bg-black flex items-center justify-center px-4">
+      <div className="max-w-md text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/25 text-amber-400 flex items-center justify-center mx-auto">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <h2 className="text-white text-lg font-semibold">Playback Unavailable</h2>
+        <p className="text-white/65 text-sm leading-relaxed">
+          This title does not have an IMDb ID mapping on TMDB yet, so the watch link could not be opened.
+        </p>
+        <Button asChild variant="outline" className="gap-2 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10">
+          <Link href={`/detail/${type}/${id}`}>
             <ArrowLeft className="w-4 h-4" />
-            Back
+            Back to Details
           </Link>
         </Button>
-        <h2 className="text-white text-sm sm:text-lg font-semibold flex-1 ml-3 sm:ml-4 truncate">
-          {displayTitle}
-        </h2>
       </div>
-
-      {/* Video Player Container */}
-      <main className="flex-1 flex items-center justify-center px-4 py-6 sm:py-8">
-        <div className="w-full max-w-6xl space-y-6">
-          {/* Authorized Provider Iframe or Clear Unavailable Fallback */}
-          <EmbedPlayerFrame
-            title={displayTitle}
-            backHref={detailHref}
-            resolution={embedResolution}
-          />
-
-          {/* Video Description & Existing TMDB Metadata */}
-          <div className="text-white space-y-4">
-            {item.overview && (
-              <div>
-                <h3 className="text-base sm:text-lg font-semibold mb-2">About</h3>
-                <p className="text-sm sm:text-base text-gray-300 leading-relaxed">{item.overview}</p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-white/10">
-              <div>
-                <p className="text-gray-400 text-xs sm:text-sm">Rating</p>
-                <p className="text-white font-semibold flex items-center gap-1.5 mt-0.5">
-                  <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                  {item.vote_average.toFixed(1)}/10
-                </p>
-              </div>
-              {type === 'movie' && 'runtime' in item && item.runtime ? (
-                <div>
-                  <p className="text-gray-400 text-xs sm:text-sm">Duration</p>
-                  <p className="text-white font-semibold mt-0.5">{item.runtime} min</p>
-                </div>
-              ) : null}
-              {type === 'tv' && 'number_of_seasons' in item && item.number_of_seasons ? (
-                <div>
-                  <p className="text-gray-400 text-xs sm:text-sm">Seasons</p>
-                  <p className="text-white font-semibold mt-0.5">{item.number_of_seasons}</p>
-                </div>
-              ) : null}
-              {imdbId && (
-                <div>
-                  <p className="text-gray-400 text-xs sm:text-sm">IMDb ID</p>
-                  <p className="text-white/85 font-mono text-xs sm:text-sm mt-1">{imdbId}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
     </div>
   );
 }
