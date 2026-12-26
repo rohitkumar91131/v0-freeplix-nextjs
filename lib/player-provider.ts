@@ -21,14 +21,22 @@ export function getVegaPlayOrigin(): string {
   return normalizeHttpsOrigin(process.env.VEGAPLAY_ORIGIN) ?? DEFAULT_VEGAPLAY_ORIGIN;
 }
 
+function formatTwoDigitNumber(raw: string | number | undefined, fallback = 1): string {
+  const parsed = Number(raw);
+  const valid = Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  return String(valid).padStart(2, '0');
+}
+
 /**
  * Builds and validates the VegaPlay watch/series URL for a given media type and IMDb ID.
  * - Movie:  https://vegaplay.im/watch/{imdbId}
- * - Series: https://vegaplay.im/series/{imdbId}
+ * - Series: https://vegaplay.im/series/{imdbId}/s-01/ep-01
  */
 export function buildVegaPlayWatchUrl(
   type: 'movie' | 'tv',
-  imdbId: string | null | undefined
+  imdbId: string | null | undefined,
+  season?: string | number,
+  episode?: string | number
 ): string | null {
   if (!imdbId || !IMDB_ID_PATTERN.test(imdbId.trim())) {
     return null;
@@ -36,7 +44,10 @@ export function buildVegaPlayWatchUrl(
 
   const origin = getVegaPlayOrigin();
   const safeImdbId = encodeURIComponent(imdbId.trim());
-  const path = type === 'movie' ? `/watch/${safeImdbId}` : `/series/${safeImdbId}`;
+  const path =
+    type === 'movie'
+      ? `/watch/${safeImdbId}`
+      : `/series/${safeImdbId}/s-${formatTwoDigitNumber(season, 1)}/ep-${formatTwoDigitNumber(episode, 1)}`;
 
   try {
     const url = new URL(path, origin);

@@ -33,8 +33,9 @@ export async function generateMetadata({ params, searchParams }: PlayerPageProps
   };
 }
 
-export default async function PlayerPage({ params }: PlayerPageProps) {
+export default async function PlayerPage({ params, searchParams }: PlayerPageProps) {
   const { type, id } = await params;
+  const { season, episode } = await searchParams;
   const isValidType = type === 'movie' || type === 'tv';
   const numericId = Number(id);
 
@@ -62,7 +63,7 @@ export default async function PlayerPage({ params }: PlayerPageProps) {
 
   // Resolve IMDb ID on the server via TMDB external_ids (cached by type + TMDB ID)
   const imdbId = await resolveServerImdbId(type, numericId);
-  const watchUrl = buildVegaPlayWatchUrl(type, imdbId);
+  const watchUrl = buildVegaPlayWatchUrl(type, imdbId, season, episode);
 
   if (watchUrl) {
     redirect(watchUrl);
