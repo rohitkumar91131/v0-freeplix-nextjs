@@ -368,3 +368,79 @@ export async function safeGetServerCollectionDetails(id: number): Promise<TMDBCo
     return null;
   }
 }
+
+const IMDB_ID_PATTERN = /^tt\d+$/i;
+const IMDB_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const IMDB_CACHE_MAX_ENTRIES = 5000;
+
+interface ImdbCacheEntry {
+  imdbId: string | null;
+  expiresAt: number;
+}
+
+const imdbIdCache = new Map<string, ImdbCacheEntry>();
+
+function normalizeImdbId(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return IMDB_ID_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+function writeImdbCache(key: string, imdbId: string | null): void {
+  if (imdbIdCache.size >= IMDB_CACHE_MAX_ENTRIES) {
+    const oldestKey = imdbIdCache.keys().next().value;
+    if (oldestKey) imdbIdCache.delete(oldestKey);
+  }
+  imdbIdCache.set(key, {
+    imdbId,
+    expiresAt: Date.now() + IMDB_CACHE_TTL_MS,
+  });
+}
+
+/**
+ * Resolves the IMDb ID for a TMDB movie or TV series on the server.
+ * 1. Reuses any valid IMDb ID already present in the title data.
+ * 2. Otherwise checks the server-side cache keyed by `${type}:${tmdbId}`.
+ * 3. Falls back to the official TMDB `/external_ids` endpoint.
+ * Never matches by title name and never exposes the TMDB token to the browser.
+ */
+export async function resolveServerImdbId(
+  type: 'movie' | 'tv',
+  tmdbId: number,
+  existingItem?: Pick<TMDBMovie, 'imdb_id' | 'external_ids'> | Pick<TMDBTVShow, 'external_ids'> | null
+): Promise<string | null> {
+  if (!Number.isFinite(tmdbId) || tmdbId <= 0) return null;
+
+  const cacheKey = `${type}:${tmdbId}`;
+
+  // 1. Reuse IMDb ID if already attached to the loaded TMDB item
+  const inlineImdb =
+    normalizeImdbId(existingItem?.external_ids?.imdb_id) ??
+    (existingItem && 'imdb_id' in existingItem ? normalizeImdbId(existingItem.imdb_id) : null);
+
+  if (inlineImdb) {
+    writeImdbCache(cacheKey, inlineImdb);
+    return inlineImdb;
+  }
+
+  // 2. Check server-side cache
+  const cached = imdbIdCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.imdbId;
+  }
+
+  // 3. Query official TMDB external_ids endpoint on the server
+  try {
+    const client = getServerTMDBClient();
+    const externalIds =
+      type === 'movie'
+        ? await client.getMovieExternalIds(tmdbId)
+        : await client.getTVExternalIds(tmdbId);
+    const resolved = normalizeImdbId(externalIds?.imdb_id);
+    writeImdbCache(cacheKey, resolved);
+    return resolved;
+  } catch (err) {
+    console.error(`[SSR] Failed to resolve external_ids for ${type} ${tmdbId}:`, err);
+    return null;
+  }
+}

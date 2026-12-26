@@ -581,6 +581,11 @@ class TMDBClient {
     return response.data;
   }
 
+  async getMovieExternalIds(movieId: number) {
+    const response = await this.client.get<TMDBExternalIds>(`/movie/${movieId}/external_ids`);
+    return response.data;
+  }
+
   async getMovieRecommendations(movieId: number, page = 1) {
     const response = await this.client.get<{ results: TMDBMovie[] }>(
       `/movie/${movieId}/recommendations`,
@@ -597,6 +602,11 @@ class TMDBClient {
         include_image_language: 'en,hi,null',
       },
     });
+    return response.data;
+  }
+
+  async getTVExternalIds(tvId: number) {
+    const response = await this.client.get<TMDBExternalIds>(`/tv/${tvId}/external_ids`);
     return response.data;
   }
 
