@@ -138,6 +138,7 @@ export interface PortraitLogEntry {
   outcome: string;
   durationMs: number;
   errorCode?: string;
+  detail?: string;
 }
 
 export interface ResolveActorPortraitOptions {
@@ -160,6 +161,20 @@ function defaultLogger(entry: PortraitLogEntry): void {
   } else {
     console.info(`[ActorPortrait] ${payload}`);
   }
+}
+
+function sanitizeLogDetail(err: unknown, secretToken?: string): string | undefined {
+  if (!(err instanceof Error) || !err.message) return undefined;
+  let text = err.message.replace(/[\r\n\t]+/g, ' ').trim();
+  if (secretToken && secretToken.length >= 4) {
+    text = text.split(secretToken).join('[REDACTED]');
+  }
+  text = text
+    .replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]+\b/g, '[REDACTED]')
+    .replace(/\bgithub_pat_[A-Za-z0-9_]+\b/g, '[REDACTED]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]');
+  if (!text || text === sanitizePortraitErrorCode(text)) return undefined;
+  return text.slice(0, 180);
 }
 
 function getConfigDiagnosticCode(config: ActorPortraitConfig): string {
@@ -186,7 +201,7 @@ export async function resolveActorPortrait(
   const startedAt = Date.now();
   const original = buildOriginalActorPortrait(options.profilePath);
 
-  const emitLog = (cacheId: string, outcome: string, errorCode?: string) => {
+  const emitLog = (cacheId: string, outcome: string, errorCode?: string, detail?: string) => {
     if (options.disableLogging) return;
     const fn = options.logger ?? defaultLogger;
     fn({
@@ -195,6 +210,7 @@ export async function resolveActorPortrait(
       outcome,
       durationMs: Math.max(0, Date.now() - startedAt),
       ...(errorCode ? { errorCode: sanitizePortraitErrorCode(errorCode) } : {}),
+      ...(detail ? { detail } : {}),
     });
   };
 
@@ -219,7 +235,8 @@ export async function resolveActorPortrait(
   const cacheId = buildPortraitCacheId(options.personId, config.pipelineVersion, sourceHash);
   const githubPath = buildGithubPortraitPath(options.personId, config.pipelineVersion, sourceHash);
 
-  const log = (outcome: string, errorCode?: string) => emitLog(cacheId, outcome, errorCode);
+  const log = (outcome: string, errorCode?: string, detail?: string) =>
+    emitLog(cacheId, outcome, errorCode, detail);
 
   // 1. Fast warm in-memory positive cache (ready immutable URLs only)
   const warmHit = readWarmReadyCache(cacheId);
@@ -432,7 +449,11 @@ export async function resolveActorPortrait(
       } catch {
         // Swallow DB failure during failure bookkeeping; never crash SSR.
       }
-      log('fallback', errorCode);
+      const detail =
+        errorCode === 'GITHUB_AUTH_ERROR' || errorCode === 'GITHUB_FORBIDDEN'
+          ? undefined
+          : sanitizeLogDetail(err, config.githubToken);
+      log('fallback', errorCode, detail);
       return original;
     } finally {
       clearTimeout(budgetTimer);

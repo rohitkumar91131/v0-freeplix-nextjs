@@ -1,4 +1,5 @@
 import 'server-only';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -311,17 +312,32 @@ export async function normalizePortraitInput(
 // ─── Reusable Cancellable Worker Thread for IMG.LY ONNX Inference ────────────
 
 const SEGMENTATION_WORKER_SOURCE = `
-import { parentPort, workerData } from "node:worker_threads";
+const { parentPort, workerData } = require("node:worker_threads");
+const { pathToFileURL } = require("node:url");
 
 let modulePromise = null;
+
+async function loadImglyModule() {
+  if (workerData.pkgCjsPath) {
+    try {
+      return require(workerData.pkgCjsPath);
+    } catch (cjsErr) {
+      if (!workerData.pkgMjsPath) throw cjsErr;
+    }
+  }
+  return import(pathToFileURL(workerData.pkgMjsPath).href);
+}
 
 parentPort.on("message", async (msg) => {
   try {
     if (!modulePromise) {
-      modulePromise = import(workerData.pkgEntryUrl);
+      modulePromise = loadImglyModule();
     }
     const mod = await modulePromise;
     const removeBackground = mod.removeBackground || mod.default;
+    if (typeof removeBackground !== "function") {
+      throw new Error("removeBackground export not found");
+    }
     const inputBlob = new Blob([msg.input], { type: "image/png" });
     const config = {
       model: msg.model,
@@ -345,29 +361,57 @@ let activeWorker: Worker | null = null;
 let workerBusy = false;
 let nextWorkerMsgId = 1;
 
-function resolveImglyPaths(): { pkgEntryUrl: string; defaultPublicPath: string } {
-  const req = createRequire(import.meta.url);
-  let distDir: string;
+// Preserve static dependency tracing for Next.js / Vercel NFT without loading at module init.
+export async function loadImglyDirect() {
+  return import('@imgly/background-removal-node');
+}
+
+function resolveImglyPaths(): {
+  pkgCjsPath: string;
+  pkgMjsPath: string;
+  defaultPublicPath: string;
+} {
+  const pkgName = ['@imgly', 'background-removal-node'].join('/');
+  const candidates: string[] = [];
+
   try {
-    const pkgMainPath = req.resolve('@imgly/background-removal-node');
-    distDir = path.dirname(pkgMainPath);
+    const req = createRequire(path.join(process.cwd(), 'package.json'));
+    const resolved = req.resolve(pkgName);
+    if (typeof resolved === 'string' && resolved.length > 0) {
+      candidates.push(path.dirname(resolved));
+    }
   } catch {
-    distDir = path.resolve(process.cwd(), 'node_modules/@imgly/background-removal-node/dist');
+    // Fall through to cwd node_modules lookup
   }
-  const entryPath = path.join(distDir, 'index.mjs');
+
+  candidates.push(
+    path.resolve(process.cwd(), 'node_modules', '@imgly', 'background-removal-node', 'dist')
+  );
+
+  let distDir = candidates[0];
+  for (const dir of candidates) {
+    if (existsSync(path.join(dir, 'resources.json'))) {
+      distDir = dir;
+      break;
+    }
+  }
+
+  const pkgCjsPath = path.join(distDir, 'index.cjs');
+  const pkgMjsPath = path.join(distDir, 'index.mjs');
   const defaultPublicPath = `${pathToFileURL(distDir).href.replace(/\/$/, '')}/`;
   return {
-    pkgEntryUrl: pathToFileURL(entryPath).href,
+    pkgCjsPath: existsSync(pkgCjsPath) ? pkgCjsPath : '',
+    pkgMjsPath,
     defaultPublicPath,
   };
 }
 
 function getOrCreateWorker(): Worker {
   if (activeWorker) return activeWorker;
-  const { pkgEntryUrl, defaultPublicPath } = resolveImglyPaths();
+  const { pkgCjsPath, pkgMjsPath, defaultPublicPath } = resolveImglyPaths();
   const worker = new Worker(SEGMENTATION_WORKER_SOURCE, {
     eval: true,
-    workerData: { pkgEntryUrl, defaultPublicPath },
+    workerData: { pkgCjsPath, pkgMjsPath, defaultPublicPath },
   });
   // Allow Node process to exit cleanly without being held open by an idle warm worker
   worker.unref();
@@ -409,10 +453,10 @@ export const workerPortraitSegmenter: PortraitSegmenter = async (
     workerBusy = true;
     worker = getOrCreateWorker();
   } else {
-    const { pkgEntryUrl, defaultPublicPath } = resolveImglyPaths();
+    const { pkgCjsPath, pkgMjsPath, defaultPublicPath } = resolveImglyPaths();
     worker = new Worker(SEGMENTATION_WORKER_SOURCE, {
       eval: true,
-      workerData: { pkgEntryUrl, defaultPublicPath },
+      workerData: { pkgCjsPath, pkgMjsPath, defaultPublicPath },
     });
     worker.unref();
   }
