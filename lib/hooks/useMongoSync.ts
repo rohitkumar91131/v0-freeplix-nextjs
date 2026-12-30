@@ -7,6 +7,7 @@ import {
   type AlreadyWatchedItem,
   type CurrentlyWatchingItem,
   type FavoriteItem,
+  type UpcomingPlanItem,
   type WatchHistoryItem,
   type WatchlistItem,
 } from '@/lib/store';
@@ -113,6 +114,9 @@ export function useMongoSync() {
         const serverWatchlist: WatchlistItem[] = Array.isArray(data.watchlist)
           ? sortWatchlistItems(data.watchlist)
           : [];
+        const serverUpcoming: UpcomingPlanItem[] = Array.isArray(data.upcomingPlans)
+          ? data.upcomingPlans
+          : [];
         const serverSearch = Array.isArray(data.searchHistory) ? data.searchHistory : [];
 
         const favorites = mergeAuthoritativeMedia<FavoriteItem>('favorites', serverFavs, fetchStartedAt);
@@ -124,9 +128,14 @@ export function useMongoSync() {
           fetchStartedAt
         );
         const rawWatchlist = mergeAuthoritativeMedia<WatchlistItem>('watchlist', serverWatchlist, fetchStartedAt);
+        const rawUpcoming = mergeAuthoritativeMedia<UpcomingPlanItem>(
+          'upcomingPlans',
+          serverUpcoming,
+          fetchStartedAt
+        );
         const searchHistory = mergeAuthoritativeSearch(serverSearch, fetchStartedAt);
 
-        // Enforce strict mutual exclusivity between alreadyWatched and watchlist/currentlyWatching
+        // Enforce strict mutual exclusivity between alreadyWatched and watchlist/currentlyWatching/upcomingPlans
         const watchedKeys = new Set(
           alreadyWatched.map((item) => mediaSyncKey(item.id, item.type))
         );
@@ -134,6 +143,9 @@ export function useMongoSync() {
           (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
         );
         let watchlist = rawWatchlist.filter(
+          (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
+        );
+        const upcomingPlans = rawUpcoming.filter(
           (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
         );
 
@@ -156,6 +168,7 @@ export function useMongoSync() {
           currentlyWatching,
           alreadyWatched,
           watchlist,
+          upcomingPlans,
           searchHistory,
         });
       } catch (error) {

@@ -44,15 +44,23 @@ export async function GET() {
     const db = await getDb();
     const userId = session.user.email;
 
-    const [favDocs, historyDocs, watchingDocs, watchedDocs, watchlistDocs, searchHistoryDocs] =
-      await Promise.all([
-        db.collection('favorites').find({ userId }).toArray(),
-        db.collection('watchHistory').find({ userId }).sort({ watchedAt: -1 }).toArray(),
-        db.collection('currentlyWatching').find({ userId }).sort({ startedAt: -1 }).toArray(),
-        db.collection('alreadyWatched').find({ userId }).sort({ addedAt: -1 }).toArray(),
-        db.collection('watchlist').find({ userId }).sort({ addedAt: -1 }).toArray(),
-        db.collection('searchHistory').find({ userId }).sort({ searchedAt: -1 }).toArray(),
-      ]);
+    const [
+      favDocs,
+      historyDocs,
+      watchingDocs,
+      watchedDocs,
+      watchlistDocs,
+      upcomingDocs,
+      searchHistoryDocs,
+    ] = await Promise.all([
+      db.collection('favorites').find({ userId }).toArray(),
+      db.collection('watchHistory').find({ userId }).sort({ watchedAt: -1 }).toArray(),
+      db.collection('currentlyWatching').find({ userId }).sort({ startedAt: -1 }).toArray(),
+      db.collection('alreadyWatched').find({ userId }).sort({ addedAt: -1 }).toArray(),
+      db.collection('watchlist').find({ userId }).sort({ addedAt: -1 }).toArray(),
+      db.collection('upcomingPlans').find({ userId }).sort({ addedAt: -1 }).toArray(),
+      db.collection('searchHistory').find({ userId }).sort({ searchedAt: -1 }).toArray(),
+    ]);
 
     const strip = (arr: any[]) => arr.map(({ _id, userId: _uid, updatedAt: _u, ...rest }) => rest);
     const { cleanWatched, cleanWatchlist } = resolveExclusiveLists(
@@ -64,6 +72,9 @@ export async function GET() {
     const cleanWatching = strip(watchingDocs).filter(
       (item: any) => item?.id != null && item?.type && !watchedKeys.has(`${item.type}-${item.id}`)
     );
+    const cleanUpcoming = strip(upcomingDocs).filter(
+      (item: any) => item?.id != null && item?.type && !watchedKeys.has(`${item.type}-${item.id}`)
+    );
 
     return Response.json({
       favorites: strip(favDocs),
@@ -71,6 +82,7 @@ export async function GET() {
       currentlyWatching: cleanWatching,
       alreadyWatched: cleanWatched,
       watchlist: cleanWatchlist,
+      upcomingPlans: cleanUpcoming,
       searchHistory: strip(searchHistoryDocs),
     });
   } catch (error: any) {
@@ -87,8 +99,15 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { favorites, watchHistory, currentlyWatching, alreadyWatched, watchlist, searchHistory } =
-      body;
+    const {
+      favorites,
+      watchHistory,
+      currentlyWatching,
+      alreadyWatched,
+      watchlist,
+      upcomingPlans,
+      searchHistory,
+    } = body;
     const { cleanWatched, cleanWatchlist } = resolveExclusiveLists(alreadyWatched, watchlist);
 
     const db = await getDb();
@@ -138,6 +157,15 @@ export async function POST(request: Request) {
               userId,
               updatedAt: new Date(),
             }))
+          );
+        }
+      })(),
+      (async () => {
+        if (!Array.isArray(upcomingPlans)) return;
+        await db.collection('upcomingPlans').deleteMany({ userId });
+        if (upcomingPlans.length) {
+          await db.collection('upcomingPlans').insertMany(
+            upcomingPlans.map((item: any) => ({ ...item, userId, updatedAt: new Date() }))
           );
         }
       })(),

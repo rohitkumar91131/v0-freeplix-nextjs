@@ -8,6 +8,7 @@ import {
   apiWatched,
   apiWatchlist,
   apiCurrentlyWatching,
+  apiUpcomingPlan,
   apiSearchHistory,
   apiSaveSettings,
 } from '@/lib/api';
@@ -106,6 +107,7 @@ export function useBackendActions() {
     recordPendingAddition('alreadyWatched', key, item);
     recordPendingRemoval('watchlist', key);
     recordPendingRemoval('currentlyWatching', key);
+    recordPendingRemoval('upcomingPlans', key);
     store.addToAlreadyWatched(item);
     if (isAuthenticated) {
       apiWatched('add', item).catch((err) =>
@@ -158,6 +160,27 @@ export function useBackendActions() {
       }));
       apiWatchlist('reorder', payload).catch((err) =>
         console.error('[freeplix] reorderWatchlist API error:', err)
+      );
+    }
+  };
+
+  const addUpcomingPlan = (item: Parameters<typeof store.addUpcomingPlan>[0]) => {
+    const key = mediaSyncKey(item.id, item.type);
+    recordPendingAddition('upcomingPlans', key, item);
+    store.addUpcomingPlan(item);
+    if (isAuthenticated) {
+      apiUpcomingPlan('add', item).catch((err) =>
+        console.error('[freeplix] addUpcomingPlan API error:', err)
+      );
+    }
+  };
+
+  const removeUpcomingPlan = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('upcomingPlans', mediaSyncKey(id, type));
+    store.removeUpcomingPlan(id, type);
+    if (isAuthenticated) {
+      apiUpcomingPlan('remove', { id, type }).catch((err) =>
+        console.error('[freeplix] removeUpcomingPlan API error:', err)
       );
     }
   };
@@ -217,12 +240,14 @@ export function useBackendActions() {
     dismissedWatchingKeys: store.dismissedWatchingKeys,
     alreadyWatched: store.alreadyWatched,
     watchlist: store.watchlist,
+    upcomingPlans: store.upcomingPlans,
     searchHistory: store.searchHistory,
     feedSettings: store.feedSettings,
     isFavorite: store.isFavorite,
     isCurrentlyWatching: store.isCurrentlyWatching,
     isAlreadyWatched: store.isAlreadyWatched,
     isInWatchlist: store.isInWatchlist,
+    isUpcomingPlan: store.isUpcomingPlan,
     // Wrapped mutations
     addFavorite,
     removeFavorite,
@@ -236,6 +261,8 @@ export function useBackendActions() {
     addToWatchlist,
     removeFromWatchlist,
     reorderWatchlist,
+    addUpcomingPlan,
+    removeUpcomingPlan,
     addSearchHistory,
     removeSearchHistory,
     clearSearchHistory,

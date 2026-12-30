@@ -144,6 +144,10 @@ export async function apiCurrentlyWatching(action: 'add' | 'remove', item: any) 
   await postUserApi('/api/user/watching', { action, item });
 }
 
+export async function apiUpcomingPlan(action: 'add' | 'remove', item: any) {
+  await postUserApi('/api/user/upcoming', { action, item });
+}
+
 export async function apiSearchHistory(action: 'add' | 'remove' | 'clear', query?: string) {
   await postUserApi('/api/user/search-history', { action, query });
 }

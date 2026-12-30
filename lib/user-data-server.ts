@@ -55,7 +55,13 @@ function stripMongoFields<T>(docs: any[]): T[] {
 }
 
 export async function getServerUserCollection<T>(
-  collectionName: 'favorites' | 'watchHistory' | 'currentlyWatching' | 'alreadyWatched' | 'watchlist',
+  collectionName:
+    | 'favorites'
+    | 'watchHistory'
+    | 'currentlyWatching'
+    | 'alreadyWatched'
+    | 'watchlist'
+    | 'upcomingPlans',
   sortField?: Record<string, 1 | -1>
 ): Promise<{ authenticated: boolean; items: T[] }> {
   try {

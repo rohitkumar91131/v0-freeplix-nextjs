@@ -29,6 +29,14 @@ import type { MovieTheme } from '@/lib/movie-theme/types';
 import { getWatchPosition } from '@/lib/cookies';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
+import type { UpcomingVenue } from '@/lib/store';
+import {
+  downloadReleaseCalendarReminder,
+  extractBestReleaseDate,
+  getReleaseCountdown,
+  inferReleaseVenueAndPlatform,
+  isTitleUpcoming,
+} from '@/lib/upcoming-utils';
 import {
   Heart,
   Play,
@@ -45,6 +53,9 @@ import {
   ExternalLink,
   Tv,
   CalendarClock,
+  Calendar,
+  Popcorn,
+  Trash2,
   Layers,
   Tag,
   Globe,
@@ -138,17 +149,26 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
     removeFromAlreadyWatched,
     addToWatchlist,
     removeFromWatchlist,
+    addUpcomingPlan,
+    removeUpcomingPlan,
     watchHistory,
     currentlyWatching,
     favorites,
     alreadyWatched,
     watchlist,
+    upcomingPlans,
   } = useBackendActions();
 
   const [activeVideo, setActiveVideo] = useState<{ key: string; name: string } | null>(null);
   const [watchPosition, setWatchPositionState] = useState<{ season: number; episode: number } | null>(null);
   const [mediaHubTab, setMediaHubTab] = useState<'cast' | 'gallery' | 'videos' | 'crew' | 'reviews'>('cast');
   const [expandedReviews, setExpandedReviews] = useState<Set<string>>(new Set());
+
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [planVenue, setPlanVenue] = useState<UpcomingVenue>(type === 'tv' ? 'ott' : 'cinema');
+  const [planPlatform, setPlanPlatform] = useState('');
+  const [planReleaseDate, setPlanReleaseDate] = useState('');
+  const [planNote, setPlanNote] = useState('');
 
   const [aiSimilarLoading, setAiSimilarLoading] = useState(false);
   const [aiSimilarError, setAiSimilarError] = useState('');
@@ -171,6 +191,10 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
     () => watchlist.some((w) => w.id === item.id && w.type === type),
     [watchlist, item.id, type]
   );
+  const existingUpcomingPlan = useMemo(
+    () => upcomingPlans.find((u) => u.id === item.id && u.type === type) || null,
+    [upcomingPlans, item.id, type]
+  );
 
   const title = 'title' in item ? item.title : item.name;
   const backdropUrl = getTMDBImageUrl(item.backdrop_path, 'w780');
@@ -178,6 +202,57 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
   const releaseYear = ('release_date' in item ? item.release_date : item.first_air_date)?.slice(0, 4);
   const certification = useMemo(() => getCertification(item, type), [item, type]);
   const watchProviders = useMemo(() => getWatchProviders(item), [item]);
+  const detectedReleaseDate = useMemo(() => extractBestReleaseDate(item, type), [item, type]);
+  const inferredPlanDefaults = useMemo(() => inferReleaseVenueAndPlatform(item, type), [item, type]);
+  const isUpcomingTitle = useMemo(() => isTitleUpcoming(item, type), [item, type]);
+  const existingPlanCountdown = useMemo(
+    () =>
+      existingUpcomingPlan
+        ? getReleaseCountdown(existingUpcomingPlan.releaseDate, existingUpcomingPlan.venue)
+        : null,
+    [existingUpcomingPlan]
+  );
+
+  const openPlanDialog = useCallback(() => {
+    if (existingUpcomingPlan) {
+      setPlanVenue(existingUpcomingPlan.venue);
+      setPlanPlatform(existingUpcomingPlan.platform || '');
+      setPlanReleaseDate(existingUpcomingPlan.releaseDate || '');
+      setPlanNote(existingUpcomingPlan.note || '');
+    } else {
+      setPlanVenue(inferredPlanDefaults.venue);
+      setPlanPlatform(inferredPlanDefaults.platform);
+      setPlanReleaseDate(detectedReleaseDate || '');
+      setPlanNote('');
+    }
+    setPlanDialogOpen(true);
+  }, [existingUpcomingPlan, inferredPlanDefaults, detectedReleaseDate]);
+
+  const handleSaveUpcomingPlan = useCallback(() => {
+    addUpcomingPlan({
+      id: item.id,
+      type,
+      title,
+      poster_path: item.poster_path,
+      venue: planVenue,
+      platform: planPlatform.trim() || undefined,
+      releaseDate: planReleaseDate.trim() || null,
+      note: planNote.trim() || undefined,
+      addedAt: existingUpcomingPlan?.addedAt ?? Date.now(),
+    });
+    setPlanDialogOpen(false);
+  }, [
+    addUpcomingPlan,
+    item.id,
+    type,
+    title,
+    item.poster_path,
+    planVenue,
+    planPlatform,
+    planReleaseDate,
+    planNote,
+    existingUpcomingPlan?.addedAt,
+  ]);
 
   const youtubeVideos = useMemo(
     () => (item.videos?.results ?? []).filter((v) => v.site === 'YouTube'),
@@ -799,6 +874,31 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
                   <Bookmark className="w-5 h-5" />
                   {isInList ? 'In Watchlist' : 'Add to Watchlist'}
                 </Button>
+                <Button
+                  size="lg"
+                  variant={existingUpcomingPlan || isUpcomingTitle ? 'default' : 'outline'}
+                  onClick={openPlanDialog}
+                  className={`gap-2 ${
+                    existingUpcomingPlan
+                      ? 'bg-amber-500 hover:bg-amber-600 text-black font-semibold border-amber-400'
+                      : isUpcomingTitle
+                        ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40'
+                        : ''
+                  }`}
+                >
+                  {existingUpcomingPlan?.venue === 'ott' || (!existingUpcomingPlan && inferredPlanDefaults.venue === 'ott') ? (
+                    <CalendarClock className="w-5 h-5" />
+                  ) : (
+                    <Popcorn className="w-5 h-5" />
+                  )}
+                  {existingUpcomingPlan
+                    ? existingUpcomingPlan.venue === 'cinema'
+                      ? 'Cinema Plan'
+                      : `OTT • ${existingUpcomingPlan.platform || 'Tracked'}`
+                    : inferredPlanDefaults.venue === 'cinema'
+                      ? 'Cinema Plan'
+                      : 'Track Release'}
+                </Button>
                 {primaryTrailer && (
                   <Button
                     size="lg"
@@ -825,6 +925,61 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
                   </Button>
                 )}
               </div>
+
+              {/* Active Cinema / Upcoming Release Plan Banner */}
+              {existingUpcomingPlan && existingPlanCountdown && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    {existingUpcomingPlan.venue === 'cinema' ? (
+                      <Popcorn className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    ) : (
+                      <Tv className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                          {existingUpcomingPlan.venue === 'cinema'
+                            ? 'Planned for Cinema Hall'
+                            : `Planned on ${existingUpcomingPlan.platform || 'OTT'}`}
+                        </p>
+                        <Badge className="bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[11px]">
+                          {existingPlanCountdown.badgeLabel}
+                        </Badge>
+                      </div>
+                      <p className="text-xs sm:text-sm text-white/80 mt-0.5">
+                        {existingPlanCountdown.formattedDate
+                          ? `Release: ${existingPlanCountdown.formattedDate}`
+                          : 'Release date TBA'}
+                        {existingUpcomingPlan.venue === 'cinema' && existingUpcomingPlan.platform
+                          ? ` • ${existingUpcomingPlan.platform}`
+                          : ''}
+                        {existingUpcomingPlan.note ? ` — “${existingUpcomingPlan.note}”` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {existingUpcomingPlan.releaseDate && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => downloadReleaseCalendarReminder(existingUpcomingPlan)}
+                        className="h-8 gap-1.5 text-xs border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        Calendar
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={openPlanDialog}
+                      className="h-8 text-xs border-white/15 bg-white/5 hover:bg-white/10"
+                    >
+                      Edit
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {/* Next Episode Banner (Ongoing TV Shows) */}
               {nextEpisode && (
@@ -1538,6 +1693,185 @@ export default function DetailClient({ item, type, id, initialTheme = null }: De
               />
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Cinema / Upcoming Release Plan Modal */}
+      <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
+        <DialogContent className="max-w-md border-white/15 bg-[#141418] text-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+              <Popcorn className="w-5 h-5 text-amber-400" />
+              {existingUpcomingPlan ? 'Edit Release Plan' : 'Track Upcoming Release'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-1">
+            {/* Where to watch */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-white/60">
+                Where will you watch?
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlanVenue('cinema');
+                    if (['Netflix', 'Prime Video', 'JioHotstar', 'Apple TV+', 'SonyLIV', 'ZEE5'].includes(planPlatform)) {
+                      setPlanPlatform('');
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold border transition-all ${
+                    planVenue === 'cinema'
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm'
+                      : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  <Popcorn className="w-4 h-4" />
+                  Cinema Hall
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlanVenue('ott');
+                    if (!planPlatform) {
+                      setPlanPlatform(inferredPlanDefaults.platform || 'Netflix');
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold border transition-all ${
+                    planVenue === 'ott'
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm'
+                      : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  <Tv className="w-4 h-4" />
+                  OTT Platform
+                </button>
+              </div>
+            </div>
+
+            {/* Quick platform / format selector */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-white/60">
+                {planVenue === 'cinema' ? 'Format / Theatre (Optional)' : 'Streaming Platform'}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {(planVenue === 'cinema'
+                  ? ['IMAX', 'PVR / INOX', 'Dolby', '3D']
+                  : ['Netflix', 'Prime Video', 'JioHotstar', 'Apple TV+', 'SonyLIV', 'ZEE5']
+                ).map((chip) => {
+                  const active = planPlatform.toLowerCase() === chip.toLowerCase();
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setPlanPlatform(active ? '' : chip)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                        active
+                          ? 'bg-amber-500 text-black border-amber-400 font-semibold'
+                          : 'bg-white/[0.05] border-white/10 text-white/75 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={planPlatform}
+                onChange={(e) => setPlanPlatform(e.target.value)}
+                placeholder={
+                  planVenue === 'cinema'
+                    ? 'e.g., IMAX, PVR, Local Multiplex...'
+                    : 'e.g., Netflix, Prime Video...'
+                }
+                className="w-full rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400/70"
+              />
+            </div>
+
+            {/* Release date */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-white/60">
+                  Release Date
+                </label>
+                {planReleaseDate && (
+                  <button
+                    type="button"
+                    onClick={() => setPlanReleaseDate('')}
+                    className="text-[11px] text-white/50 hover:text-amber-300 transition-colors"
+                  >
+                    Mark as TBA
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={planReleaseDate}
+                onChange={(e) => setPlanReleaseDate(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400/70 [color-scheme:dark]"
+              />
+              {!planReleaseDate && (
+                <p className="text-[11px] text-white/45">
+                  Leave empty if the release date is not confirmed yet (shows as TBA).
+                </p>
+              )}
+            </div>
+
+            {/* Optional note */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-white/60">
+                Note (Optional)
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={planNote}
+                onChange={(e) => setPlanNote(e.target.value)}
+                placeholder="e.g., First day first show with friends"
+                className="w-full rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400/70"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {existingUpcomingPlan ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    removeUpcomingPlan(item.id, type);
+                    setPlanDialogOpen(false);
+                  }}
+                  className="gap-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/15"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Remove
+                </Button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPlanDialogOpen(false)}
+                  className="border-white/15 bg-white/5 hover:bg-white/10"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveUpcomingPlan}
+                  className="bg-amber-500 hover:bg-amber-600 text-black font-semibold"
+                >
+                  {existingUpcomingPlan ? 'Update Plan' : 'Save Plan'}
+                </Button>
+              </div>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

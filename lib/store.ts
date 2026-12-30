@@ -50,6 +50,22 @@ export interface WatchlistItem {
   order?: number;
 }
 
+export type UpcomingVenue = 'cinema' | 'ott';
+export type DockMode = 'watching' | 'watchlist' | 'upcoming';
+export type UpcomingVenueFilter = 'all' | 'cinema' | 'ott';
+
+export interface UpcomingPlanItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  venue: UpcomingVenue;
+  platform?: string;
+  releaseDate?: string | null;
+  note?: string;
+  addedAt: number;
+}
+
 export interface SearchHistoryItem {
   query: string;
   searchedAt: number;
@@ -93,12 +109,19 @@ interface AppStore {
   setMongoSynced: (synced: boolean) => void;
   activeHomeTab: PersistedHomeTab;
   setActiveHomeTab: (tab: PersistedHomeTab) => void;
+  dockMode: DockMode;
+  setDockMode: (mode: DockMode) => void;
+  upcomingVenueFilter: UpcomingVenueFilter;
+  setUpcomingVenueFilter: (filter: UpcomingVenueFilter) => void;
+  hasSwipedDockHeader: boolean;
+  setHasSwipedDockHeader: (swiped: boolean) => void;
   hydrateFromServer: (data: {
     favorites: FavoriteItem[];
     watchHistory: WatchHistoryItem[];
     currentlyWatching?: CurrentlyWatchingItem[];
     alreadyWatched: AlreadyWatchedItem[];
     watchlist: WatchlistItem[];
+    upcomingPlans?: UpcomingPlanItem[];
     searchHistory: SearchHistoryItem[];
   }) => void;
   favorites: FavoriteItem[];
@@ -124,6 +147,10 @@ interface AppStore {
   removeFromWatchlist: (id: number, type: 'movie' | 'tv') => void;
   reorderWatchlist: (items: WatchlistItem[]) => void;
   isInWatchlist: (id: number, type: 'movie' | 'tv') => boolean;
+  upcomingPlans: UpcomingPlanItem[];
+  addUpcomingPlan: (item: UpcomingPlanItem) => void;
+  removeUpcomingPlan: (id: number, type: 'movie' | 'tv') => void;
+  isUpcomingPlan: (id: number, type: 'movie' | 'tv') => boolean;
   searchHistory: SearchHistoryItem[];
   addSearchHistory: (query: string) => void;
   removeSearchHistory: (query: string) => void;
@@ -143,6 +170,12 @@ export const useAppStore = create<AppStore>()(
       setMongoSynced: (synced: boolean) => set({ mongoSynced: synced }),
       activeHomeTab: 'new',
       setActiveHomeTab: (tab: PersistedHomeTab) => set({ activeHomeTab: tab }),
+      dockMode: 'watching',
+      setDockMode: (mode: DockMode) => set({ dockMode: mode }),
+      upcomingVenueFilter: 'all',
+      setUpcomingVenueFilter: (filter: UpcomingVenueFilter) => set({ upcomingVenueFilter: filter }),
+      hasSwipedDockHeader: false,
+      setHasSwipedDockHeader: (swiped: boolean) => set({ hasSwipedDockHeader: swiped }),
       hydrateFromServer: (data) =>
         set((state) => ({
           favorites: data.favorites,
@@ -152,6 +185,9 @@ export const useAppStore = create<AppStore>()(
             : state.currentlyWatching,
           alreadyWatched: data.alreadyWatched,
           watchlist: sortWatchlistItems(data.watchlist),
+          upcomingPlans: Array.isArray(data.upcomingPlans)
+            ? data.upcomingPlans
+            : state.upcomingPlans,
           searchHistory: data.searchHistory,
           mongoSynced: true,
         })),
@@ -245,10 +281,14 @@ export const useAppStore = create<AppStore>()(
           const nextWatching = state.currentlyWatching.filter(
             (w) => !isSameMedia(w, item.id, item.type)
           );
+          const nextUpcoming = state.upcomingPlans.filter(
+            (w) => !isSameMedia(w, item.id, item.type)
+          );
           return {
             alreadyWatched: exists ? state.alreadyWatched : [item, ...state.alreadyWatched],
             watchlist: nextWatchlist,
             currentlyWatching: nextWatching,
+            upcomingPlans: nextUpcoming,
           };
         }),
       removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') =>
@@ -289,6 +329,29 @@ export const useAppStore = create<AppStore>()(
         }),
       isInWatchlist: (id: number, type: 'movie' | 'tv') => {
         return get().watchlist.some((w) => isSameMedia(w, id, type));
+      },
+      upcomingPlans: [],
+      addUpcomingPlan: (item: UpcomingPlanItem) =>
+        set((state) => {
+          const existing = state.upcomingPlans.find((u) => isSameMedia(u, item.id, item.type));
+          const merged: UpcomingPlanItem = existing
+            ? {
+                ...existing,
+                ...item,
+                addedAt: item.addedAt ?? existing.addedAt,
+              }
+            : item;
+          const rest = state.upcomingPlans.filter((u) => !isSameMedia(u, item.id, item.type));
+          return {
+            upcomingPlans: [merged, ...rest],
+          };
+        }),
+      removeUpcomingPlan: (id: number, type: 'movie' | 'tv') =>
+        set((state) => ({
+          upcomingPlans: state.upcomingPlans.filter((u) => !isSameMedia(u, id, type)),
+        })),
+      isUpcomingPlan: (id: number, type: 'movie' | 'tv') => {
+        return get().upcomingPlans.some((u) => isSameMedia(u, id, type));
       },
       searchHistory: [],
       addSearchHistory: (query: string) =>
@@ -347,6 +410,7 @@ export const useAppStore = create<AppStore>()(
           dismissedWatchingKeys: [],
           alreadyWatched: [],
           watchlist: [],
+          upcomingPlans: [],
           searchHistory: [],
           episodeStates: {},
           feedSettings: { ...defaultFeedSettings },
@@ -356,12 +420,16 @@ export const useAppStore = create<AppStore>()(
       name: 'freeplix-store',
       partialize: (state) => ({
         activeHomeTab: state.activeHomeTab,
+        dockMode: state.dockMode,
+        upcomingVenueFilter: state.upcomingVenueFilter,
+        hasSwipedDockHeader: state.hasSwipedDockHeader,
         favorites: state.favorites,
         watchHistory: state.watchHistory,
         currentlyWatching: state.currentlyWatching,
         dismissedWatchingKeys: state.dismissedWatchingKeys,
         alreadyWatched: state.alreadyWatched,
         watchlist: state.watchlist,
+        upcomingPlans: state.upcomingPlans,
         searchHistory: state.searchHistory,
         episodeStates: state.episodeStates,
         feedSettings: state.feedSettings,

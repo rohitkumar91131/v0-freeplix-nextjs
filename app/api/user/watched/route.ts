@@ -34,6 +34,7 @@ export async function POST(request: Request) {
         ),
         db.collection('watchlist').deleteMany(filter),
         db.collection('currentlyWatching').deleteMany(filter),
+        db.collection('upcomingPlans').deleteMany(filter),
       ]);
     } else if (action === 'remove') {
       await db.collection('alreadyWatched').deleteMany(filter);

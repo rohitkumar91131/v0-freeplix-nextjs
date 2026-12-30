@@ -4,6 +4,7 @@ export type SyncCollection =
   | 'currentlyWatching'
   | 'alreadyWatched'
   | 'watchlist'
+  | 'upcomingPlans'
   | 'searchHistory';
 
 const TOMBSTONE_TTL_MS = 30_000;
@@ -14,6 +15,7 @@ const removedMap: Record<SyncCollection, Map<string, number>> = {
   currentlyWatching: new Map(),
   alreadyWatched: new Map(),
   watchlist: new Map(),
+  upcomingPlans: new Map(),
   searchHistory: new Map(),
 };
 
@@ -23,6 +25,7 @@ const clearedAt: Record<SyncCollection, number> = {
   currentlyWatching: 0,
   alreadyWatched: 0,
   watchlist: 0,
+  upcomingPlans: 0,
   searchHistory: 0,
 };
 
@@ -32,6 +35,7 @@ const pendingAddedItems: Record<SyncCollection, Map<string, { item: any; addedAt
   currentlyWatching: new Map(),
   alreadyWatched: new Map(),
   watchlist: new Map(),
+  upcomingPlans: new Map(),
   searchHistory: new Map(),
 };
 
