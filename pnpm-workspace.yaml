@@ -1,5 +1,0 @@
-overrides:
-  sharp: '0.35.6'
-
-ignoredBuiltDependencies:
-  - onnxruntime-node

@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
@@ -69,18 +66,11 @@ const IMGLY_MEDIUM_SHARDS = [
 const unusedModelShards =
   selectedPortraitModel === 'small' ? IMGLY_MEDIUM_SHARDS : IMGLY_SMALL_SHARDS;
 
-const isPnpmLayout = fs.existsSync(path.join(process.cwd(), 'node_modules', '.pnpm'));
-
-// Include only the single canonical Linux x64 shared libraries without duplicating pnpm symlinks
-const nativeLibIncludes = isPnpmLayout
-  ? [
-      './node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime*.so*',
-      './node_modules/.pnpm/@img+sharp-libvips-linux-x64@*/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so*',
-    ]
-  : [
-      './node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime*.so*',
-      './node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so*',
-    ];
+// Include Linux x64 shared libraries required at runtime by onnxruntime-node and sharp
+const nativeLibIncludes = [
+  './node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime*.so*',
+  './node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so*',
+];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
