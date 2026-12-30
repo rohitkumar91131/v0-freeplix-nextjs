@@ -5,6 +5,7 @@ import DetailClient from '@/components/detail-client';
 import { Button } from '@/components/ui/button';
 import { safeGetServerMediaDetails } from '@/lib/tmdb-server';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import { getMovieTheme } from '@/lib/movie-theme/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,5 +53,11 @@ export default async function DetailPage({ params }: DetailPageProps) {
     );
   }
 
-  return <DetailClient item={item} type={type} id={id} />;
+  const initialTheme = await getMovieTheme({
+    type,
+    id: item.id,
+    item,
+  }).catch(() => null);
+
+  return <DetailClient item={item} type={type} id={id} initialTheme={initialTheme} />;
 }

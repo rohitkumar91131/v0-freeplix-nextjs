@@ -236,3 +236,98 @@
   height: 100%;
   border: 0;
 }
+
+/* ─── Adaptive Cinematic Detail Theme (Scoped) ────────────── */
+[data-movie-theme="active"] .movie-hero-gradient {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--movie-hero-shade) 24%, transparent) 0%,
+    color-mix(in srgb, var(--movie-hero-shade) 58%, transparent) 55%,
+    var(--background) 100%
+  );
+}
+
+[data-movie-theme="active"] .movie-primary-cta {
+  background: linear-gradient(110deg, var(--primary), var(--movie-accent-end));
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+[data-movie-theme="active"] .movie-primary-cta:hover {
+  background: var(--movie-accent-hover);
+  border-color: var(--movie-accent-hover);
+}
+
+[data-movie-theme="active"] .movie-accent-btn {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+[data-movie-theme="active"] .movie-accent-btn:hover {
+  background-color: var(--movie-accent-hover);
+  border-color: var(--movie-accent-hover);
+}
+
+[data-movie-theme="active"] .movie-themed-link {
+  color: var(--movie-link);
+}
+[data-movie-theme="active"] .movie-themed-link:hover {
+  color: var(--foreground);
+}
+
+[data-movie-theme="active"] .movie-poster-frame {
+  border-color: var(--border);
+  box-shadow: 0 24px 56px -16px color-mix(in srgb, var(--primary) 28%, rgba(0, 0, 0, 0.85));
+}
+
+[data-movie-theme="active"] .movie-collection-gradient {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--background) 92%, transparent),
+    color-mix(in srgb, var(--movie-hero-shade) 76%, transparent) 55%,
+    color-mix(in srgb, var(--movie-hero-shade) 44%, transparent)
+  );
+}
+
+[data-movie-theme="active"] .movie-next-ep-banner {
+  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+}
+
+[data-movie-theme="active"] .movie-surface-chip {
+  background-color: color-mix(in srgb, var(--secondary) 75%, transparent);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+[data-movie-theme="active"] .movie-card-tile {
+  background-color: color-mix(in srgb, var(--secondary) 50%, var(--card));
+  border-color: var(--border);
+}
+[data-movie-theme="active"] .movie-card-tile:hover {
+  border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
+  background-color: color-mix(in srgb, var(--secondary) 72%, var(--card));
+}
+
+[data-movie-theme="active"] .movie-tab-list {
+  background-color: color-mix(in srgb, var(--secondary) 75%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+[data-movie-theme="active"] .movie-tab-trigger[data-state="active"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+[data-movie-theme="active"] .movie-theme-transition {
+  transition: background-color 500ms ease, color 350ms ease,
+    border-color 350ms ease, box-shadow 400ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-movie-theme="active"] .movie-theme-transition {
+    transition: none;
+  }
+}
+

@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ImageGallery, { type GallerySection } from '@/components/image-gallery';
 import LazyPosterImage from '@/components/lazy-poster-image';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 import {
   Play,
   CheckCircle,
@@ -48,6 +49,7 @@ export default function SeasonSelector({
   posterPath = null,
 }: SeasonSelectorProps) {
   const router = useRouter();
+  const { isActive: isMovieThemed } = useMovieTheme();
   const { getEpisodeState, setEpisodeState } = useAppStore();
   const { addToWatchHistory, addToCurrentlyWatching } = useBackendActions();
 
@@ -217,8 +219,12 @@ export default function SeasonSelector({
                 variant={isSelected ? 'default' : 'outline'}
                 className={`rounded-full whitespace-nowrap ${
                   isSelected
-                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                    : 'border-white/10 bg-white/5 text-white/80 hover:text-white'
+                    ? isMovieThemed
+                      ? 'movie-accent-btn movie-theme-transition'
+                      : 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                    : isMovieThemed
+                      ? 'movie-surface-chip hover:border-primary/65 movie-theme-transition'
+                      : 'border-white/10 bg-white/5 text-white/80 hover:text-white'
                 }`}
               >
                 {season.name || `Season ${season.season_number}`}
@@ -233,7 +239,13 @@ export default function SeasonSelector({
 
       {/* Selected Season Info Header */}
       {!loading && seasonDetails && (
-        <div className="flex flex-col sm:flex-row gap-4 p-4 rounded-xl border border-white/10 bg-white/[0.03]">
+        <div
+          className={`flex flex-col sm:flex-row gap-4 p-4 rounded-xl border ${
+            isMovieThemed
+              ? 'movie-card-tile movie-theme-transition'
+              : 'border-white/10 bg-white/[0.03]'
+          }`}
+        >
           {seasonDetails.poster_path && (
             <div className="w-24 sm:w-28 shrink-0 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-900">
               <LazyPosterImage
@@ -244,7 +256,7 @@ export default function SeasonSelector({
           )}
           <div className="space-y-2 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-lg font-bold">{seasonDetails.name}</h4>
+              <h4 className="text-lg font-bold text-foreground">{seasonDetails.name}</h4>
               {seasonDetails.air_date && (
                 <Badge variant="secondary" className="text-xs">
                   {seasonDetails.air_date.slice(0, 4)}
@@ -280,19 +292,29 @@ export default function SeasonSelector({
       {!loading && !error && (
         <Tabs value={seasonTab} onValueChange={(v) => setSeasonTab(v as SeasonSubTab)}>
           <TabsList
-            className="rounded-xl p-1 gap-1 flex-wrap h-auto"
-            style={{ background: 'rgba(255,255,255,0.06)' }}
+            className={`rounded-xl p-1 gap-1 flex-wrap h-auto ${
+              isMovieThemed ? 'movie-tab-list' : ''
+            }`}
+            style={isMovieThemed ? undefined : { background: 'rgba(255,255,255,0.06)' }}
           >
             <TabsTrigger
               value="episodes"
-              className="rounded-lg text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+              className={`rounded-lg text-xs sm:text-sm gap-1.5 ${
+                isMovieThemed
+                  ? 'movie-tab-trigger'
+                  : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+              }`}
             >
               <Film className="w-3.5 h-3.5" />
               Episodes ({episodes.length})
             </TabsTrigger>
             <TabsTrigger
               value="gallery"
-              className="rounded-lg text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+              className={`rounded-lg text-xs sm:text-sm gap-1.5 ${
+                isMovieThemed
+                  ? 'movie-tab-trigger'
+                  : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+              }`}
             >
               <Images className="w-3.5 h-3.5" />
               Season Gallery ({seasonPosters.length})
@@ -300,7 +322,11 @@ export default function SeasonSelector({
             {seasonCast.length > 0 && (
               <TabsTrigger
                 value="cast"
-                className="rounded-lg text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                className={`rounded-lg text-xs sm:text-sm gap-1.5 ${
+                  isMovieThemed
+                    ? 'movie-tab-trigger'
+                    : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                }`}
               >
                 <Users className="w-3.5 h-3.5" />
                 Season Cast ({seasonCast.length})
@@ -309,7 +335,11 @@ export default function SeasonSelector({
             {seasonVideos.length > 0 && (
               <TabsTrigger
                 value="videos"
-                className="rounded-lg text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                className={`rounded-lg text-xs sm:text-sm gap-1.5 ${
+                  isMovieThemed
+                    ? 'movie-tab-trigger'
+                    : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                }`}
               >
                 <Video className="w-3.5 h-3.5" />
                 Videos ({seasonVideos.length})
@@ -336,7 +366,11 @@ export default function SeasonSelector({
                     <div
                       key={episode.episode_number}
                       className={`border rounded-xl overflow-hidden bg-card flex flex-col transition-colors ${
-                        isWatched ? 'border-green-600/50' : 'border-white/10'
+                        isWatched
+                          ? 'border-green-600/50'
+                          : isMovieThemed
+                            ? 'border-border hover:border-primary/60 movie-theme-transition'
+                            : 'border-white/10'
                       }`}
                     >
                       <div className="relative aspect-video bg-zinc-900 overflow-hidden">
@@ -376,7 +410,7 @@ export default function SeasonSelector({
 
                       <div className="p-3.5 flex-1 flex flex-col gap-2.5">
                         <div>
-                          <h4 className="font-semibold text-sm line-clamp-1">
+                          <h4 className="font-semibold text-sm line-clamp-1 text-foreground">
                             {episode.episode_number}. {episode.name}
                           </h4>
                           {episode.air_date && (
@@ -396,7 +430,11 @@ export default function SeasonSelector({
                               <Link
                                 key={guest.id}
                                 href={`/person/${guest.id}`}
-                                className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 hover:bg-blue-500/20 text-white/75 hover:text-blue-300 border border-white/10 transition-colors"
+                                className={`text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                                  isMovieThemed
+                                    ? 'movie-surface-chip hover:border-primary/65 hover:text-[var(--movie-link)]'
+                                    : 'bg-white/5 hover:bg-blue-500/20 text-white/75 hover:text-blue-300 border-white/10'
+                                }`}
                               >
                                 {guest.name}
                               </Link>
@@ -404,13 +442,25 @@ export default function SeasonSelector({
                           </div>
                         )}
 
-                        <div className="flex items-center gap-1.5 mt-auto pt-2 border-t border-white/10">
+                        <div
+                          className={`flex items-center gap-1.5 mt-auto pt-2 border-t ${
+                            isMovieThemed ? 'border-border/60' : 'border-white/10'
+                          }`}
+                        >
                           <Button
                             size="sm"
                             onClick={() => handlePlayEpisode(selectedSeason, episode.episode_number)}
-                            className="flex-1 gap-1.5 bg-red-600 hover:bg-red-700 text-white h-8 text-xs"
+                            className={`flex-1 gap-1.5 h-8 text-xs ${
+                              isMovieThemed
+                                ? 'movie-primary-cta font-semibold'
+                                : 'bg-red-600 hover:bg-red-700 text-white'
+                            }`}
                           >
-                            <Play className="w-3.5 h-3.5 fill-white" />
+                            <Play
+                              className={
+                                isMovieThemed ? 'w-3.5 h-3.5 fill-current' : 'w-3.5 h-3.5 fill-white'
+                              }
+                            />
                             Play
                           </Button>
 
@@ -421,7 +471,11 @@ export default function SeasonSelector({
                             onClick={() => openEpisodeModal(episode)}
                             title="Episode Gallery & Cast"
                           >
-                            <Images className="w-3.5 h-3.5 text-blue-400" />
+                            <Images
+                              className={`w-3.5 h-3.5 ${
+                                isMovieThemed ? 'movie-themed-link' : 'text-blue-400'
+                              }`}
+                            />
                           </Button>
 
                           <Button
@@ -461,7 +515,10 @@ export default function SeasonSelector({
                           </Button>
 
                           {isInHistory && (
-                            <span title="Recently played" className="text-blue-400">
+                            <span
+                              title="Recently played"
+                              className={isMovieThemed ? 'movie-themed-link' : 'text-blue-400'}
+                            >
                               <Clock className="w-3.5 h-3.5" />
                             </span>
                           )}
@@ -489,13 +546,23 @@ export default function SeasonSelector({
                 <Link
                   key={actor.id}
                   href={`/person/${actor.id}`}
-                  className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 transition-transform duration-200 hover:-translate-y-0.5 text-center media-card-contain"
+                  className={`group block rounded-xl overflow-hidden border transition-transform duration-200 hover:-translate-y-0.5 text-center media-card-contain ${
+                    isMovieThemed
+                      ? 'movie-card-tile movie-theme-transition'
+                      : 'border-white/10 bg-white/[0.03] hover:border-blue-500/50'
+                  }`}
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
                     <LazyPosterImage posterPath={actor.profile_path} alt={actor.name} />
                   </div>
                   <div className="p-2.5">
-                    <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400">
+                    <p
+                      className={`font-semibold text-xs sm:text-sm line-clamp-1 ${
+                        isMovieThemed
+                          ? 'text-foreground group-hover:text-[var(--movie-link)] transition-colors'
+                          : 'group-hover:text-blue-400'
+                      }`}
+                    >
                       {actor.name}
                     </p>
                     {actor.character && (
@@ -517,7 +584,11 @@ export default function SeasonSelector({
                   key={video.id}
                   type="button"
                   onClick={() => setActiveVideoKey({ key: video.key, name: video.name })}
-                  className="group rounded-xl overflow-hidden border border-white/10 bg-zinc-900/70 hover:border-blue-500/50 text-left transition-transform duration-200 hover:-translate-y-0.5"
+                  className={`group rounded-xl overflow-hidden border text-left transition-transform duration-200 hover:-translate-y-0.5 ${
+                    isMovieThemed
+                      ? 'movie-card-tile movie-theme-transition'
+                      : 'border-white/10 bg-zinc-900/70 hover:border-blue-500/50'
+                  }`}
                 >
                   <div className="relative aspect-video bg-black overflow-hidden">
                     <img
@@ -528,8 +599,16 @@ export default function SeasonSelector({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                      <div className="bg-red-600/90 p-3 rounded-full">
-                        <Play className="w-5 h-5 text-white fill-white" />
+                      <div
+                        className={`p-3 rounded-full shadow-lg ${
+                          isMovieThemed ? 'movie-accent-btn' : 'bg-red-600/90'
+                        }`}
+                      >
+                        <Play
+                          className={
+                            isMovieThemed ? 'w-5 h-5 fill-current' : 'w-5 h-5 text-white fill-white'
+                          }
+                        />
                       </div>
                     </div>
                     <Badge className="absolute top-2 left-2 bg-black/75 text-white text-[11px]">
@@ -537,7 +616,9 @@ export default function SeasonSelector({
                     </Badge>
                   </div>
                   <div className="p-3">
-                    <p className="text-xs sm:text-sm font-medium line-clamp-2">{video.name}</p>
+                    <p className="text-xs sm:text-sm font-medium line-clamp-2 text-foreground">
+                      {video.name}
+                    </p>
                   </div>
                 </button>
               ))}
@@ -591,7 +672,9 @@ export default function SeasonSelector({
               {/* Episode Stills Gallery */}
               <div className="space-y-3">
                 <h4 className="font-semibold text-sm flex items-center gap-2">
-                  <Images className="w-4 h-4 text-blue-400" />
+                  <Images
+                    className={`w-4 h-4 ${isMovieThemed ? 'movie-themed-link' : 'text-blue-400'}`}
+                  />
                   Episode Image Gallery ({episodeGallerySections[0].images.length})
                 </h4>
                 <ImageGallery
@@ -609,9 +692,19 @@ export default function SeasonSelector({
                       <Link
                         key={`${member.id}-${member.job}-${idx}`}
                         href={`/person/${member.id}`}
-                        className="text-xs px-3 py-1.5 rounded-full bg-white/5 hover:bg-blue-500/20 border border-white/10 transition-colors"
+                        className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                          isMovieThemed
+                            ? 'movie-surface-chip hover:border-primary/65 hover:text-[var(--movie-link)]'
+                            : 'bg-white/5 hover:bg-blue-500/20 border-white/10'
+                        }`}
                       >
-                        <span className="font-medium text-white">{member.name}</span>
+                        <span
+                          className={`font-medium ${
+                            isMovieThemed ? 'text-foreground' : 'text-white'
+                          }`}
+                        >
+                          {member.name}
+                        </span>
                         {member.job && (
                           <span className="text-muted-foreground"> • {member.job}</span>
                         )}
@@ -625,7 +718,11 @@ export default function SeasonSelector({
               {episodeGuestStars.length > 0 && (
                 <div className="space-y-3">
                   <h4 className="font-semibold text-sm flex items-center gap-2">
-                    <Users className="w-4 h-4 text-purple-400" />
+                    <Users
+                      className={`w-4 h-4 ${
+                        isMovieThemed ? 'movie-themed-link' : 'text-purple-400'
+                      }`}
+                    />
                     Guest Stars ({episodeGuestStars.length})
                   </h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -633,13 +730,23 @@ export default function SeasonSelector({
                       <Link
                         key={guest.id}
                         href={`/person/${guest.id}`}
-                        className="group rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 text-center"
+                        className={`group rounded-xl overflow-hidden border text-center ${
+                          isMovieThemed
+                            ? 'movie-card-tile movie-theme-transition'
+                            : 'border-white/10 bg-white/[0.03] hover:border-blue-500/50'
+                        }`}
                       >
                         <div className="aspect-[2/3] bg-zinc-900 overflow-hidden">
                           <LazyPosterImage posterPath={guest.profile_path} alt={guest.name} />
                         </div>
                         <div className="p-2">
-                          <p className="text-xs font-semibold line-clamp-1 group-hover:text-blue-400">
+                          <p
+                            className={`text-xs font-semibold line-clamp-1 ${
+                              isMovieThemed
+                                ? 'text-foreground group-hover:text-[var(--movie-link)] transition-colors'
+                                : 'group-hover:text-blue-400'
+                            }`}
+                          >
                             {guest.name}
                           </p>
                           {guest.character && (
@@ -658,7 +765,9 @@ export default function SeasonSelector({
               {episodeVideos.length > 0 && (
                 <div className="space-y-3">
                   <h4 className="font-semibold text-sm flex items-center gap-2">
-                    <Video className="w-4 h-4 text-red-400" />
+                    <Video
+                      className={`w-4 h-4 ${isMovieThemed ? 'movie-themed-link' : 'text-red-400'}`}
+                    />
                     Episode Clips ({episodeVideos.length})
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -667,7 +776,11 @@ export default function SeasonSelector({
                         key={video.id}
                         type="button"
                         onClick={() => setActiveVideoKey({ key: video.key, name: video.name })}
-                        className="rounded-xl overflow-hidden border border-white/10 bg-zinc-900 text-left hover:border-blue-500/50"
+                        className={`rounded-xl overflow-hidden border text-left ${
+                          isMovieThemed
+                            ? 'movie-card-tile movie-theme-transition'
+                            : 'border-white/10 bg-zinc-900 hover:border-blue-500/50'
+                        }`}
                       >
                         <div className="relative aspect-video">
                           <img
@@ -676,10 +789,24 @@ export default function SeasonSelector({
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                            <Play className="w-7 h-7 text-white fill-white" />
+                            <div
+                              className={
+                                isMovieThemed ? 'movie-accent-btn p-2.5 rounded-full shadow-lg' : ''
+                              }
+                            >
+                              <Play
+                                className={
+                                  isMovieThemed
+                                    ? 'w-5 h-5 fill-current'
+                                    : 'w-7 h-7 text-white fill-white'
+                                }
+                              />
+                            </div>
                           </div>
                         </div>
-                        <p className="p-2.5 text-xs font-medium line-clamp-1">{video.name}</p>
+                        <p className="p-2.5 text-xs font-medium line-clamp-1 text-foreground">
+                          {video.name}
+                        </p>
                       </button>
                     ))}
                   </div>

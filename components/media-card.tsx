@@ -6,6 +6,7 @@ import gsap from 'gsap';
 import { Button } from '@/components/ui/button';
 import { Heart, CheckCircle, Bookmark, Play, Star } from '@/components/icons';
 import LazyPosterImage from '@/components/lazy-poster-image';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 
 export interface MediaCardData {
   id: number;
@@ -53,6 +54,8 @@ const MediaCard = React.memo(function MediaCard({
   onToggleWatched,
   onToggleWatchlist,
 }: MediaCardProps) {
+  const { isActive: isMovieThemed } = useMovieTheme();
+
   const handleFav = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault();
@@ -85,7 +88,13 @@ const MediaCard = React.memo(function MediaCard({
 
   return (
     <div className="group h-full media-card-contain">
-      <div className="relative h-full rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shadow-md md:hover:shadow-xl transition-transform duration-200 md:hover:-translate-y-1.5 cursor-pointer border border-gray-700/50 md:hover:border-gray-600 flex flex-col">
+      <div
+        className={`relative h-full rounded-xl overflow-hidden shadow-md md:hover:shadow-xl transition-transform duration-200 md:hover:-translate-y-1.5 cursor-pointer border flex flex-col ${
+          isMovieThemed
+            ? 'bg-card border-border md:hover:border-primary/70 movie-theme-transition'
+            : 'bg-gradient-to-br from-gray-800 to-gray-900 border-gray-700/50 md:hover:border-gray-600'
+        }`}
+      >
         <Link
           href={`/detail/${item.media_type}/${item.id}`}
           className="absolute inset-0 z-10"
@@ -170,12 +179,32 @@ const MediaCard = React.memo(function MediaCard({
           )}
         </div>
 
-        <div className="p-3 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-3 bg-gradient-to-b from-black/40 to-black/80">
-          <h3 className="font-bold text-xs sm:text-sm leading-tight text-white line-clamp-2 md:group-hover:text-blue-300 transition-colors duration-200">
+        <div
+          className={`p-3 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-3 ${
+            isMovieThemed
+              ? 'bg-gradient-to-b from-card to-background/95'
+              : 'bg-gradient-to-b from-black/40 to-black/80'
+          }`}
+        >
+          <h3
+            className={`font-bold text-xs sm:text-sm leading-tight line-clamp-2 transition-colors duration-200 ${
+              isMovieThemed
+                ? 'text-foreground md:group-hover:text-[var(--movie-link)]'
+                : 'text-white md:group-hover:text-blue-300'
+            }`}
+          >
             {item.title}
           </h3>
-          <div className="flex items-center justify-between gap-1 mt-auto pt-2 border-t border-gray-600/30">
-            <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">
+          <div
+            className={`flex items-center justify-between gap-1 mt-auto pt-2 border-t ${
+              isMovieThemed ? 'border-border/60' : 'border-gray-600/30'
+            }`}
+          >
+            <span
+              className={`text-[11px] sm:text-xs font-medium truncate ${
+                isMovieThemed ? 'text-muted-foreground' : 'text-gray-400'
+              }`}
+            >
               {item.dateLabel || ''}
             </span>
             <span

@@ -17,6 +17,7 @@ import gsap from 'gsap';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import { fetchSearch } from '@/lib/api';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 
 type SuggestionItem =
   | (TMDBMovie & { mediaType: 'movie' })
@@ -42,6 +43,7 @@ interface AppleSearchBarProps {
 const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
   function AppleSearchBar({ onSearchSubmit, onOpenChange, logoRef, navLinksRef, overlayRef }, ref) {
     const router = useRouter();
+    const { isActive: isMovieThemed } = useMovieTheme();
     const { searchHistory, addSearchHistory, removeSearchHistory, clearSearchHistory } = useBackendActions();
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -218,7 +220,11 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
           type="button"
           onClick={openSearch}
           aria-label="Open search"
-          className={`w-9 h-9 rounded-full flex items-center justify-center flex-none bg-white/[0.06] border border-white/10 text-white/75 hover:text-white hover:bg-white/12 transition-colors ${isOpen ? 'pointer-events-none' : ''}`}
+          className={`w-9 h-9 rounded-full flex items-center justify-center flex-none border transition-colors ${
+            isMovieThemed
+              ? 'bg-secondary/65 border-border text-foreground/85 hover:text-foreground hover:bg-secondary'
+              : 'bg-white/[0.06] border-white/10 text-white/75 hover:text-white hover:bg-white/12'
+          } ${isOpen ? 'pointer-events-none' : ''}`}
         >
           <Search className="w-[17px] h-[17px]" strokeWidth={1.75} />
         </button>
@@ -229,9 +235,18 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
             <div ref={panelRef} className="relative w-full max-w-2xl mx-auto">
               <form onSubmit={handleSubmit}>
                 <div
-                  className="flex items-center gap-2 sm:gap-2.5 rounded-2xl px-3 sm:px-3.5 py-2 border border-white/15 shadow-lg bg-[#1c1c1e]/95 sm:bg-white/10 sm:backdrop-blur-xl"
+                  className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl px-3 sm:px-3.5 py-2 border shadow-lg sm:backdrop-blur-xl ${
+                    isMovieThemed
+                      ? 'border-border bg-[color-mix(in_srgb,var(--card)_96%,transparent)] sm:bg-[color-mix(in_srgb,var(--secondary)_82%,transparent)]'
+                      : 'border-white/15 bg-[#1c1c1e]/95 sm:bg-white/10'
+                  }`}
                 >
-                  <Search className="w-4 h-4 text-white/50 shrink-0" strokeWidth={1.75} />
+                  <Search
+                    className={`w-4 h-4 shrink-0 ${
+                      isMovieThemed ? 'text-muted-foreground' : 'text-white/50'
+                    }`}
+                    strokeWidth={1.75}
+                  />
                   <input
                     ref={inputRef}
                     type="text"
@@ -239,7 +254,11 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search movies, shows, actors…"
-                    className="flex-1 bg-transparent text-white text-base sm:text-sm placeholder-white/40 outline-none min-w-0"
+                    className={`flex-1 bg-transparent text-base sm:text-sm outline-none min-w-0 ${
+                      isMovieThemed
+                        ? 'text-foreground placeholder:text-muted-foreground'
+                        : 'text-white placeholder-white/40'
+                    }`}
                     autoFocus
                     autoComplete="off"
                     autoCorrect="off"
@@ -254,7 +273,11 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                         inputRef.current?.focus({ preventScroll: true });
                       }}
                       aria-label="Clear search"
-                      className="flex-none p-1 text-white/40 hover:text-white/70 transition-colors"
+                      className={`flex-none p-1 transition-colors ${
+                        isMovieThemed
+                          ? 'text-muted-foreground hover:text-foreground'
+                          : 'text-white/40 hover:text-white/70'
+                      }`}
                     >
                       <X className="w-4 h-4" strokeWidth={2} />
                     </button>
@@ -262,8 +285,10 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                   <button
                     type="button"
                     onClick={closeSearch}
-                    className="flex-none text-sm font-medium hover:opacity-80 transition-opacity pl-1 whitespace-nowrap"
-                    style={{ color: 'var(--apple-blue)' }}
+                    className={`flex-none text-sm font-medium hover:opacity-80 transition-opacity pl-1 whitespace-nowrap ${
+                      isMovieThemed ? 'movie-themed-link' : ''
+                    }`}
+                    style={isMovieThemed ? undefined : { color: 'var(--apple-blue)' }}
                   >
                     Cancel
                   </button>
@@ -275,19 +300,37 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 <div
                   className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-y-auto overscroll-contain max-h-[min(52dvh,380px)] sm:max-h-[min(68vh,460px)]"
                   style={{
-                    background: 'rgba(22,22,24,0.98)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: isMovieThemed
+                      ? 'color-mix(in srgb, var(--popover) 98%, transparent)'
+                      : 'rgba(22,22,24,0.98)',
+                    border: isMovieThemed
+                      ? '1px solid var(--border)'
+                      : '1px solid rgba(255,255,255,0.1)',
                     zIndex: 60,
                   }}
                 >
                   {suggestionsLoading && (
-                    <div className="flex items-center gap-2 px-4 py-3 text-white/40 text-sm">
-                      <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-blue-400 rounded-full animate-spin" />
+                    <div
+                      className={`flex items-center gap-2 px-4 py-3 text-sm ${
+                        isMovieThemed ? 'text-muted-foreground' : 'text-white/40'
+                      }`}
+                    >
+                      <div
+                        className={`w-3.5 h-3.5 border-2 rounded-full animate-spin ${
+                          isMovieThemed
+                            ? 'border-border border-t-primary'
+                            : 'border-white/20 border-t-blue-400'
+                        }`}
+                      />
                       Searching…
                     </div>
                   )}
                   {!suggestionsLoading && suggestionsError && (
-                    <div className="px-4 py-3 text-white/40 text-sm">
+                    <div
+                      className={`px-4 py-3 text-sm ${
+                        isMovieThemed ? 'text-muted-foreground' : 'text-white/40'
+                      }`}
+                    >
                       Could not load suggestions. Press Enter to search.
                     </div>
                   )}
@@ -316,9 +359,18 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                         <Link
                           key={`${item.mediaType}-${item.id}`}
                           href={href}
-                          className="w-full flex items-center gap-3 px-3.5 sm:px-4 py-2.5 hover:bg-white/6 active:bg-white/10 transition-colors text-left group"
+                          className={`w-full flex items-center gap-3 px-3.5 sm:px-4 py-2.5 transition-colors text-left group ${
+                            isMovieThemed
+                              ? 'hover:bg-secondary/75 active:bg-secondary'
+                              : 'hover:bg-white/6 active:bg-white/10'
+                          }`}
                           style={{
-                            borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                            borderTop:
+                              idx > 0
+                                ? isMovieThemed
+                                  ? '1px solid color-mix(in srgb, var(--border) 55%, transparent)'
+                                  : '1px solid rgba(255,255,255,0.06)'
+                                : 'none',
                           }}
                           onClick={handleSuggestionClick}
                         >
@@ -344,10 +396,20 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-white text-sm font-medium truncate group-hover:text-blue-400 transition-colors">
+                            <p
+                              className={`text-sm font-medium truncate transition-colors ${
+                                isMovieThemed
+                                  ? 'text-foreground group-hover:text-[var(--movie-link)]'
+                                  : 'text-white group-hover:text-blue-400'
+                              }`}
+                            >
                               {title}
                             </p>
-                            <p className="text-white/40 text-xs mt-0.5 flex items-center gap-1.5">
+                            <p
+                              className={`text-xs mt-0.5 flex items-center gap-1.5 ${
+                                isMovieThemed ? 'text-muted-foreground' : 'text-white/40'
+                              }`}
+                            >
                               <span>
                                 {isPerson ? 'Person' : item.mediaType === 'movie' ? 'Movie' : 'TV Show'}
                               </span>
@@ -396,17 +458,37 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                 <div
                   className="absolute top-full left-0 right-0 mt-2 rounded-2xl shadow-2xl overflow-y-auto overscroll-contain max-h-[min(52dvh,380px)] sm:max-h-[min(68vh,460px)]"
                   style={{
-                    background: 'rgba(22,22,24,0.98)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: isMovieThemed
+                      ? 'color-mix(in srgb, var(--popover) 98%, transparent)'
+                      : 'rgba(22,22,24,0.98)',
+                    border: isMovieThemed
+                      ? '1px solid var(--border)'
+                      : '1px solid rgba(255,255,255,0.1)',
                     zIndex: 60,
                   }}
                 >
-                  <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-[#161618]/98">
-                    <div className="text-white/60 text-xs font-medium">Recent searches</div>
+                  <div
+                    className={`sticky top-0 z-10 flex items-center justify-between px-4 py-2.5 border-b ${
+                      isMovieThemed
+                        ? 'border-border bg-popover/98'
+                        : 'border-white/10 bg-[#161618]/98'
+                    }`}
+                  >
+                    <div
+                      className={`text-xs font-medium ${
+                        isMovieThemed ? 'text-muted-foreground' : 'text-white/60'
+                      }`}
+                    >
+                      Recent searches
+                    </div>
                     <button
                       type="button"
                       onClick={clearSearchHistory}
-                      className="text-white/45 hover:text-white/80 text-xs"
+                      className={`text-xs ${
+                        isMovieThemed
+                          ? 'text-muted-foreground hover:text-foreground'
+                          : 'text-white/45 hover:text-white/80'
+                      }`}
                     >
                       Clear all
                     </button>
@@ -414,11 +496,17 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                   {searchHistory.map((item, idx) => (
                     <div
                       key={`${item.query}-${idx}`}
-                      className="flex items-center border-t border-white/6 first:border-t-0"
+                      className={`flex items-center border-t first:border-t-0 ${
+                        isMovieThemed ? 'border-border/50' : 'border-white/6'
+                      }`}
                     >
                       <button
                         type="button"
-                        className="flex-1 min-w-0 flex items-center gap-2.5 px-4 py-3 hover:bg-white/6 active:bg-white/10 transition-colors text-left"
+                        className={`flex-1 min-w-0 flex items-center gap-2.5 px-4 py-3 transition-colors text-left ${
+                          isMovieThemed
+                            ? 'hover:bg-secondary/75 active:bg-secondary'
+                            : 'hover:bg-white/6 active:bg-white/10'
+                        }`}
                         onClick={() => {
                           addSearchHistory(item.query);
                           if (onSearchSubmit) onSearchSubmit(item.query);
@@ -426,13 +514,25 @@ const AppleSearchBar = forwardRef<AppleSearchBarHandle, AppleSearchBarProps>(
                           closeSearch();
                         }}
                       >
-                        <History className="w-3.5 h-3.5 text-white/35 shrink-0" />
-                        <span className="text-sm text-white/80 truncate">{item.query}</span>
+                        <History
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isMovieThemed ? 'text-muted-foreground' : 'text-white/35'
+                          }`}
+                        />
+                        <span
+                          className={`text-sm truncate ${
+                            isMovieThemed ? 'text-foreground/90' : 'text-white/80'
+                          }`}
+                        >
+                          {item.query}
+                        </span>
                       </button>
                       <button
                         type="button"
                         aria-label={`Remove ${item.query} from search history`}
-                        className="flex-none p-3 text-white/35 hover:text-red-400 active:text-red-400 transition-colors"
+                        className={`flex-none p-3 hover:text-red-400 active:text-red-400 transition-colors ${
+                          isMovieThemed ? 'text-muted-foreground' : 'text-white/35'
+                        }`}
                         onClick={() => removeSearchHistory(item.query)}
                       >
                         <Trash2 className="w-3.5 h-3.5" />

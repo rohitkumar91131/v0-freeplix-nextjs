@@ -24,6 +24,8 @@ import SeasonSelector from '@/components/season-selector';
 import LazyPosterImage from '@/components/lazy-poster-image';
 import ImageGallery, { type GallerySection } from '@/components/image-gallery';
 import MediaCard, { type MediaCardData } from '@/components/media-card';
+import { MovieThemeScope } from '@/components/movie-theme-scope';
+import type { MovieTheme } from '@/lib/movie-theme/types';
 import { getWatchPosition } from '@/lib/cookies';
 import { applyBrowserMetadata } from '@/lib/browser-metadata';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
@@ -61,6 +63,7 @@ interface DetailClientProps {
   item: TMDBMovie | TMDBTVShow;
   type: 'movie' | 'tv';
   id: string;
+  initialTheme?: MovieTheme | null;
 }
 
 function formatMoney(amount?: number): string | null {
@@ -122,8 +125,9 @@ function getWatchProviders(
   return firstKey ? { region: firstKey, data: results[firstKey] } : null;
 }
 
-export default function DetailClient({ item, type, id }: DetailClientProps) {
+export default function DetailClient({ item, type, id, initialTheme = null }: DetailClientProps) {
   const router = useRouter();
+  const hasTheme = Boolean(initialTheme);
   const {
     addFavorite,
     removeFavorite,
@@ -542,13 +546,22 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
         : [];
 
   return (
-    <div className="min-h-screen bg-background">
+    <MovieThemeScope
+      theme={initialTheme}
+      className={`min-h-screen bg-background text-foreground ${hasTheme ? 'movie-theme-transition' : ''}`}
+    >
       <Header />
       <main className="w-full">
         {backdropUrl && (
           <div className="relative h-[340px] sm:h-[420px] w-full overflow-hidden">
             <Image src={backdropUrl} alt={title} fill className="object-cover" priority />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/35 to-background" />
+            <div
+              className={`absolute inset-0 ${
+                hasTheme
+                  ? 'movie-hero-gradient'
+                  : 'bg-gradient-to-b from-black/30 via-black/35 to-background'
+              }`}
+            />
           </div>
         )}
 
@@ -570,10 +583,14 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   alt={title}
                   width={300}
                   height={450}
-                  className="rounded-xl shadow-2xl w-44 sm:w-56 md:w-full mx-auto h-auto border border-white/10"
+                  className={`rounded-xl w-44 sm:w-56 md:w-full mx-auto h-auto border ${
+                    hasTheme
+                      ? 'movie-poster-frame movie-theme-transition'
+                      : 'shadow-2xl border-white/10'
+                  }`}
                 />
               ) : (
-                <div className="rounded-xl bg-muted w-full aspect-[2/3] flex items-center justify-center">
+                <div className="rounded-xl bg-muted w-full aspect-[2/3] flex items-center justify-center text-muted-foreground">
                   No Image
                 </div>
               )}
@@ -582,21 +599,36 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
             {/* Main Info */}
             <div className="md:col-span-3 space-y-6">
               <div>
-                <h1 className="text-3xl sm:text-4xl font-bold mb-1.5">{title}</h1>
+                <h1 className="text-3xl sm:text-4xl font-bold mb-1.5 text-foreground">{title}</h1>
                 {item.tagline && (
-                  <p className="text-sm sm:text-base italic text-white/65 mb-3">
+                  <p
+                    className={`text-sm sm:text-base italic mb-3 ${
+                      hasTheme ? 'text-muted-foreground' : 'text-white/65'
+                    }`}
+                  >
                     “{item.tagline}”
                   </p>
                 )}
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-sm text-muted-foreground">
                   {certification && (
-                    <Badge variant="outline" className="border-white/30 text-white font-semibold">
+                    <Badge
+                      variant="outline"
+                      className={
+                        hasTheme
+                          ? 'border-border text-foreground font-semibold'
+                          : 'border-white/30 text-white font-semibold'
+                      }
+                    >
                       {certification}
                     </Badge>
                   )}
                   {releaseYear && <span>{releaseYear}</span>}
-                  <span className="flex items-center gap-1 text-white font-medium">
+                  <span
+                    className={`flex items-center gap-1 font-medium ${
+                      hasTheme ? 'text-foreground' : 'text-white'
+                    }`}
+                  >
                     <span className="text-yellow-400">★</span>
                     {item.vote_average.toFixed(1)}/10
                     {item.vote_count ? (
@@ -639,7 +671,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                         asChild
                         size="sm"
                         variant="outline"
-                        className="h-7 rounded-full text-xs gap-1 border-white/15 bg-white/5"
+                        className={`h-7 rounded-full text-xs gap-1 ${
+                          hasTheme
+                            ? 'movie-surface-chip hover:border-primary/70 hover:text-[var(--movie-link)] movie-theme-transition'
+                            : 'border-white/15 bg-white/5'
+                        }`}
                       >
                         <a href={link.href} target="_blank" rel="noopener noreferrer">
                           {link.label}
@@ -656,9 +692,13 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                 <Button
                   size="lg"
                   onClick={handlePlayClick}
-                  className="gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold px-7 rounded-lg shadow-lg"
+                  className={
+                    hasTheme
+                      ? 'gap-2 movie-primary-cta font-bold px-7 rounded-lg movie-theme-transition'
+                      : 'gap-2 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white font-bold px-7 rounded-lg shadow-lg'
+                  }
                 >
-                  <Play className="w-5 h-5 fill-white" />
+                  <Play className={hasTheme ? 'w-5 h-5 fill-current' : 'w-5 h-5 fill-white'} />
                   {type === 'tv' && watchPosition
                     ? `Resume S${watchPosition.season} E${watchPosition.episode}`
                     : 'Play Now'}
@@ -684,13 +724,20 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   className={`gap-2 ${
                     isWatching
                       ? 'bg-[#0A84FF] hover:bg-[#0071E3] text-white border-[#0A84FF]'
-                      : ''
+                      : hasTheme
+                        ? 'movie-theme-transition'
+                        : ''
                   }`}
                 >
                   <Radio className="w-5 h-5" />
                   {isWatching ? 'Watching Now' : 'Watching'}
                 </Button>
-                <Button size="lg" variant="outline" onClick={handleFavoriteClick} className="gap-2">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={handleFavoriteClick}
+                  className={`gap-2 ${hasTheme ? 'movie-theme-transition' : ''}`}
+                >
                   <Heart
                     className="w-5 h-5"
                     fill={isFav ? 'currentColor' : 'none'}
@@ -714,7 +761,13 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                       });
                     }
                   }}
-                  className={`gap-2 ${isWatched ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' : ''}`}
+                  className={`gap-2 ${
+                    isWatched
+                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600'
+                      : hasTheme
+                        ? 'movie-theme-transition'
+                        : ''
+                  }`}
                 >
                   <CheckCircle className="w-5 h-5" />
                   {isWatched ? 'Already Watched' : 'Mark as Watched'}
@@ -735,7 +788,13 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                       });
                     }
                   }}
-                  className={`gap-2 ${isInList ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-600' : ''}`}
+                  className={`gap-2 ${
+                    isInList
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-600'
+                      : hasTheme
+                        ? 'movie-theme-transition'
+                        : ''
+                  }`}
                 >
                   <Bookmark className="w-5 h-5" />
                   {isInList ? 'In Watchlist' : 'Add to Watchlist'}
@@ -744,7 +803,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="gap-2"
+                    className={`gap-2 ${hasTheme ? 'movie-theme-transition' : ''}`}
                     onClick={() =>
                       setActiveVideo({ key: primaryTrailer.key, name: `${title} — ${primaryTrailer.name}` })
                     }
@@ -757,7 +816,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="gap-2"
+                    className={`gap-2 ${hasTheme ? 'movie-theme-transition' : ''}`}
                     onClick={handleRecommendSimilarByAI}
                     disabled={aiSimilarLoading}
                   >
@@ -769,20 +828,38 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
 
               {/* Next Episode Banner (Ongoing TV Shows) */}
               {nextEpisode && (
-                <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div
+                  className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    hasTheme
+                      ? 'movie-next-ep-banner movie-theme-transition'
+                      : 'border-blue-500/30 bg-blue-500/10'
+                  }`}
+                >
                   <div className="flex items-start gap-3">
-                    <CalendarClock className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+                    <CalendarClock
+                      className={`w-5 h-5 shrink-0 mt-0.5 ${
+                        hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                      }`}
+                    />
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-300">
+                      <p
+                        className={`text-xs font-semibold uppercase tracking-wider ${
+                          hasTheme ? 'movie-themed-link' : 'text-blue-300'
+                        }`}
+                      >
                         Next Episode Airing
                       </p>
-                      <p className="text-sm font-semibold text-white">
+                      <p className="text-sm font-semibold text-foreground">
                         S{nextEpisode.season_number} E{nextEpisode.episode_number}: {nextEpisode.name}
                       </p>
                     </div>
                   </div>
                   {nextEpisode.air_date && (
-                    <Badge className="bg-blue-600/80 text-white w-fit">
+                    <Badge
+                      className={
+                        hasTheme ? 'movie-accent-btn w-fit' : 'bg-blue-600/80 text-white w-fit'
+                      }
+                    >
                       {nextEpisode.air_date}
                     </Badge>
                   )}
@@ -790,7 +867,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
               )}
 
               {/* Overview + TMDB Facts + Where to Watch */}
-              <Card>
+              <Card className={hasTheme ? 'movie-theme-transition' : undefined}>
                 <CardHeader>
                   <CardTitle className="text-lg">Overview &amp; Details</CardTitle>
                 </CardHeader>
@@ -807,7 +884,9 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                             <Link
                               key={d.id}
                               href={`/person/${d.id}`}
-                              className="font-semibold text-blue-400 hover:underline"
+                              className={`font-semibold hover:underline ${
+                                hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                              }`}
                             >
                               {d.name}
                             </Link>
@@ -823,7 +902,9 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                             <Link
                               key={c.id}
                               href={`/person/${c.id}`}
-                              className="font-semibold text-blue-400 hover:underline"
+                              className={`font-semibold hover:underline ${
+                                hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                              }`}
                             >
                               {c.name}
                             </Link>
@@ -876,7 +957,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     <div className="pt-4 border-t border-border/60 space-y-3">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <p className="text-sm font-semibold flex items-center gap-2">
-                          <Tv className="w-4 h-4 text-blue-400" />
+                          <Tv
+                            className={`w-4 h-4 ${
+                              hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                            }`}
+                          />
                           Where to Watch ({watchProviders.region})
                         </p>
                         {watchProviders.data.link && (
@@ -884,7 +969,9 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                             href={watchProviders.data.link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                            className={`text-xs hover:underline flex items-center gap-1 ${
+                              hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                            }`}
                           >
                             JustWatch / TMDB <ExternalLink className="w-3 h-3" />
                           </a>
@@ -907,7 +994,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                                 {group.list!.slice(0, 6).map((provider) => (
                                   <div
                                     key={`${group.label}-${provider.provider_id}`}
-                                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10"
+                                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                                      hasTheme
+                                        ? 'movie-surface-chip'
+                                        : 'bg-white/5 border-white/10'
+                                    }`}
                                     title={provider.provider_name}
                                   >
                                     {provider.logo_path && (
@@ -968,7 +1059,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                         {keywords.slice(0, 14).map((kw) => (
                           <span
                             key={kw.id}
-                            className="text-xs px-2.5 py-0.5 rounded-full bg-white/5 text-white/75 border border-white/10"
+                            className={`text-xs px-2.5 py-0.5 rounded-full border ${
+                              hasTheme
+                                ? 'movie-surface-chip text-muted-foreground'
+                                : 'bg-white/5 text-white/75 border-white/10'
+                            }`}
                           >
                             #{kw.name}
                           </span>
@@ -983,7 +1078,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
               {collection && (
                 <Link
                   href={`/collection/${collection.id}`}
-                  className="group relative block rounded-2xl overflow-hidden border border-white/15 hover:border-blue-500/60 transition-all"
+                  className={`group relative block rounded-2xl overflow-hidden border transition-all ${
+                    hasTheme
+                      ? 'border-border hover:border-primary/70 movie-theme-transition'
+                      : 'border-white/15 hover:border-blue-500/60'
+                  }`}
                 >
                   {collection.backdrop_path && (
                     <img
@@ -994,19 +1093,38 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                       className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:scale-105 transition-transform duration-500"
                     />
                   )}
-                  <div className="relative p-5 sm:p-6 bg-gradient-to-r from-black/85 via-black/65 to-black/40 flex items-center justify-between gap-4">
+                  <div
+                    className={`relative p-5 sm:p-6 flex items-center justify-between gap-4 ${
+                      hasTheme
+                        ? 'movie-collection-gradient'
+                        : 'bg-gradient-to-r from-black/85 via-black/65 to-black/40'
+                    }`}
+                  >
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                      <p
+                        className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
+                          hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                        }`}
+                      >
                         <Layers className="w-3.5 h-3.5" /> Part of Collection
                       </p>
-                      <h3 className="text-lg sm:text-xl font-bold text-white">
+                      <h3 className="text-lg sm:text-xl font-bold text-foreground">
                         {collection.name}
                       </h3>
-                      <p className="text-xs sm:text-sm text-white/75">
+                      <p
+                        className={`text-xs sm:text-sm ${
+                          hasTheme ? 'text-muted-foreground' : 'text-white/75'
+                        }`}
+                      >
                         Explore all movies &amp; image gallery in this franchise →
                       </p>
                     </div>
-                    <Button size="sm" className="rounded-full bg-[#007AFF] hover:bg-[#0062cc] shrink-0">
+                    <Button
+                      size="sm"
+                      className={`rounded-full shrink-0 ${
+                        hasTheme ? 'movie-accent-btn' : 'bg-[#007AFF] hover:bg-[#0062cc]'
+                      }`}
+                    >
                       View Collection
                     </Button>
                   </div>
@@ -1015,7 +1133,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
 
               {/* Seasons & Episodes (TV Shows — includes Season Gallery & Episode Gallery) */}
               {type === 'tv' && tvSeasons.length > 0 && (
-                <Card>
+                <Card className={hasTheme ? 'movie-theme-transition' : undefined}>
                   <CardHeader>
                     <CardTitle className="text-lg">Seasons, Episodes &amp; Galleries</CardTitle>
                   </CardHeader>
@@ -1031,7 +1149,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
               )}
 
               {/* ── Tabbed Media Hub: Cast | Image Gallery | Videos | Crew | Reviews ── */}
-              <Card>
+              <Card className={hasTheme ? 'movie-theme-transition' : undefined}>
                 <CardContent className="pt-6 space-y-5">
                   <Tabs
                     value={mediaHubTab}
@@ -1040,26 +1158,40 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     }
                   >
                     <TabsList
-                      className="rounded-2xl p-1 gap-1 flex-wrap h-auto"
-                      style={{ background: 'rgba(255,255,255,0.07)' }}
+                      className={`rounded-2xl p-1 gap-1 flex-wrap h-auto ${
+                        hasTheme ? 'movie-tab-list' : ''
+                      }`}
+                      style={hasTheme ? undefined : { background: 'rgba(255,255,255,0.07)' }}
                     >
                       <TabsTrigger
                         value="cast"
-                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                        className={`rounded-xl text-xs sm:text-sm gap-1.5 ${
+                          hasTheme
+                            ? 'movie-tab-trigger'
+                            : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                        }`}
                       >
                         <Users className="w-4 h-4" />
                         Cast ({castList.length})
                       </TabsTrigger>
                       <TabsTrigger
                         value="gallery"
-                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                        className={`rounded-xl text-xs sm:text-sm gap-1.5 ${
+                          hasTheme
+                            ? 'movie-tab-trigger'
+                            : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                        }`}
                       >
                         <Images className="w-4 h-4" />
                         Image Gallery ({totalGalleryImages})
                       </TabsTrigger>
                       <TabsTrigger
                         value="videos"
-                        className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                        className={`rounded-xl text-xs sm:text-sm gap-1.5 ${
+                          hasTheme
+                            ? 'movie-tab-trigger'
+                            : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                        }`}
                       >
                         <Video className="w-4 h-4" />
                         Videos ({youtubeVideos.length})
@@ -1067,7 +1199,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                       {crewList.length > 0 && (
                         <TabsTrigger
                           value="crew"
-                          className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                          className={`rounded-xl text-xs sm:text-sm gap-1.5 ${
+                            hasTheme
+                              ? 'movie-tab-trigger'
+                              : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                          }`}
                         >
                           <Briefcase className="w-4 h-4" />
                           Crew ({crewList.length})
@@ -1076,7 +1212,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                       {reviews.length > 0 && (
                         <TabsTrigger
                           value="reviews"
-                          className="rounded-xl text-xs sm:text-sm gap-1.5 data-[state=active]:bg-[#007AFF] data-[state=active]:text-white"
+                          className={`rounded-xl text-xs sm:text-sm gap-1.5 ${
+                            hasTheme
+                              ? 'movie-tab-trigger'
+                              : 'data-[state=active]:bg-[#007AFF] data-[state=active]:text-white'
+                          }`}
                         >
                           <MessageSquare className="w-4 h-4" />
                           Reviews ({reviews.length})
@@ -1099,7 +1239,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                               <Link
                                 key={actor.id}
                                 href={`/person/${actor.id}`}
-                                className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 hover:bg-white/[0.06] transition-transform duration-200 hover:-translate-y-1 text-center media-card-contain"
+                                className={`group block rounded-xl overflow-hidden border transition-transform duration-200 hover:-translate-y-1 text-center media-card-contain ${
+                                  hasTheme
+                                    ? 'movie-card-tile movie-theme-transition'
+                                    : 'border-white/10 bg-white/[0.03] hover:border-blue-500/50 hover:bg-white/[0.06]'
+                                }`}
                               >
                                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
                                   <LazyPosterImage
@@ -1114,7 +1258,13 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                                   ) : null}
                                 </div>
                                 <div className="p-2.5">
-                                  <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400 transition-colors">
+                                  <p
+                                    className={`font-semibold text-xs sm:text-sm line-clamp-1 transition-colors ${
+                                      hasTheme
+                                        ? 'text-foreground group-hover:text-[var(--movie-link)]'
+                                        : 'group-hover:text-blue-400'
+                                    }`}
+                                  >
                                     {actor.name}
                                   </p>
                                   {roleName && (
@@ -1151,7 +1301,11 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                               key={video.id}
                               type="button"
                               onClick={() => setActiveVideo({ key: video.key, name: video.name })}
-                              className="group rounded-xl overflow-hidden border border-white/10 bg-zinc-900/70 hover:border-blue-500/50 text-left transition-transform duration-200 hover:-translate-y-0.5"
+                              className={`group rounded-xl overflow-hidden border text-left transition-transform duration-200 hover:-translate-y-0.5 ${
+                                hasTheme
+                                  ? 'movie-card-tile movie-theme-transition'
+                                  : 'border-white/10 bg-zinc-900/70 hover:border-blue-500/50'
+                              }`}
                             >
                               <div className="relative aspect-video bg-black overflow-hidden">
                                 <img
@@ -1162,8 +1316,18 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                                   className="w-full h-full object-cover md:group-hover:scale-105 transition-transform duration-300"
                                 />
                                 <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                                  <div className="bg-red-600/90 p-3 rounded-full">
-                                    <Play className="w-5 h-5 text-white fill-white" />
+                                  <div
+                                    className={`p-3 rounded-full shadow-lg ${
+                                      hasTheme ? 'movie-accent-btn' : 'bg-red-600/90'
+                                    }`}
+                                  >
+                                    <Play
+                                      className={
+                                        hasTheme
+                                          ? 'w-5 h-5 fill-current'
+                                          : 'w-5 h-5 text-white fill-white'
+                                      }
+                                    />
                                   </div>
                                 </div>
                                 <Badge className="absolute top-2 left-2 bg-black/80 text-white text-[11px]">
@@ -1171,7 +1335,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                                 </Badge>
                               </div>
                               <div className="p-3">
-                                <p className="text-xs sm:text-sm font-medium line-clamp-2">
+                                <p className="text-xs sm:text-sm font-medium line-clamp-2 text-foreground">
                                   {video.name}
                                 </p>
                               </div>
@@ -1188,13 +1352,23 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                           <Link
                             key={member.id}
                             href={`/person/${member.id}`}
-                            className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-blue-500/50 text-center media-card-contain"
+                            className={`group block rounded-xl overflow-hidden border text-center media-card-contain ${
+                              hasTheme
+                                ? 'movie-card-tile movie-theme-transition'
+                                : 'border-white/10 bg-white/[0.03] hover:border-blue-500/50'
+                            }`}
                           >
                             <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-900">
                               <LazyPosterImage posterPath={member.profile_path} alt={member.name} />
                             </div>
                             <div className="p-2.5">
-                              <p className="font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-400">
+                              <p
+                                className={`font-semibold text-xs sm:text-sm line-clamp-1 ${
+                                  hasTheme
+                                    ? 'text-foreground group-hover:text-[var(--movie-link)] transition-colors'
+                                    : 'group-hover:text-blue-400'
+                                }`}
+                              >
                                 {member.name}
                               </p>
                               {member.job && (
@@ -1217,11 +1391,17 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                         return (
                           <div
                             key={review.id}
-                            className="p-4 rounded-xl border border-white/10 bg-white/[0.03] space-y-2"
+                            className={`p-4 rounded-xl border space-y-2 ${
+                              hasTheme
+                                ? 'movie-card-tile movie-theme-transition'
+                                : 'border-white/10 bg-white/[0.03]'
+                            }`}
                           >
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-sm">{review.author}</span>
+                                <span className="font-semibold text-sm text-foreground">
+                                  {review.author}
+                                </span>
                                 {typeof rating === 'number' && (
                                   <Badge variant="secondary" className="text-xs gap-1">
                                     <span className="text-yellow-400">★</span> {rating}/10
@@ -1243,7 +1423,9 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="px-0 h-auto text-xs text-blue-400 hover:bg-transparent"
+                                className={`px-0 h-auto text-xs hover:bg-transparent ${
+                                  hasTheme ? 'movie-themed-link' : 'text-blue-400'
+                                }`}
                                 onClick={() =>
                                   setExpandedReviews((prev) => {
                                     const next = new Set(prev);
@@ -1267,7 +1449,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
               {/* Native TMDB More Like This (Recommended + Similar) */}
               {relatedCards.length > 0 && (
                 <section className="space-y-4">
-                  <h2 className="text-xl font-bold">More Like This</h2>
+                  <h2 className="text-xl font-bold text-foreground">More Like This</h2>
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                     {relatedCards.map((card) => {
                       const key = `${card.media_type}-${card.id}`;
@@ -1291,7 +1473,7 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
               {/* Legacy AI Similar section (hidden when ENABLE_AI_FEATURES is false) */}
               {ENABLE_AI_FEATURES && (
                 <div ref={aiRecommendationsRef}>
-                  <Card>
+                  <Card className={hasTheme ? 'movie-theme-transition' : undefined}>
                     <CardHeader>
                       <CardTitle className="text-lg flex items-center gap-2">
                         <Sparkles className="w-5 h-5" />
@@ -1309,12 +1491,16 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                               <Link
                                 key={`ai-similar-${movie.id}`}
                                 href={`/detail/${recType}/${movie.id}`}
-                                className="group rounded-lg overflow-hidden border bg-muted/20"
+                                className={`group rounded-lg overflow-hidden border ${
+                                  hasTheme ? 'movie-card-tile movie-theme-transition' : 'bg-muted/20'
+                                }`}
                               >
                                 <div className="aspect-[2/3]">
                                   <LazyPosterImage posterPath={movie.poster_path} alt={movieTitle} />
                                 </div>
-                                <p className="p-2 text-xs font-medium line-clamp-2">{movieTitle}</p>
+                                <p className="p-2 text-xs font-medium line-clamp-2 text-foreground">
+                                  {movieTitle}
+                                </p>
                               </Link>
                             );
                           })}
@@ -1356,6 +1542,6 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
       </Dialog>
 
       <ScrollToTopButton />
-    </div>
+    </MovieThemeScope>
   );
 }
