@@ -83,10 +83,15 @@ const nextConfig = {
     'sharp',
   ],
   outputFileTracingIncludes: {
-    '/person/*': nativeLibIncludes,
+    '/app/person/*': nativeLibIncludes,
   },
   outputFileTracingExcludes: {
-    '/person/*': [
+    '/*': [
+      'node_modules/@next/swc-*/**',
+      'node_modules/typescript/**',
+      'node_modules/lightningcss*/**',
+      'node_modules/@tailwindcss/**',
+      'node_modules/tailwindcss/**',
       'node_modules/**/onnxruntime-node/bin/napi-v3/darwin/**',
       'node_modules/**/onnxruntime-node/bin/napi-v3/win32/**',
       'node_modules/**/onnxruntime-node/bin/napi-v3/linux/arm64/**',
@@ -100,6 +105,13 @@ const nextConfig = {
       ...unusedModelShards.map(
         (hash) => `node_modules/**/@imgly/background-removal-node/dist/${hash}`
       ),
+    ],
+    '/app/api/**': [
+      'node_modules/@imgly/**',
+      'node_modules/onnxruntime-node/**',
+      'node_modules/onnxruntime-common/**',
+      'node_modules/sharp/**',
+      'node_modules/@img/**',
     ],
   },
   images: {
