@@ -46,6 +46,7 @@ import {
   Layers,
   Tag,
   Globe,
+  Radio,
 } from '@/components/icons';
 
 const DETAIL_AI_DISPLAY_COUNT = 10;
@@ -127,11 +128,14 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
     addFavorite,
     removeFavorite,
     addToWatchHistory,
+    addToCurrentlyWatching,
+    removeFromCurrentlyWatching,
     addToAlreadyWatched,
     removeFromAlreadyWatched,
     addToWatchlist,
     removeFromWatchlist,
     watchHistory,
+    currentlyWatching,
     favorites,
     alreadyWatched,
     watchlist,
@@ -150,6 +154,10 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
   const isFav = useMemo(
     () => favorites.some((f) => f.id === item.id && f.type === type),
     [favorites, item.id, type]
+  );
+  const isWatching = useMemo(
+    () => currentlyWatching.some((w) => w.id === item.id && w.type === type),
+    [currentlyWatching, item.id, type]
   );
   const isWatched = useMemo(
     () => alreadyWatched.some((w) => w.id === item.id && w.type === type),
@@ -411,13 +419,29 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
   };
 
   const handlePlayClick = () => {
+    const now = Date.now();
     addToWatchHistory({
       id: item.id,
       type,
       title,
       poster_path: item.poster_path,
-      watchedAt: Date.now(),
+      watchedAt: now,
+      season: type === 'tv' ? watchPosition?.season : undefined,
+      episode: type === 'tv' ? watchPosition?.episode : undefined,
     });
+    addToCurrentlyWatching({
+      id: item.id,
+      type,
+      title,
+      poster_path: item.poster_path,
+      startedAt: now,
+      season: type === 'tv' ? watchPosition?.season : undefined,
+      episode: type === 'tv' ? watchPosition?.episode : undefined,
+    });
+    if (type === 'tv' && watchPosition?.season && watchPosition?.episode) {
+      router.push(`/player/tv/${id}?season=${watchPosition.season}&episode=${watchPosition.episode}`);
+      return;
+    }
     router.push(`/player/${type}/${id}`);
   };
 
@@ -638,6 +662,33 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                   {type === 'tv' && watchPosition
                     ? `Resume S${watchPosition.season} E${watchPosition.episode}`
                     : 'Play Now'}
+                </Button>
+                <Button
+                  size="lg"
+                  variant={isWatching ? 'default' : 'outline'}
+                  onClick={() => {
+                    if (isWatching) {
+                      removeFromCurrentlyWatching(item.id, type);
+                    } else {
+                      addToCurrentlyWatching({
+                        id: item.id,
+                        type,
+                        title,
+                        poster_path: item.poster_path,
+                        startedAt: Date.now(),
+                        season: type === 'tv' ? watchPosition?.season : undefined,
+                        episode: type === 'tv' ? watchPosition?.episode : undefined,
+                      });
+                    }
+                  }}
+                  className={`gap-2 ${
+                    isWatching
+                      ? 'bg-[#0A84FF] hover:bg-[#0071E3] text-white border-[#0A84FF]'
+                      : ''
+                  }`}
+                >
+                  <Radio className="w-5 h-5" />
+                  {isWatching ? 'Watching Now' : 'Watching'}
                 </Button>
                 <Button size="lg" variant="outline" onClick={handleFavoriteClick} className="gap-2">
                   <Heart
@@ -969,7 +1020,12 @@ export default function DetailClient({ item, type, id }: DetailClientProps) {
                     <CardTitle className="text-lg">Seasons, Episodes &amp; Galleries</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <SeasonSelector tvId={item.id} seasons={tvSeasons} />
+                    <SeasonSelector
+                      tvId={item.id}
+                      seasons={tvSeasons}
+                      showTitle={title}
+                      posterPath={item.poster_path}
+                    />
                   </CardContent>
                 </Card>
               )}

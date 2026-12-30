@@ -12,6 +12,7 @@ import AllShowsSection from '@/components/all-shows-section';
 import NewReleasesSection from '@/components/new-releases-section';
 import Header from '@/components/header';
 import ScrollToTopButton from '@/components/scroll-to-top';
+import CurrentlyWatchingDock from '@/components/currently-watching-dock';
 import { SkeletonGrid } from '@/components/skeletons';
 import { GroqRecommendations } from '@/components/groq-recommendations';
 import { fetchSearch } from '@/lib/api';
@@ -184,6 +185,8 @@ export default function HomeClient({
       <Header onSearch={handleSearch} />
 
       <main className="container mx-auto px-4 py-6 sm:py-8">
+        <CurrentlyWatchingDock showTopBar />
+
         {error && (
           <div className="rounded-2xl bg-red-500/10 border border-red-500/20 px-5 py-4 text-red-400 mb-6 text-sm">
             {error}

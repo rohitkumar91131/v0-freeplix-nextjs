@@ -1,6 +1,7 @@
 export type SyncCollection =
   | 'favorites'
   | 'watchHistory'
+  | 'currentlyWatching'
   | 'alreadyWatched'
   | 'watchlist'
   | 'searchHistory';
@@ -10,6 +11,7 @@ const TOMBSTONE_TTL_MS = 30_000;
 const removedMap: Record<SyncCollection, Map<string, number>> = {
   favorites: new Map(),
   watchHistory: new Map(),
+  currentlyWatching: new Map(),
   alreadyWatched: new Map(),
   watchlist: new Map(),
   searchHistory: new Map(),
@@ -18,6 +20,7 @@ const removedMap: Record<SyncCollection, Map<string, number>> = {
 const clearedAt: Record<SyncCollection, number> = {
   favorites: 0,
   watchHistory: 0,
+  currentlyWatching: 0,
   alreadyWatched: 0,
   watchlist: 0,
   searchHistory: 0,
@@ -26,10 +29,13 @@ const clearedAt: Record<SyncCollection, number> = {
 const pendingAddedItems: Record<SyncCollection, Map<string, { item: any; addedAt: number }>> = {
   favorites: new Map(),
   watchHistory: new Map(),
+  currentlyWatching: new Map(),
   alreadyWatched: new Map(),
   watchlist: new Map(),
   searchHistory: new Map(),
 };
+
+let pendingWatchlistOrder: { keys: string[]; updatedAt: number } | null = null;
 
 export function mediaSyncKey(id: number | string, type: 'movie' | 'tv'): string {
   return `${type}-${String(id)}`;
@@ -52,6 +58,23 @@ export function recordPendingClear(collection: SyncCollection): void {
 export function recordPendingAddition(collection: SyncCollection, key: string, item: any): void {
   removedMap[collection].delete(key);
   pendingAddedItems[collection].set(key, { item, addedAt: Date.now() });
+}
+
+export function recordPendingWatchlistOrder(keys: string[]): void {
+  pendingWatchlistOrder = { keys: [...keys], updatedAt: Date.now() };
+}
+
+export function getPendingWatchlistOrder(fetchStartedAt?: number): string[] | null {
+  if (!pendingWatchlistOrder) return null;
+  const now = Date.now();
+  if (now - pendingWatchlistOrder.updatedAt > TOMBSTONE_TTL_MS) {
+    pendingWatchlistOrder = null;
+    return null;
+  }
+  if (fetchStartedAt && pendingWatchlistOrder.updatedAt < fetchStartedAt) {
+    return null;
+  }
+  return pendingWatchlistOrder.keys;
 }
 
 export function isRecentlyRemoved(collection: SyncCollection, key: string, fetchStartedAt?: number): boolean {
@@ -88,4 +111,5 @@ export function resetSyncGuard(): void {
     pendingAddedItems[col].clear();
     clearedAt[col] = 0;
   });
+  pendingWatchlistOrder = null;
 }

@@ -129,8 +129,19 @@ export async function apiWatched(action: 'add' | 'remove', item: any) {
   await postUserApi('/api/user/watched', { action, item });
 }
 
-export async function apiWatchlist(action: 'add' | 'remove', item: any) {
-  await postUserApi('/api/user/watchlist', { action, item });
+export async function apiWatchlist(
+  action: 'add' | 'remove' | 'reorder',
+  itemOrItems: any
+) {
+  if (action === 'reorder') {
+    await postUserApi('/api/user/watchlist', { action, items: itemOrItems });
+    return;
+  }
+  await postUserApi('/api/user/watchlist', { action, item: itemOrItems });
+}
+
+export async function apiCurrentlyWatching(action: 'add' | 'remove', item: any) {
+  await postUserApi('/api/user/watching', { action, item });
 }
 
 export async function apiSearchHistory(action: 'add' | 'remove' | 'clear', query?: string) {

@@ -11,6 +11,8 @@ import type {
   TMDBSeasonSummary,
 } from '@/lib/tmdb';
 import { useAppStore } from '@/lib/store';
+import { useBackendActions } from '@/lib/hooks/useBackendActions';
+import { setWatchPosition } from '@/lib/cookies';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,13 +35,21 @@ import {
 interface SeasonSelectorProps {
   tvId: number;
   seasons?: TMDBSeasonSummary[];
+  showTitle?: string;
+  posterPath?: string | null;
 }
 
 type SeasonSubTab = 'episodes' | 'gallery' | 'cast' | 'videos';
 
-export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorProps) {
+export default function SeasonSelector({
+  tvId,
+  seasons = [],
+  showTitle,
+  posterPath = null,
+}: SeasonSelectorProps) {
   const router = useRouter();
   const { getEpisodeState, setEpisodeState } = useAppStore();
+  const { addToWatchHistory, addToCurrentlyWatching } = useBackendActions();
 
   const sortedSeasons = useMemo(() => {
     const valid = seasons.filter((s) => s.episode_count > 0 || s.season_number >= 0);
@@ -110,7 +120,29 @@ export default function SeasonSelector({ tvId, seasons = [] }: SeasonSelectorPro
   };
 
   const handlePlayEpisode = (seasonNum: number, episodeNum: number) => {
-    setEpisodeState(tvId, seasonNum, episodeNum, { watchedAt: Date.now() });
+    const now = Date.now();
+    setEpisodeState(tvId, seasonNum, episodeNum, { watchedAt: now });
+    setWatchPosition(tvId, { season: seasonNum, episode: episodeNum });
+    if (showTitle) {
+      addToWatchHistory({
+        id: tvId,
+        type: 'tv',
+        title: showTitle,
+        poster_path: posterPath ?? null,
+        watchedAt: now,
+        season: seasonNum,
+        episode: episodeNum,
+      });
+      addToCurrentlyWatching({
+        id: tvId,
+        type: 'tv',
+        title: showTitle,
+        poster_path: posterPath ?? null,
+        startedAt: now,
+        season: seasonNum,
+        episode: episodeNum,
+      });
+    }
     router.push(`/player/tv/${tvId}?season=${seasonNum}&episode=${episodeNum}`);
   };
 

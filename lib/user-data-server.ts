@@ -19,6 +19,18 @@ export interface ServerWatchHistoryItem {
   poster_path: string | null;
   watchedAt: number;
   progress?: number;
+  season?: number;
+  episode?: number;
+}
+
+export interface ServerCurrentlyWatchingItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  startedAt: number;
+  season?: number;
+  episode?: number;
 }
 
 export interface ServerAlreadyWatchedItem {
@@ -35,6 +47,7 @@ export interface ServerWatchlistItem {
   title: string;
   poster_path: string | null;
   addedAt: number;
+  order?: number;
 }
 
 function stripMongoFields<T>(docs: any[]): T[] {
@@ -42,7 +55,7 @@ function stripMongoFields<T>(docs: any[]): T[] {
 }
 
 export async function getServerUserCollection<T>(
-  collectionName: 'favorites' | 'watchHistory' | 'alreadyWatched' | 'watchlist',
+  collectionName: 'favorites' | 'watchHistory' | 'currentlyWatching' | 'alreadyWatched' | 'watchlist',
   sortField?: Record<string, 1 | -1>
 ): Promise<{ authenticated: boolean; items: T[] }> {
   try {

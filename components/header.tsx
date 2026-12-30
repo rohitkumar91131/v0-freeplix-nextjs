@@ -30,6 +30,7 @@ import {
   ChevronRight,
 } from '@/components/icons';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
+import CurrentlyWatchingDock from '@/components/currently-watching-dock';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
 import { resetSyncGuard } from '@/lib/sync-guard';
 
@@ -642,6 +643,11 @@ export default function Header({ onSearch }: HeaderProps) {
           </div>
         </>
       )}
+
+      {pathname !== '/' &&
+        !pathname.startsWith('/player') &&
+        !pathname.startsWith('/login') &&
+        !pathname.startsWith('/signup') && <CurrentlyWatchingDock showTopBar={false} />}
     </>
   );
 }

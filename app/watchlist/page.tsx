@@ -1,5 +1,6 @@
 import WatchlistClient from '@/components/watchlist-client';
 import { getServerUserCollection, type ServerWatchlistItem } from '@/lib/user-data-server';
+import { sortWatchlistItems } from '@/lib/watchlist-order';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,5 @@ export default async function WatchlistPage() {
     'watchlist',
     { addedAt: -1 }
   );
-  return <WatchlistClient initialItems={items} authenticated={authenticated} />;
+  return <WatchlistClient initialItems={sortWatchlistItems(items)} authenticated={authenticated} />;
 }

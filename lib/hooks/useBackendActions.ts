@@ -1,14 +1,23 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
-import { useAppStore } from '@/lib/store';
-import { apiFavorite, apiHistory, apiWatched, apiWatchlist, apiSearchHistory, apiSaveSettings } from '@/lib/api';
+import { useAppStore, type WatchlistItem } from '@/lib/store';
+import {
+  apiFavorite,
+  apiHistory,
+  apiWatched,
+  apiWatchlist,
+  apiCurrentlyWatching,
+  apiSearchHistory,
+  apiSaveSettings,
+} from '@/lib/api';
 import {
   mediaSyncKey,
   searchSyncKey,
   recordPendingAddition,
   recordPendingRemoval,
   recordPendingClear,
+  recordPendingWatchlistOrder,
 } from '@/lib/sync-guard';
 
 /**
@@ -72,10 +81,31 @@ export function useBackendActions() {
     }
   };
 
+  const addToCurrentlyWatching = (item: Parameters<typeof store.addToCurrentlyWatching>[0]) => {
+    recordPendingAddition('currentlyWatching', mediaSyncKey(item.id, item.type), item);
+    store.addToCurrentlyWatching(item);
+    if (isAuthenticated) {
+      apiCurrentlyWatching('add', item).catch((err) =>
+        console.error('[freeplix] addToCurrentlyWatching API error:', err)
+      );
+    }
+  };
+
+  const removeFromCurrentlyWatching = (id: number, type: 'movie' | 'tv') => {
+    recordPendingRemoval('currentlyWatching', mediaSyncKey(id, type));
+    store.removeFromCurrentlyWatching(id, type);
+    if (isAuthenticated) {
+      apiCurrentlyWatching('remove', { id, type }).catch((err) =>
+        console.error('[freeplix] removeFromCurrentlyWatching API error:', err)
+      );
+    }
+  };
+
   const addToAlreadyWatched = (item: Parameters<typeof store.addToAlreadyWatched>[0]) => {
     const key = mediaSyncKey(item.id, item.type);
     recordPendingAddition('alreadyWatched', key, item);
     recordPendingRemoval('watchlist', key);
+    recordPendingRemoval('currentlyWatching', key);
     store.addToAlreadyWatched(item);
     if (isAuthenticated) {
       apiWatched('add', item).catch((err) =>
@@ -112,6 +142,22 @@ export function useBackendActions() {
     if (isAuthenticated) {
       apiWatchlist('remove', { id, type }).catch((err) =>
         console.error('[freeplix] removeFromWatchlist API error:', err)
+      );
+    }
+  };
+
+  const reorderWatchlist = (items: WatchlistItem[]) => {
+    const orderedKeys = items.map((item) => mediaSyncKey(item.id, item.type));
+    recordPendingWatchlistOrder(orderedKeys);
+    store.reorderWatchlist(items);
+    if (isAuthenticated) {
+      const payload = items.map((item, index) => ({
+        id: item.id,
+        type: item.type,
+        order: index,
+      }));
+      apiWatchlist('reorder', payload).catch((err) =>
+        console.error('[freeplix] reorderWatchlist API error:', err)
       );
     }
   };
@@ -167,11 +213,14 @@ export function useBackendActions() {
     mongoSynced: store.mongoSynced,
     favorites: store.favorites,
     watchHistory: store.watchHistory,
+    currentlyWatching: store.currentlyWatching,
+    dismissedWatchingKeys: store.dismissedWatchingKeys,
     alreadyWatched: store.alreadyWatched,
     watchlist: store.watchlist,
     searchHistory: store.searchHistory,
     feedSettings: store.feedSettings,
     isFavorite: store.isFavorite,
+    isCurrentlyWatching: store.isCurrentlyWatching,
     isAlreadyWatched: store.isAlreadyWatched,
     isInWatchlist: store.isInWatchlist,
     // Wrapped mutations
@@ -180,10 +229,13 @@ export function useBackendActions() {
     addToWatchHistory,
     removeFromWatchHistory,
     clearWatchHistory,
+    addToCurrentlyWatching,
+    removeFromCurrentlyWatching,
     addToAlreadyWatched,
     removeFromAlreadyWatched,
     addToWatchlist,
     removeFromWatchlist,
+    reorderWatchlist,
     addSearchHistory,
     removeSearchHistory,
     clearSearchHistory,

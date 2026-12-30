@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { sortWatchlistItems, withSequentialOrder } from '@/lib/watchlist-order';
 
 export interface FavoriteItem {
   id: number;
@@ -18,6 +19,18 @@ export interface WatchHistoryItem {
   poster_path: string | null;
   watchedAt: number;
   progress?: number;
+  season?: number;
+  episode?: number;
+}
+
+export interface CurrentlyWatchingItem {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  startedAt: number;
+  season?: number;
+  episode?: number;
 }
 
 export interface AlreadyWatchedItem {
@@ -34,6 +47,7 @@ export interface WatchlistItem {
   title: string;
   poster_path: string | null;
   addedAt: number;
+  order?: number;
 }
 
 export interface SearchHistoryItem {
@@ -82,6 +96,7 @@ interface AppStore {
   hydrateFromServer: (data: {
     favorites: FavoriteItem[];
     watchHistory: WatchHistoryItem[];
+    currentlyWatching?: CurrentlyWatchingItem[];
     alreadyWatched: AlreadyWatchedItem[];
     watchlist: WatchlistItem[];
     searchHistory: SearchHistoryItem[];
@@ -95,6 +110,11 @@ interface AppStore {
   removeFromWatchHistory: (id: number, type: 'movie' | 'tv') => void;
   updateWatchProgress: (id: number, type: 'movie' | 'tv', progress: number) => void;
   clearWatchHistory: () => void;
+  currentlyWatching: CurrentlyWatchingItem[];
+  dismissedWatchingKeys: string[];
+  addToCurrentlyWatching: (item: CurrentlyWatchingItem) => void;
+  removeFromCurrentlyWatching: (id: number, type: 'movie' | 'tv') => void;
+  isCurrentlyWatching: (id: number, type: 'movie' | 'tv') => boolean;
   alreadyWatched: AlreadyWatchedItem[];
   addToAlreadyWatched: (item: AlreadyWatchedItem) => void;
   removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') => void;
@@ -102,6 +122,7 @@ interface AppStore {
   watchlist: WatchlistItem[];
   addToWatchlist: (item: WatchlistItem) => void;
   removeFromWatchlist: (id: number, type: 'movie' | 'tv') => void;
+  reorderWatchlist: (items: WatchlistItem[]) => void;
   isInWatchlist: (id: number, type: 'movie' | 'tv') => boolean;
   searchHistory: SearchHistoryItem[];
   addSearchHistory: (query: string) => void;
@@ -123,14 +144,17 @@ export const useAppStore = create<AppStore>()(
       activeHomeTab: 'new',
       setActiveHomeTab: (tab: PersistedHomeTab) => set({ activeHomeTab: tab }),
       hydrateFromServer: (data) =>
-        set({
+        set((state) => ({
           favorites: data.favorites,
           watchHistory: data.watchHistory,
+          currentlyWatching: Array.isArray(data.currentlyWatching)
+            ? data.currentlyWatching
+            : state.currentlyWatching,
           alreadyWatched: data.alreadyWatched,
-          watchlist: data.watchlist,
+          watchlist: sortWatchlistItems(data.watchlist),
           searchHistory: data.searchHistory,
           mongoSynced: true,
-        }),
+        })),
       favorites: [],
       addFavorite: (item: FavoriteItem) =>
         set((state) => {
@@ -150,15 +174,23 @@ export const useAppStore = create<AppStore>()(
       addToWatchHistory: (item: WatchHistoryItem) =>
         set((state) => {
           const existing = state.watchHistory.find((h) => isSameMedia(h, item.id, item.type));
+          const mergedItem: WatchHistoryItem = existing
+            ? {
+                ...existing,
+                ...item,
+                season: item.season ?? existing.season,
+                episode: item.episode ?? existing.episode,
+              }
+            : item;
           if (existing) {
             return {
               watchHistory: [
-                item,
+                mergedItem,
                 ...state.watchHistory.filter((h) => !isSameMedia(h, item.id, item.type)),
               ],
             };
           }
-          return { watchHistory: [item, ...state.watchHistory] };
+          return { watchHistory: [mergedItem, ...state.watchHistory] };
         }),
       removeFromWatchHistory: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
@@ -171,14 +203,52 @@ export const useAppStore = create<AppStore>()(
           ),
         })),
       clearWatchHistory: () => set({ watchHistory: [] }),
+      currentlyWatching: [],
+      dismissedWatchingKeys: [],
+      addToCurrentlyWatching: (item: CurrentlyWatchingItem) =>
+        set((state) => {
+          const key = `${item.type}-${String(item.id)}`;
+          const existing = state.currentlyWatching.find((w) => isSameMedia(w, item.id, item.type));
+          const merged: CurrentlyWatchingItem = existing
+            ? {
+                ...existing,
+                ...item,
+                season: item.season ?? existing.season,
+                episode: item.episode ?? existing.episode,
+              }
+            : item;
+          const rest = state.currentlyWatching.filter((w) => !isSameMedia(w, item.id, item.type));
+          return {
+            currentlyWatching: [merged, ...rest].slice(0, 12),
+            dismissedWatchingKeys: state.dismissedWatchingKeys.filter((k) => k !== key),
+          };
+        }),
+      removeFromCurrentlyWatching: (id: number, type: 'movie' | 'tv') =>
+        set((state) => {
+          const key = `${type}-${String(id)}`;
+          const nextDismissed = state.dismissedWatchingKeys.includes(key)
+            ? state.dismissedWatchingKeys
+            : [key, ...state.dismissedWatchingKeys].slice(0, 50);
+          return {
+            currentlyWatching: state.currentlyWatching.filter((w) => !isSameMedia(w, id, type)),
+            dismissedWatchingKeys: nextDismissed,
+          };
+        }),
+      isCurrentlyWatching: (id: number, type: 'movie' | 'tv') => {
+        return get().currentlyWatching.some((w) => isSameMedia(w, id, type));
+      },
       alreadyWatched: [],
       addToAlreadyWatched: (item: AlreadyWatchedItem) =>
         set((state) => {
           const exists = state.alreadyWatched.some((w) => isSameMedia(w, item.id, item.type));
           const nextWatchlist = state.watchlist.filter((w) => !isSameMedia(w, item.id, item.type));
+          const nextWatching = state.currentlyWatching.filter(
+            (w) => !isSameMedia(w, item.id, item.type)
+          );
           return {
             alreadyWatched: exists ? state.alreadyWatched : [item, ...state.alreadyWatched],
             watchlist: nextWatchlist,
+            currentlyWatching: nextWatching,
           };
         }),
       removeFromAlreadyWatched: (id: number, type: 'movie' | 'tv') =>
@@ -195,15 +265,28 @@ export const useAppStore = create<AppStore>()(
           const nextAlreadyWatched = state.alreadyWatched.filter(
             (w) => !isSameMedia(w, item.id, item.type)
           );
+          if (exists) {
+            return {
+              watchlist: state.watchlist,
+              alreadyWatched: nextAlreadyWatched,
+            };
+          }
+          const nextWatchlist = withSequentialOrder([item, ...state.watchlist]);
           return {
-            watchlist: exists ? state.watchlist : [item, ...state.watchlist],
+            watchlist: nextWatchlist,
             alreadyWatched: nextAlreadyWatched,
           };
         }),
       removeFromWatchlist: (id: number, type: 'movie' | 'tv') =>
         set((state) => ({
-          watchlist: state.watchlist.filter((w) => !isSameMedia(w, id, type)),
+          watchlist: withSequentialOrder(
+            state.watchlist.filter((w) => !isSameMedia(w, id, type))
+          ),
         })),
+      reorderWatchlist: (items: WatchlistItem[]) =>
+        set({
+          watchlist: withSequentialOrder(items),
+        }),
       isInWatchlist: (id: number, type: 'movie' | 'tv') => {
         return get().watchlist.some((w) => isSameMedia(w, id, type));
       },
@@ -260,6 +343,8 @@ export const useAppStore = create<AppStore>()(
           mongoSynced: false,
           favorites: [],
           watchHistory: [],
+          currentlyWatching: [],
+          dismissedWatchingKeys: [],
           alreadyWatched: [],
           watchlist: [],
           searchHistory: [],
@@ -273,6 +358,8 @@ export const useAppStore = create<AppStore>()(
         activeHomeTab: state.activeHomeTab,
         favorites: state.favorites,
         watchHistory: state.watchHistory,
+        currentlyWatching: state.currentlyWatching,
+        dismissedWatchingKeys: state.dismissedWatchingKeys,
         alreadyWatched: state.alreadyWatched,
         watchlist: state.watchlist,
         searchHistory: state.searchHistory,
@@ -305,7 +392,7 @@ export const useAppStore = create<AppStore>()(
 
         useAppStore.setState({
           alreadyWatched: Array.from(watchedMap.values()),
-          watchlist: cleanWatchlist,
+          watchlist: sortWatchlistItems(cleanWatchlist),
         });
       },
     }

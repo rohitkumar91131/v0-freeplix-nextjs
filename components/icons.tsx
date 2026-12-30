@@ -642,6 +642,19 @@ export const GripVerticalIcon = createIcon('GripVerticalIcon', ({ color }) => (
   </>
 ));
 
+export const LayoutGrid = createIcon('LayoutGrid', ({ tint }) => (
+  <>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" {...tint} />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" {...tint} />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" {...tint} />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" {...tint} />
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
+  </>
+));
+
 export const Lightbulb = createIcon('Lightbulb', ({ tint }) => (
   <>
     <path d="M15.2 14.4c.85-1 2.3-2.3 2.3-4.9a5.5 5.5 0 1 0-11 0c0 2.6 1.45 3.9 2.3 4.9.55.65.85 1.45.85 2.35h4.7c0-.9.3-1.7.85-2.35Z" {...tint} />

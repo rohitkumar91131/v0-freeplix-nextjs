@@ -5,17 +5,20 @@ import { useSession } from 'next-auth/react';
 import {
   useAppStore,
   type AlreadyWatchedItem,
+  type CurrentlyWatchingItem,
   type FavoriteItem,
   type WatchHistoryItem,
   type WatchlistItem,
 } from '@/lib/store';
 import {
   getPendingAdditions,
+  getPendingWatchlistOrder,
   isRecentlyRemoved,
   mediaSyncKey,
   searchSyncKey,
   type SyncCollection,
 } from '@/lib/sync-guard';
+import { sortWatchlistItems } from '@/lib/watchlist-order';
 
 function mergeAuthoritativeMedia<T extends { id: number; type: 'movie' | 'tv' }>(
   collection: SyncCollection,
@@ -76,7 +79,7 @@ export function useMongoSync() {
 
   // Authoritatively hydrate from MongoDB when the user is signed in.
   // Individual add/remove/clear mutations are persisted immediately via useBackendActions
-  // (/api/user/{favorites,watchlist,watched,history,search-history}), so we do NOT run a
+  // (/api/user/{favorites,watchlist,watched,history,watching,search-history}), so we do NOT run a
   // destructive debounced full-overwrite loop that can resurrect deleted items.
   useEffect(() => {
     const email = session?.user?.email;
@@ -103,27 +106,54 @@ export function useMongoSync() {
 
         const serverFavs: FavoriteItem[] = Array.isArray(data.favorites) ? data.favorites : [];
         const serverHistory: WatchHistoryItem[] = Array.isArray(data.watchHistory) ? data.watchHistory : [];
+        const serverWatching: CurrentlyWatchingItem[] = Array.isArray(data.currentlyWatching)
+          ? data.currentlyWatching
+          : [];
         const serverWatched: AlreadyWatchedItem[] = Array.isArray(data.alreadyWatched) ? data.alreadyWatched : [];
-        const serverWatchlist: WatchlistItem[] = Array.isArray(data.watchlist) ? data.watchlist : [];
+        const serverWatchlist: WatchlistItem[] = Array.isArray(data.watchlist)
+          ? sortWatchlistItems(data.watchlist)
+          : [];
         const serverSearch = Array.isArray(data.searchHistory) ? data.searchHistory : [];
 
         const favorites = mergeAuthoritativeMedia<FavoriteItem>('favorites', serverFavs, fetchStartedAt);
         const watchHistory = mergeAuthoritativeMedia<WatchHistoryItem>('watchHistory', serverHistory, fetchStartedAt);
         const alreadyWatched = mergeAuthoritativeMedia<AlreadyWatchedItem>('alreadyWatched', serverWatched, fetchStartedAt);
+        const rawWatching = mergeAuthoritativeMedia<CurrentlyWatchingItem>(
+          'currentlyWatching',
+          serverWatching,
+          fetchStartedAt
+        );
         const rawWatchlist = mergeAuthoritativeMedia<WatchlistItem>('watchlist', serverWatchlist, fetchStartedAt);
         const searchHistory = mergeAuthoritativeSearch(serverSearch, fetchStartedAt);
 
-        // Enforce strict mutual exclusivity between alreadyWatched and watchlist
+        // Enforce strict mutual exclusivity between alreadyWatched and watchlist/currentlyWatching
         const watchedKeys = new Set(
           alreadyWatched.map((item) => mediaSyncKey(item.id, item.type))
         );
-        const watchlist = rawWatchlist.filter(
+        const currentlyWatching = rawWatching.filter(
           (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
         );
+        let watchlist = rawWatchlist.filter(
+          (item) => !watchedKeys.has(mediaSyncKey(item.id, item.type))
+        );
+
+        const pendingOrder = getPendingWatchlistOrder(fetchStartedAt);
+        if (pendingOrder && pendingOrder.length > 0) {
+          const rankMap = new Map(pendingOrder.map((key, idx) => [key, idx]));
+          watchlist = [...watchlist].sort((a, b) => {
+            const aRank = rankMap.get(mediaSyncKey(a.id, a.type));
+            const bRank = rankMap.get(mediaSyncKey(b.id, b.type));
+            if (aRank !== undefined && bRank !== undefined) return aRank - bRank;
+            if (aRank !== undefined) return -1;
+            if (bRank !== undefined) return 1;
+            return 0;
+          });
+        }
 
         useAppStore.getState().hydrateFromServer({
           favorites,
           watchHistory,
+          currentlyWatching,
           alreadyWatched,
           watchlist,
           searchHistory,
