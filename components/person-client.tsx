@@ -4,6 +4,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import gsap from 'gsap';
 import type { TMDBPerson, TMDBPersonCredit } from '@/lib/tmdb';
+import {
+  buildOriginalActorPortrait,
+  isSafePortraitImageUrl,
+  type ResolvedActorPortrait,
+} from '@/lib/actor-portrait/types';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
 import Header from '@/components/header';
 import ScrollToTopButton from '@/components/scroll-to-top';
@@ -39,6 +44,7 @@ type PersonMainTab = 'filmography' | 'gallery' | 'timeline';
 
 interface PersonClientProps {
   person: TMDBPerson;
+  portrait?: ResolvedActorPortrait;
 }
 
 function formatDate(dateStr?: string | null): string | null {
@@ -98,7 +104,7 @@ function dedupeCredits(credits: TMDBPersonCredit[]): TMDBPersonCredit[] {
   return Array.from(map.values());
 }
 
-export default function PersonClient({ person }: PersonClientProps) {
+export default function PersonClient({ person, portrait }: PersonClientProps) {
   const {
     favorites,
     alreadyWatched,
@@ -115,6 +121,21 @@ export default function PersonClient({ person }: PersonClientProps) {
   const [filter, setFilter] = useState<FilmographyFilter>('all');
   const [sortBy, setSortBy] = useState<FilmographySort>('popular');
   const [bioExpanded, setBioExpanded] = useState(false);
+
+  const resolvedPortrait = useMemo(
+    () => portrait ?? buildOriginalActorPortrait(person.profile_path),
+    [portrait, person.profile_path]
+  );
+  const [cutoutLoadFailed, setCutoutLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setCutoutLoadFailed(false);
+  }, [person.id, resolvedPortrait.imageUrl]);
+
+  const showCutout =
+    resolvedPortrait.mode === 'cutout' &&
+    isSafePortraitImageUrl(resolvedPortrait.imageUrl) &&
+    !cutoutLoadFailed;
 
   const heroRef = useRef<HTMLDivElement>(null);
   const gridWrapperRef = useRef<HTMLDivElement>(null);
@@ -421,9 +442,32 @@ export default function PersonClient({ person }: PersonClientProps) {
         {/* ── Actor Hero Profile ──────────────────────────────── */}
         <div ref={heroRef} className="grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
           <div className="md:col-span-1">
-            <div className="relative aspect-[2/3] w-48 sm:w-56 md:w-full mx-auto rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900">
-              <LazyPosterImage posterPath={person.profile_path} alt={person.name} priority />
-            </div>
+            {showCutout ? (
+              <div
+                className="person-portrait-stage relative aspect-[2/3] w-[232px] max-w-[260px] sm:w-[252px] md:w-full md:max-w-none mx-auto flex items-end justify-center"
+                data-portrait-mode="cutout"
+              >
+                <div className="person-portrait-glow" aria-hidden="true" />
+                <img
+                  src={resolvedPortrait.imageUrl!}
+                  alt={person.name}
+                  width={resolvedPortrait.width ?? 500}
+                  height={resolvedPortrait.height ?? 750}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  onError={() => setCutoutLoadFailed(true)}
+                  className="person-portrait-cutout relative z-10 w-full h-full object-contain object-bottom select-none"
+                />
+              </div>
+            ) : (
+              <div
+                className="relative aspect-[2/3] w-48 sm:w-56 md:w-full mx-auto rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900"
+                data-portrait-mode="original"
+              >
+                <LazyPosterImage posterPath={person.profile_path} alt={person.name} priority />
+              </div>
+            )}
           </div>
 
           <div className="md:col-span-3 space-y-5">

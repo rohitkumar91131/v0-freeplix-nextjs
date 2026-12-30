@@ -5,7 +5,9 @@ import PersonClient from '@/components/person-client';
 import { Button } from '@/components/ui/button';
 import { safeGetServerPersonDetails } from '@/lib/tmdb-server';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
+import { resolveActorPortrait } from '@/lib/actor-portrait/server';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface PersonPageProps {
@@ -50,5 +52,10 @@ export default async function PersonPage({ params }: PersonPageProps) {
     );
   }
 
-  return <PersonClient person={person} />;
+  const portrait = await resolveActorPortrait({
+    personId: person.id,
+    profilePath: person.profile_path,
+  });
+
+  return <PersonClient person={person} portrait={portrait} />;
 }

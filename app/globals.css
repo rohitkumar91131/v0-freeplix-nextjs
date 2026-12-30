@@ -331,3 +331,45 @@
   }
 }
 
+/* ─── Transparent Actor Portrait Stage (Scoped to Person Hero) ─ */
+.person-portrait-stage {
+  isolation: isolate;
+  padding: 0.25rem 0.25rem 0;
+  background: transparent;
+}
+
+.person-portrait-glow {
+  position: absolute;
+  inset: -6% -10% 4%;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(
+    68% 60% at 50% 42%,
+    color-mix(in oklab, var(--foreground) 12%, oklch(0.56 0.05 245)) 0%,
+    color-mix(in oklab, oklch(0.46 0.04 245) 14%, transparent) 46%,
+    transparent 76%
+  );
+  opacity: 0.72;
+}
+
+.person-portrait-cutout {
+  display: block;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.52));
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 78%,
+    rgba(0, 0, 0, 0.65) 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 78%,
+    rgba(0, 0, 0, 0.65) 90%,
+    transparent 100%
+  );
+}
+
+
