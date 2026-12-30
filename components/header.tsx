@@ -31,6 +31,7 @@ import {
 } from '@/components/icons';
 import AppleSearchBar, { AppleSearchBarHandle } from '@/components/apple-search-bar';
 import CurrentlyWatchingDock from '@/components/currently-watching-dock';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 import { ENABLE_AI_FEATURES } from '@/lib/features';
 import { resetSyncGuard } from '@/lib/sync-guard';
 
@@ -111,6 +112,7 @@ const NAV_LINKS: NavLink[] = [
 
 export default function Header({ onSearch }: HeaderProps) {
   const pathname = usePathname();
+  const { isActive: isMovieThemed } = useMovieTheme();
   const { data: session, status } = useSession();
   const { resetUserData, favorites, watchlist, watchHistory, alreadyWatched } = useAppStore();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
@@ -343,7 +345,11 @@ export default function Header({ onSearch }: HeaderProps) {
 
       <header
         ref={headerRef}
-        className="sticky top-0 z-50 border-b border-white/10 bg-[#0d0d0d]/95 md:bg-[#0d0d0d]/80 md:backdrop-blur-xl md:backdrop-saturate-150"
+        className={`sticky top-0 z-50 border-b md:backdrop-blur-xl md:backdrop-saturate-150 ${
+          isMovieThemed
+            ? 'border-border/80 bg-[color-mix(in_srgb,var(--background)_95%,transparent)] md:bg-[color-mix(in_srgb,var(--background)_82%,transparent)] movie-theme-transition'
+            : 'border-white/10 bg-[#0d0d0d]/95 md:bg-[#0d0d0d]/80'
+        }`}
       >
         <div className="relative container mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           {/* ── Left: Brand Logo ── */}
@@ -359,8 +365,15 @@ export default function Header({ onSearch }: HeaderProps) {
               alt="FreePlix Logo"
               className="h-9 w-9 rounded-xl shadow-md ring-1 ring-white/10 group-hover:scale-105 transition-transform duration-200"
             />
-            <span className="text-[17px] font-bold tracking-tight text-white">
-              Free<span className="text-[#0A84FF]">Plix</span>
+            <span
+              className={`text-[17px] font-bold tracking-tight ${
+                isMovieThemed ? 'text-foreground' : 'text-white'
+              }`}
+            >
+              Free
+              <span className={isMovieThemed ? 'movie-themed-link' : 'text-[#0A84FF]'}>
+                Plix
+              </span>
             </span>
           </Link>
 
@@ -391,9 +404,13 @@ export default function Header({ onSearch }: HeaderProps) {
                         key={href}
                         href={href}
                         className={`group relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
-                          isActive
-                            ? 'bg-white/12 text-white shadow-sm'
-                            : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                          isMovieThemed
+                            ? isActive
+                              ? 'bg-secondary text-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+                            : isActive
+                              ? 'bg-white/12 text-white shadow-sm'
+                              : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
                         }`}
                       >
                         <Icon
@@ -411,7 +428,12 @@ export default function Header({ onSearch }: HeaderProps) {
               {/* Auth action / Profile */}
               {status === 'loading' ? (
                 <div className="flex items-center justify-center w-9 h-9">
-                  <LoaderIcon className="w-5 h-5 text-white/60 animate-spin" strokeWidth={1.75} />
+                  <LoaderIcon
+                    className={`w-5 h-5 animate-spin ${
+                      isMovieThemed ? 'text-muted-foreground' : 'text-white/60'
+                    }`}
+                    strokeWidth={1.75}
+                  />
                 </div>
               ) : session ? (
                 <DropdownMenu>
@@ -419,7 +441,11 @@ export default function Header({ onSearch }: HeaderProps) {
                     <button
                       type="button"
                       aria-label="Account menu"
-                      className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 ring-1 ring-white/10 transition-all duration-200"
+                      className={`flex items-center justify-center w-9 h-9 rounded-full ring-1 transition-all duration-200 ${
+                        isMovieThemed
+                          ? 'bg-secondary/65 hover:bg-secondary ring-border'
+                          : 'bg-white/[0.06] hover:bg-white/15 ring-white/10'
+                      }`}
                     >
                       {session.user?.image && !hasAvatarLoadError ? (
                         <Image
@@ -431,20 +457,32 @@ export default function Header({ onSearch }: HeaderProps) {
                           onError={() => setHasAvatarLoadError(true)}
                         />
                       ) : (
-                        <User className="w-4 h-4 text-white/75" strokeWidth={1.75} />
+                        <User
+                          className={`w-4 h-4 ${
+                            isMovieThemed ? 'text-foreground/85' : 'text-white/75'
+                          }`}
+                          strokeWidth={1.75}
+                        />
                       )}
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="rounded-2xl border-white/10 shadow-2xl min-w-[200px]"
+                    className={`rounded-2xl shadow-2xl min-w-[200px] ${
+                      isMovieThemed ? 'border-border' : 'border-white/10'
+                    }`}
                     style={{
-                      background: 'rgba(22,22,26,0.97)',
+                      background: isMovieThemed
+                        ? 'color-mix(in srgb, var(--popover) 95%, transparent)'
+                        : 'rgba(22,22,26,0.97)',
                       backdropFilter: 'blur(32px)',
                       WebkitBackdropFilter: 'blur(32px)',
                     }}
                   >
-                    <DropdownMenuItem disabled className="text-white/65 text-xs">
+                    <DropdownMenuItem
+                      disabled
+                      className={`text-xs ${isMovieThemed ? 'text-muted-foreground' : 'text-white/65'}`}
+                    >
                       <User className="w-4 h-4 mr-2" strokeWidth={1.75} />
                       <span className="truncate">{session.user?.name || session.user?.email || 'Signed-in account'}</span>
                     </DropdownMenuItem>
@@ -464,7 +502,11 @@ export default function Header({ onSearch }: HeaderProps) {
                 <Button
                   asChild
                   size="sm"
-                  className="h-9 px-4 rounded-full bg-[#0A84FF] hover:bg-[#0071E3] text-white font-medium text-xs sm:text-sm"
+                  className={`h-9 px-4 rounded-full font-medium text-xs sm:text-sm ${
+                    isMovieThemed
+                      ? 'movie-accent-btn movie-theme-transition'
+                      : 'bg-[#0A84FF] hover:bg-[#0071E3] text-white'
+                  }`}
                 >
                   <Link href="/login">Login</Link>
                 </Button>
@@ -477,9 +519,13 @@ export default function Header({ onSearch }: HeaderProps) {
                 aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={isMenuOpen}
                 className={`relative flex items-center justify-center w-9 h-9 rounded-full border transition-colors duration-200 ${
-                  isMenuOpen
-                    ? 'bg-white/15 border-white/20 text-white'
-                    : 'bg-white/[0.06] border-white/10 text-white/80 hover:text-white hover:bg-white/12'
+                  isMovieThemed
+                    ? isMenuOpen
+                      ? 'bg-secondary border-primary/50 text-foreground'
+                      : 'bg-secondary/65 border-border text-foreground/85 hover:text-foreground hover:bg-secondary'
+                    : isMenuOpen
+                      ? 'bg-white/15 border-white/20 text-white'
+                      : 'bg-white/[0.06] border-white/10 text-white/80 hover:text-white hover:bg-white/12'
                 }`}
               >
                 <span className="flex flex-col items-center justify-center w-4 h-4 gap-[3.5px]">
@@ -519,11 +565,19 @@ export default function Header({ onSearch }: HeaderProps) {
             ref={menuPanelRef}
             role="dialog"
             aria-label="Navigation menu"
-            className="fixed left-0 right-0 top-16 z-40 bg-[#111114]/98 border-b border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.8)] rounded-b-3xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain"
+            className={`fixed left-0 right-0 top-16 z-40 border-b shadow-[0_24px_60px_rgba(0,0,0,0.8)] rounded-b-3xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain ${
+              isMovieThemed
+                ? 'bg-[color-mix(in_srgb,var(--card)_98%,transparent)] border-border text-foreground'
+                : 'bg-[#111114]/98 border-white/10'
+            }`}
             style={{ clipPath: 'inset(0% 0% 100% 0%)', opacity: 0 }}
           >
             <div className="container mx-auto px-4 sm:px-6 py-4 sm:py-5 max-w-2xl space-y-2">
-              <p className="gsap-menu-item px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest text-white/40">
+              <p
+                className={`gsap-menu-item px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest ${
+                  isMovieThemed ? 'text-muted-foreground' : 'text-white/40'
+                }`}
+              >
                 Explore FreePlix
               </p>
 
@@ -532,21 +586,39 @@ export default function Header({ onSearch }: HeaderProps) {
                 href="/"
                 onClick={closeMenu}
                 className={`gsap-menu-item flex items-center gap-3.5 px-3.5 py-3 rounded-2xl transition-colors ${
-                  pathname === '/'
-                    ? 'bg-white/12 text-white'
-                    : 'hover:bg-white/[0.06] active:bg-white/10 text-white/85'
+                  isMovieThemed
+                    ? pathname === '/'
+                      ? 'bg-secondary text-foreground'
+                      : 'hover:bg-secondary/65 active:bg-secondary text-foreground/90'
+                    : pathname === '/'
+                      ? 'bg-white/12 text-white'
+                      : 'hover:bg-white/[0.06] active:bg-white/10 text-white/85'
                 }`}
               >
-                <div className="w-9 h-9 rounded-xl bg-[#0A84FF]/15 text-[#0A84FF] flex items-center justify-center shrink-0 ring-1 ring-[#0A84FF]/25">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ring-1 ${
+                    isMovieThemed
+                      ? 'bg-primary/15 movie-themed-link ring-primary/30'
+                      : 'bg-[#0A84FF]/15 text-[#0A84FF] ring-[#0A84FF]/25'
+                  }`}
+                >
                   <Home className="w-[18px] h-[18px]" strokeWidth={1.75} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold leading-tight">Home</p>
-                  <p className="text-xs text-white/45 truncate mt-0.5">
+                  <p
+                    className={`text-xs truncate mt-0.5 ${
+                      isMovieThemed ? 'text-muted-foreground' : 'text-white/45'
+                    }`}
+                  >
                     New releases, Movies, Shows &amp; For You
                   </p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-white/30 shrink-0" />
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 ${
+                    isMovieThemed ? 'text-muted-foreground/70' : 'text-white/30'
+                  }`}
+                />
               </Link>
 
               {/* Main Navigation Links */}
@@ -560,9 +632,13 @@ export default function Header({ onSearch }: HeaderProps) {
                       href={href}
                       onClick={closeMenu}
                       className={`gsap-menu-item flex items-center gap-3.5 px-3.5 py-3 rounded-2xl transition-colors ${
-                        isActive
-                          ? 'bg-white/12 text-white'
-                          : 'hover:bg-white/[0.06] active:bg-white/10 text-white/85'
+                        isMovieThemed
+                          ? isActive
+                            ? 'bg-secondary text-foreground'
+                            : 'hover:bg-secondary/65 active:bg-secondary text-foreground/90'
+                          : isActive
+                            ? 'bg-white/12 text-white'
+                            : 'hover:bg-white/[0.06] active:bg-white/10 text-white/85'
                       }`}
                     >
                       <div
@@ -577,14 +653,30 @@ export default function Header({ onSearch }: HeaderProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold leading-tight">{label}</p>
-                        <p className="text-xs text-white/45 truncate mt-0.5">{description}</p>
+                        <p
+                          className={`text-xs truncate mt-0.5 ${
+                            isMovieThemed ? 'text-muted-foreground' : 'text-white/45'
+                          }`}
+                        >
+                          {description}
+                        </p>
                       </div>
                       {count > 0 ? (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/75 shrink-0">
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                            isMovieThemed
+                              ? 'bg-secondary text-foreground/85'
+                              : 'bg-white/10 text-white/75'
+                          }`}
+                        >
                           {count}
                         </span>
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-white/30 shrink-0" />
+                        <ChevronRight
+                          className={`w-4 h-4 shrink-0 ${
+                            isMovieThemed ? 'text-muted-foreground/70' : 'text-white/30'
+                          }`}
+                        />
                       )}
                     </Link>
                   );
@@ -592,9 +684,19 @@ export default function Header({ onSearch }: HeaderProps) {
               </div>
 
               {/* Account footer row */}
-              <div className="gsap-menu-item pt-2 mt-2 border-t border-white/10">
+              <div
+                className={`gsap-menu-item pt-2 mt-2 border-t ${
+                  isMovieThemed ? 'border-border' : 'border-white/10'
+                }`}
+              >
                 {session ? (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.07]">
+                  <div
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border ${
+                      isMovieThemed
+                        ? 'bg-secondary/50 border-border'
+                        : 'bg-white/[0.04] border-white/[0.07]'
+                    }`}
+                  >
                     <div className="flex items-center gap-3 min-w-0">
                       {session.user?.image && !hasAvatarLoadError ? (
                         <Image
@@ -611,11 +713,21 @@ export default function Header({ onSearch }: HeaderProps) {
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-white truncate">
+                        <p
+                          className={`text-sm font-medium truncate ${
+                            isMovieThemed ? 'text-foreground' : 'text-white'
+                          }`}
+                        >
                           {session.user?.name || 'Signed-in user'}
                         </p>
                         {session.user?.email && (
-                          <p className="text-xs text-white/45 truncate">{session.user.email}</p>
+                          <p
+                            className={`text-xs truncate ${
+                              isMovieThemed ? 'text-muted-foreground' : 'text-white/45'
+                            }`}
+                          >
+                            {session.user.email}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -632,7 +744,11 @@ export default function Header({ onSearch }: HeaderProps) {
                   <Link
                     href="/login"
                     onClick={closeMenu}
-                    className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl bg-[#0A84FF] hover:bg-[#0071E3] text-white text-sm font-semibold transition-colors"
+                    className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-sm font-semibold transition-colors ${
+                      isMovieThemed
+                        ? 'movie-accent-btn'
+                        : 'bg-[#0A84FF] hover:bg-[#0071E3] text-white'
+                    }`}
                   >
                     <LogIn className="w-4 h-4" />
                     Sign in to sync your lists

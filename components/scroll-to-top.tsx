@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ArrowUp } from '@/components/icons';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 
 export default function ScrollToTopButton() {
+  const { isActive: isMovieThemed } = useMovieTheme();
   const [visible, setVisible] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const scrollTweenRef = useRef<gsap.core.Tween | null>(null);
@@ -79,7 +81,11 @@ export default function ScrollToTopButton() {
       onClick={handleClick}
       aria-label="Scroll back to top"
       style={{ opacity: 0, pointerEvents: 'none' }}
-      className="fixed bottom-5 right-5 z-40 h-11 w-11 rounded-full bg-[#007AFF] hover:bg-[#0062cc] text-white shadow-lg flex items-center justify-center border border-white/15"
+      className={`fixed bottom-5 right-5 z-40 h-11 w-11 rounded-full shadow-lg flex items-center justify-center border ${
+        isMovieThemed
+          ? 'movie-accent-btn movie-theme-transition'
+          : 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-white/15'
+      }`}
     >
       <ArrowUp className="w-5 h-5" />
     </button>

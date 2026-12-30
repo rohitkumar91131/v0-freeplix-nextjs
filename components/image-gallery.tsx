@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, X, ExternalLink, ImageIcon } from '@/components/icons';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 import type { TMDBImageAsset } from '@/lib/tmdb';
 
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -23,6 +24,7 @@ export default function ImageGallery({
   sections,
   emptyMessage = 'No images available in this gallery yet.',
 }: ImageGalleryProps) {
+  const { isActive: isMovieThemed } = useMovieTheme();
   const nonEmptySections = useMemo(
     () => sections.filter((section) => section.images.length > 0),
     [sections]
@@ -106,8 +108,12 @@ export default function ImageGallery({
                 onClick={() => setActiveSectionId(section.id)}
                 className={`rounded-full text-xs ${
                   isActive
-                    ? 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
-                    : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
+                    ? isMovieThemed
+                      ? 'movie-accent-btn movie-theme-transition'
+                      : 'bg-[#007AFF] hover:bg-[#0062cc] text-white border-[#007AFF]'
+                    : isMovieThemed
+                      ? 'movie-surface-chip hover:border-primary/65 movie-theme-transition'
+                      : 'border-white/10 bg-white/5 text-white/75 hover:text-white'
                 }`}
               >
                 {section.label} ({section.images.length})
@@ -133,7 +139,13 @@ export default function ImageGallery({
               key={`${img.file_path}-${index}`}
               type="button"
               onClick={() => setLightboxIndex(index)}
-              className={`group relative w-full ${aspectClass} rounded-xl overflow-hidden border border-white/10 bg-zinc-900 hover:border-blue-500/60 transition-transform duration-200 hover:-translate-y-0.5 text-left media-card-contain`}
+              className={`group relative w-full ${aspectClass} rounded-xl overflow-hidden border transition-transform duration-200 hover:-translate-y-0.5 text-left media-card-contain ${
+                isMovieThemed
+                  ? activeSection.aspect === 'logo'
+                    ? 'border-border hover:border-primary/75 movie-theme-transition'
+                    : 'border-border bg-secondary/40 hover:border-primary/75 movie-theme-transition'
+                  : 'border-white/10 bg-zinc-900 hover:border-blue-500/60'
+              }`}
             >
               <img
                 src={thumbUrl}
@@ -167,7 +179,9 @@ export default function ImageGallery({
             size="sm"
             variant="outline"
             onClick={() => setVisibleCount((prev) => prev + 24)}
-            className="rounded-full"
+            className={`rounded-full ${
+              isMovieThemed ? 'movie-surface-chip hover:border-primary/70 movie-theme-transition' : ''
+            }`}
           >
             Load More ({images.length - visibleCount} remaining)
           </Button>
@@ -208,7 +222,11 @@ export default function ImageGallery({
                 asChild
                 size="sm"
                 variant="outline"
-                className="rounded-full gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20"
+                className={`rounded-full gap-1.5 ${
+                  isMovieThemed
+                    ? 'movie-accent-btn'
+                    : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                }`}
               >
                 <a
                   href={`${TMDB_IMAGE_BASE}/original${currentLightboxImage.file_path}`}

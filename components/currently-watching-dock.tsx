@@ -16,6 +16,7 @@ import {
   ChevronRight,
   History,
 } from '@/components/icons';
+import { useMovieTheme } from '@/components/movie-theme-scope';
 
 interface ActiveWatchingEntry {
   id: number;
@@ -48,6 +49,7 @@ function buildResumeHref(item: ActiveWatchingEntry): string {
 export default function CurrentlyWatchingDock({
   showTopBar = false,
 }: CurrentlyWatchingDockProps) {
+  const { isActive: isMovieThemed } = useMovieTheme();
   const {
     currentlyWatching,
     watchHistory,
@@ -376,7 +378,11 @@ export default function CurrentlyWatchingDock({
         aria-expanded={isDotExpanded}
         title={`Watching: ${primaryItem.title}`}
         style={{ opacity: 0, pointerEvents: 'none' }}
-        className="fixed top-[74px] right-4 sm:right-6 z-30 group h-11 w-11 rounded-full p-[3px] bg-[#141418]/92 border border-white/20 backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.65)] hover:border-white/35 transition-colors flex items-center justify-center"
+        className={`fixed top-[74px] right-4 sm:right-6 z-30 group h-11 w-11 rounded-full p-[3px] border backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.65)] transition-colors flex items-center justify-center ${
+          isMovieThemed
+            ? 'bg-[color-mix(in_srgb,var(--card)_92%,transparent)] border-border hover:border-primary/70 movie-theme-transition'
+            : 'bg-[#141418]/92 border-white/20 hover:border-white/35'
+        }`}
       >
         <div className="relative h-full w-full rounded-full overflow-hidden bg-zinc-800 flex items-center justify-center">
           {primaryPoster ? (
@@ -388,7 +394,10 @@ export default function CurrentlyWatchingDock({
               className="object-cover group-hover:scale-110 transition-transform duration-200"
             />
           ) : (
-            <Play className="w-4 h-4 text-[#0A84FF]" fill="currentColor" />
+            <Play
+              className={`w-4 h-4 ${isMovieThemed ? 'movie-themed-link' : 'text-[#0A84FF]'}`}
+              fill="currentColor"
+            />
           )}
           <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition-colors flex items-center justify-center">
             <Play className="w-3 h-3 text-white drop-shadow" fill="white" />
@@ -398,12 +407,22 @@ export default function CurrentlyWatchingDock({
         {/* Live pulsing dot on the bottom-left edge */}
         <span className="absolute -bottom-0.5 -left-0.5 flex h-3 w-3">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 ring-2 ring-[#0d0d0d]" />
+          <span
+            className={`relative inline-flex rounded-full h-3 w-3 bg-emerald-400 ring-2 ${
+              isMovieThemed ? 'ring-background' : 'ring-[#0d0d0d]'
+            }`}
+          />
         </span>
 
         {/* Count pill if watching multiple titles */}
         {activeItems.length > 1 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#0A84FF] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0d0d0d]">
+          <span
+            className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ${
+              isMovieThemed
+                ? 'movie-accent-btn ring-background'
+                : 'bg-[#0A84FF] text-white ring-[#0d0d0d]'
+            }`}
+          >
             {activeItems.length}
           </span>
         )}
@@ -422,16 +441,28 @@ export default function CurrentlyWatchingDock({
             ref={panelRef}
             role="dialog"
             aria-label="Currently watching"
-            className="fixed top-[74px] right-4 sm:right-6 z-[45] w-[min(calc(100vw-2rem),360px)] origin-top-right rounded-2xl border border-white/15 bg-[#141418]/96 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.8)] overflow-hidden"
+            className={`fixed top-[74px] right-4 sm:right-6 z-[45] w-[min(calc(100vw-2rem),360px)] origin-top-right rounded-2xl border backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.8)] overflow-hidden ${
+              isMovieThemed
+                ? 'border-border bg-[color-mix(in_srgb,var(--popover)_96%,transparent)] text-foreground'
+                : 'border-white/15 bg-[#141418]/96'
+            }`}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+            <div
+              className={`flex items-center justify-between px-4 py-3 border-b ${
+                isMovieThemed ? 'border-border' : 'border-white/10'
+              }`}
+            >
               <div className="flex items-center gap-2">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
                 </span>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-white/90">
+                <h2
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    isMovieThemed ? 'text-foreground' : 'text-white/90'
+                  }`}
+                >
                   Watching Now ({activeItems.length})
                 </h2>
               </div>
@@ -440,14 +471,22 @@ export default function CurrentlyWatchingDock({
                 onClick={() => setIsDotExpanded(false)}
                 aria-label="Minimize to dot"
                 title="Minimize"
-                className="h-7 w-7 rounded-full bg-white/[0.08] hover:bg-white/15 text-white/75 hover:text-white flex items-center justify-center transition-colors"
+                className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors ${
+                  isMovieThemed
+                    ? 'bg-secondary/75 hover:bg-secondary text-foreground/80 hover:text-foreground'
+                    : 'bg-white/[0.08] hover:bg-white/15 text-white/75 hover:text-white'
+                }`}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {/* Items list */}
-            <div className="max-h-[60vh] overflow-y-auto divide-y divide-white/[0.06] p-2 space-y-1">
+            <div
+              className={`max-h-[60vh] overflow-y-auto divide-y p-2 space-y-1 ${
+                isMovieThemed ? 'divide-border/45' : 'divide-white/[0.06]'
+              }`}
+            >
               {activeItems.map((item) => {
                 const poster = getTMDBImageUrl(item.poster_path, 'w185');
                 const resumeHref = buildResumeHref(item);
@@ -461,7 +500,9 @@ export default function CurrentlyWatchingDock({
                 return (
                   <div
                     key={`${item.type}-${item.id}`}
-                    className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/[0.05] transition-colors"
+                    className={`flex items-center gap-3 p-2 rounded-xl transition-colors ${
+                      isMovieThemed ? 'hover:bg-secondary/60' : 'hover:bg-white/[0.05]'
+                    }`}
                   >
                     <Link
                       href={`/detail/${item.type}/${item.id}`}
@@ -489,10 +530,20 @@ export default function CurrentlyWatchingDock({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-white truncate">
+                        <p
+                          className={`text-sm font-semibold truncate ${
+                            isMovieThemed ? 'text-foreground' : 'text-white'
+                          }`}
+                        >
                           {item.title}
                         </p>
-                        <p className="text-xs text-white/55 mt-0.5 truncate">{subtitle}</p>
+                        <p
+                          className={`text-xs mt-0.5 truncate ${
+                            isMovieThemed ? 'text-muted-foreground' : 'text-white/55'
+                          }`}
+                        >
+                          {subtitle}
+                        </p>
                       </div>
                     </Link>
 
@@ -502,9 +553,16 @@ export default function CurrentlyWatchingDock({
                         onClick={() => handleResumeClick(item)}
                         aria-label={`Resume ${item.title}`}
                         title="Resume Watching"
-                        className="h-8 px-2.5 rounded-full bg-[#0A84FF] hover:bg-[#0071E3] text-white text-xs font-semibold inline-flex items-center gap-1 shadow-md transition-transform active:scale-95"
+                        className={`h-8 px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 shadow-md transition-transform active:scale-95 ${
+                          isMovieThemed
+                            ? 'movie-accent-btn'
+                            : 'bg-[#0A84FF] hover:bg-[#0071E3] text-white'
+                        }`}
                       >
-                        <Play className="w-3 h-3" fill="white" />
+                        <Play
+                          className={isMovieThemed ? 'w-3 h-3 fill-current' : 'w-3 h-3'}
+                          fill={isMovieThemed ? 'currentColor' : 'white'}
+                        />
                         Resume
                       </Link>
                       <button
@@ -512,7 +570,11 @@ export default function CurrentlyWatchingDock({
                         onClick={() => handleMarkDone(item)}
                         aria-label={`Mark ${item.title} as watched`}
                         title="Mark as Watched"
-                        className="h-8 w-8 rounded-full bg-white/[0.06] hover:bg-emerald-600/80 text-white/65 hover:text-white flex items-center justify-center transition-colors"
+                        className={`h-8 w-8 rounded-full hover:bg-emerald-600/80 hover:text-white flex items-center justify-center transition-colors ${
+                          isMovieThemed
+                            ? 'bg-secondary/75 text-muted-foreground'
+                            : 'bg-white/[0.06] text-white/65'
+                        }`}
                       >
                         <CheckCircle className="w-4 h-4" />
                       </button>
@@ -521,7 +583,11 @@ export default function CurrentlyWatchingDock({
                         onClick={() => handleDismiss(item)}
                         aria-label={`Remove ${item.title} from currently watching`}
                         title="Hide"
-                        className="h-8 w-8 rounded-full bg-white/[0.06] hover:bg-red-500/80 text-white/55 hover:text-white flex items-center justify-center transition-colors"
+                        className={`h-8 w-8 rounded-full hover:bg-red-500/80 hover:text-white flex items-center justify-center transition-colors ${
+                          isMovieThemed
+                            ? 'bg-secondary/75 text-muted-foreground'
+                            : 'bg-white/[0.06] text-white/55'
+                        }`}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -532,14 +598,28 @@ export default function CurrentlyWatchingDock({
             </div>
 
             {/* Footer */}
-            <div className="px-3 py-2.5 border-t border-white/10 bg-white/[0.02] flex items-center justify-between">
-              <span className="text-[11px] text-white/45">
+            <div
+              className={`px-3 py-2.5 border-t flex items-center justify-between ${
+                isMovieThemed
+                  ? 'border-border bg-secondary/35'
+                  : 'border-white/10 bg-white/[0.02]'
+              }`}
+            >
+              <span
+                className={`text-[11px] ${
+                  isMovieThemed ? 'text-muted-foreground' : 'text-white/45'
+                }`}
+              >
                 Tap a title for details or Resume
               </span>
               <Link
                 href="/history"
                 onClick={() => setIsDotExpanded(false)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#60A5FA] hover:text-white transition-colors"
+                className={`inline-flex items-center gap-1 text-xs font-medium transition-colors ${
+                  isMovieThemed
+                    ? 'movie-themed-link'
+                    : 'text-[#60A5FA] hover:text-white'
+                }`}
               >
                 <History className="w-3.5 h-3.5" />
                 History
