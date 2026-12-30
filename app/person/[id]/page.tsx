@@ -9,6 +9,7 @@ import { resolveActorPortrait } from '@/lib/actor-portrait/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 interface PersonPageProps {
   params: Promise<{ id: string }>;

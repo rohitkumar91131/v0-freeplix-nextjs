@@ -154,11 +154,20 @@ export interface ResolveActorPortraitOptions {
 }
 
 function defaultLogger(entry: PortraitLogEntry): void {
+  const payload = JSON.stringify(entry);
   if (entry.errorCode) {
-    console.warn(
-      `[ActorPortrait] person=${entry.personId} outcome=${entry.outcome} code=${entry.errorCode} ms=${entry.durationMs}`
-    );
+    console.warn(`[ActorPortrait] ${payload}`);
+  } else {
+    console.info(`[ActorPortrait] ${payload}`);
   }
+}
+
+function getConfigDiagnosticCode(config: ActorPortraitConfig): string {
+  if (!config.enabled) return 'FEATURE_DISABLED';
+  if (!config.githubToken) return 'MISSING_GITHUB_TOKEN';
+  if (!config.githubOwner) return 'MISSING_GITHUB_OWNER';
+  if (!config.githubRepo) return 'MISSING_GITHUB_REPO';
+  return 'INVALID_CONFIG';
 }
 
 /**
@@ -177,17 +186,32 @@ export async function resolveActorPortrait(
   const startedAt = Date.now();
   const original = buildOriginalActorPortrait(options.profilePath);
 
+  const emitLog = (cacheId: string, outcome: string, errorCode?: string) => {
+    if (options.disableLogging) return;
+    const fn = options.logger ?? defaultLogger;
+    fn({
+      personId: Number.isFinite(options.personId) ? options.personId : 0,
+      cacheId,
+      outcome,
+      durationMs: Math.max(0, Date.now() - startedAt),
+      ...(errorCode ? { errorCode: sanitizePortraitErrorCode(errorCode) } : {}),
+    });
+  };
+
   if (!isValidPersonId(options.personId) || !isValidTMDBProfilePath(options.profilePath)) {
     return original;
   }
 
   const config = options.config ?? loadActorPortraitConfig();
   if (!isActorPortraitConfigReady(config)) {
+    const code = getConfigDiagnosticCode(config);
+    emitLog('', code === 'FEATURE_DISABLED' ? 'disabled' : 'config_incomplete', code === 'FEATURE_DISABLED' ? undefined : code);
     return original;
   }
 
   const store = options.store ?? mongoActorPortraitStore;
   if (!store.isConfigured()) {
+    emitLog('', 'config_incomplete', 'MONGODB_URI_MISSING');
     return original;
   }
 
@@ -195,17 +219,7 @@ export async function resolveActorPortrait(
   const cacheId = buildPortraitCacheId(options.personId, config.pipelineVersion, sourceHash);
   const githubPath = buildGithubPortraitPath(options.personId, config.pipelineVersion, sourceHash);
 
-  const log = (outcome: string, errorCode?: string) => {
-    if (options.disableLogging) return;
-    const fn = options.logger ?? defaultLogger;
-    fn({
-      personId: options.personId,
-      cacheId,
-      outcome,
-      durationMs: Math.max(0, Date.now() - startedAt),
-      ...(errorCode ? { errorCode: sanitizePortraitErrorCode(errorCode) } : {}),
-    });
-  };
+  const log = (outcome: string, errorCode?: string) => emitLog(cacheId, outcome, errorCode);
 
   // 1. Fast warm in-memory positive cache (ready immutable URLs only)
   const warmHit = readWarmReadyCache(cacheId);
