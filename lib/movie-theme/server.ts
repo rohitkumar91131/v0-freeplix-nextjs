@@ -34,7 +34,7 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MiB hard cap per image
 const MAX_LOCAL_CACHE_ENTRIES = 500;
 const NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes cooldown for repeated failures
-const DEFAULT_BUDGET_MS = 700;
+const DEFAULT_BUDGET_MS = 1000;
 const DEFAULT_MAX_IMAGES = 1; // Single primary image for fast MVP; up to 3 supported
 const MAX_ALLOWED_IMAGES = 3;
 const VIBRANT_MAX_DIMENSION = 160;
@@ -52,7 +52,7 @@ export interface GetMovieThemeOptions {
   item: ThemeMediaInput;
   /** Maximum number of artwork images to sample (1..3, default 1 for fast cold SSR). */
   maxImages?: number;
-  /** Total latency budget for cold generation in milliseconds (default 700ms). */
+  /** Total latency budget for cold generation in milliseconds (default 1000ms). */
   budgetMs?: number;
   /** TMDB CDN size to download (restricted to small w342 or w500). */
   imageSize?: Extract<TMDBImageSize, 'w342' | 'w500'>;
@@ -197,6 +197,48 @@ function parseMimeType(contentTypeHeader: string | null): string {
   return contentTypeHeader.split(';')[0].trim().toLowerCase();
 }
 
+function isWebpBuffer(buffer: Buffer): boolean {
+  return (
+    buffer.byteLength >= 12 &&
+    buffer[0] === 0x52 && // R
+    buffer[1] === 0x49 && // I
+    buffer[2] === 0x46 && // F
+    buffer[3] === 0x46 && // F
+    buffer[8] === 0x57 && // W
+    buffer[9] === 0x45 && // E
+    buffer[10] === 0x42 && // B
+    buffer[11] === 0x50 // P
+  );
+}
+
+async function normalizeBufferForVibrant(buffer: Buffer): Promise<Buffer> {
+  if (!isWebpBuffer(buffer)) return buffer;
+  try {
+    const sharpMod = await import('sharp');
+    const sharpFn = (sharpMod.default ?? sharpMod) as unknown as (
+      input: Buffer
+    ) => {
+      resize: (opts: {
+        width: number;
+        height: number;
+        fit: 'inside';
+        withoutEnlargement: boolean;
+      }) => { png: () => { toBuffer: () => Promise<Buffer> } };
+    };
+    return await sharpFn(buffer)
+      .resize({
+        width: VIBRANT_MAX_DIMENSION,
+        height: VIBRANT_MAX_DIMENSION,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .png()
+      .toBuffer();
+  } catch {
+    return buffer;
+  }
+}
+
 async function fetchBoundedTMDBImage(
   imagePath: string,
   size: Extract<TMDBImageSize, 'w342' | 'w500'>,
@@ -216,12 +258,14 @@ async function fetchBoundedTMDBImage(
   const timer = setTimeout(() => controller.abort(), Math.max(50, timeoutMs));
 
   try {
+    // Request JPEG/PNG explicitly so BunnyCDN does not auto-transcode .jpg to WebP,
+    // which Jimp (used by node-vibrant/node) does not decode natively.
     const response = await fetchImpl(url, {
       method: 'GET',
       redirect: 'error',
       signal: controller.signal,
       headers: {
-        Accept: 'image/jpeg,image/png,image/webp',
+        Accept: 'image/jpeg,image/png',
       },
     });
 
@@ -289,7 +333,8 @@ export async function extractVibrantPaletteFromBuffer(
   buffer: Buffer
 ): Promise<ExtractedPalette | null> {
   try {
-    const raw = await Vibrant.from(buffer)
+    const input = await normalizeBufferForVibrant(buffer);
+    const raw = await Vibrant.from(input)
       .maxDimension(VIBRANT_MAX_DIMENSION)
       .quality(VIBRANT_QUALITY)
       .maxColorCount(VIBRANT_COLOR_COUNT)
@@ -314,7 +359,9 @@ export async function extractVibrantPaletteFromBuffer(
 
     const hasAny = Object.values(palette).some(Boolean);
     return hasAny ? palette : null;
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message.slice(0, 80) : 'unknown_decode_error';
+    console.warn('[MovieTheme] decode_error:', message);
     return null;
   }
 }
