@@ -137,11 +137,13 @@ export function getReleaseCountdown(
  * 2) Already released items (most recently released first)
  * 3) TBA items (most recently added first)
  */
-export function sortUpcomingPlans(items: UpcomingPlanItem[]): UpcomingPlanItem[] {
+export function sortUpcomingPlans<
+  T extends { releaseDate?: string | null; addedAt?: number },
+>(items: T[]): T[] {
   const now = new Date();
   const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
-  const bucketAndKey = (item: UpcomingPlanItem): [number, number] => {
+  const bucketAndKey = (item: T): [number, number] => {
     const d = parseISODateLocal(item.releaseDate);
     if (!d) {
       return [2, -(item.addedAt ?? 0)];
@@ -271,7 +273,13 @@ export function isTitleUpcoming(item: TMDBMovie | TMDBTVShow, type: 'movie' | 't
 /**
  * Triggers a clean .ics calendar reminder download for an upcoming release.
  */
-export function downloadReleaseCalendarReminder(item: UpcomingPlanItem): void {
+export function downloadReleaseCalendarReminder(
+  item: Pick<UpcomingPlanItem, 'id' | 'type' | 'title' | 'venue' | 'platform' | 'releaseDate' | 'note'> & {
+    season?: number;
+    episode?: number;
+    episodeName?: string;
+  }
+): void {
   const parsed = parseISODateLocal(item.releaseDate);
   if (!parsed || typeof window === 'undefined') return;
 
@@ -287,9 +295,12 @@ export function downloadReleaseCalendarReminder(item: UpcomingPlanItem): void {
         : 'Cinema Hall'
       : item.platform || 'OTT';
 
-  const summary = `${item.title} — ${venueLabel} Release`;
+  const epTag =
+    item.season && item.episode ? ` S${item.season} E${item.episode}` : '';
+  const summary = `${item.title}${epTag} — ${venueLabel} Release`;
   const description = [
-    `Planned on FreePlix (${venueLabel}).`,
+    `Tracked on FreePlix (${venueLabel}).`,
+    item.episodeName ? `Episode: ${item.episodeName}` : '',
     item.note ? `Note: ${item.note}` : '',
   ]
     .filter(Boolean)

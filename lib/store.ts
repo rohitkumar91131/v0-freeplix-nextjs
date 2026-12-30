@@ -52,7 +52,7 @@ export interface WatchlistItem {
 
 export type UpcomingVenue = 'cinema' | 'ott';
 export type DockMode = 'watching' | 'watchlist' | 'upcoming';
-export type UpcomingVenueFilter = 'all' | 'cinema' | 'ott';
+export type UpcomingVenueFilter = 'all' | 'episodes' | 'cinema' | 'ott';
 
 export interface UpcomingPlanItem {
   id: number;
@@ -115,6 +115,8 @@ interface AppStore {
   setUpcomingVenueFilter: (filter: UpcomingVenueFilter) => void;
   hasSwipedDockHeader: boolean;
   setHasSwipedDockHeader: (swiped: boolean) => void;
+  dismissedUpcomingKeys: string[];
+  dismissUpcomingKey: (key: string) => void;
   hydrateFromServer: (data: {
     favorites: FavoriteItem[];
     watchHistory: WatchHistoryItem[];
@@ -176,6 +178,13 @@ export const useAppStore = create<AppStore>()(
       setUpcomingVenueFilter: (filter: UpcomingVenueFilter) => set({ upcomingVenueFilter: filter }),
       hasSwipedDockHeader: false,
       setHasSwipedDockHeader: (swiped: boolean) => set({ hasSwipedDockHeader: swiped }),
+      dismissedUpcomingKeys: [],
+      dismissUpcomingKey: (key: string) =>
+        set((state) => ({
+          dismissedUpcomingKeys: state.dismissedUpcomingKeys.includes(key)
+            ? state.dismissedUpcomingKeys
+            : [key, ...state.dismissedUpcomingKeys].slice(0, 60),
+        })),
       hydrateFromServer: (data) =>
         set((state) => ({
           favorites: data.favorites,
@@ -333,6 +342,7 @@ export const useAppStore = create<AppStore>()(
       upcomingPlans: [],
       addUpcomingPlan: (item: UpcomingPlanItem) =>
         set((state) => {
+          const key = `${item.type}-${String(item.id)}`;
           const existing = state.upcomingPlans.find((u) => isSameMedia(u, item.id, item.type));
           const merged: UpcomingPlanItem = existing
             ? {
@@ -344,6 +354,9 @@ export const useAppStore = create<AppStore>()(
           const rest = state.upcomingPlans.filter((u) => !isSameMedia(u, item.id, item.type));
           return {
             upcomingPlans: [merged, ...rest],
+            dismissedUpcomingKeys: state.dismissedUpcomingKeys.filter(
+              (k) => !k.startsWith(`${key}:`) && k !== key
+            ),
           };
         }),
       removeUpcomingPlan: (id: number, type: 'movie' | 'tv') =>
@@ -411,6 +424,7 @@ export const useAppStore = create<AppStore>()(
           alreadyWatched: [],
           watchlist: [],
           upcomingPlans: [],
+          dismissedUpcomingKeys: [],
           searchHistory: [],
           episodeStates: {},
           feedSettings: { ...defaultFeedSettings },
@@ -423,6 +437,7 @@ export const useAppStore = create<AppStore>()(
         dockMode: state.dockMode,
         upcomingVenueFilter: state.upcomingVenueFilter,
         hasSwipedDockHeader: state.hasSwipedDockHeader,
+        dismissedUpcomingKeys: state.dismissedUpcomingKeys,
         favorites: state.favorites,
         watchHistory: state.watchHistory,
         currentlyWatching: state.currentlyWatching,

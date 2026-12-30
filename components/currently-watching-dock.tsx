@@ -20,6 +20,10 @@ import {
   type UpcomingVenueFilter,
   type WatchlistItem,
 } from '@/lib/store';
+import type {
+  AutoUpcomingResult,
+  UpcomingSource,
+} from '@/app/api/tmdb/upcoming-check/route';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import { getWatchPosition } from '@/lib/cookies';
 import {
@@ -40,6 +44,7 @@ import {
   Popcorn,
   Calendar,
   CalendarClock,
+  Loader2,
 } from '@/components/icons';
 import { useMovieTheme } from '@/components/movie-theme-scope';
 
@@ -53,6 +58,25 @@ interface ActiveWatchingEntry {
   episode?: number;
 }
 
+interface MergedUpcomingEntry {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  poster_path: string | null;
+  kind: 'episode' | 'movie' | 'series';
+  venue: 'cinema' | 'ott';
+  platform?: string;
+  releaseDate?: string | null;
+  note?: string;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
+  source?: UpcomingSource | 'manual';
+  isManual: boolean;
+  dismissKey: string;
+  addedAt: number;
+}
+
 interface CurrentlyWatchingDockProps {
   /**
    * When true (Home page), displays the full top strip
@@ -64,6 +88,72 @@ interface CurrentlyWatchingDockProps {
 
 const SCROLL_COLLAPSE_THRESHOLD = 96;
 const DOCK_MODES: readonly DockMode[] = ['watching', 'watchlist', 'upcoming'];
+const CLIENT_UPCOMING_CACHE_TTL_MS = 15 * 60 * 1000;
+const SESSION_CACHE_KEY = 'freeplix_auto_upcoming_cache_v1';
+
+// Module-level cache shared between top-bar & floating-dot instances across route transitions
+let memoryUpcomingCache: {
+  signature: string;
+  fetchedAt: number;
+  items: AutoUpcomingResult[];
+} | null = null;
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readClientUpcomingCache(signature: string): AutoUpcomingResult[] | null {
+  const now = Date.now();
+  if (
+    memoryUpcomingCache &&
+    memoryUpcomingCache.signature === signature &&
+    now - memoryUpcomingCache.fetchedAt < CLIENT_UPCOMING_CACHE_TTL_MS
+  ) {
+    return memoryUpcomingCache.items;
+  }
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.signature === signature &&
+      Array.isArray(parsed.items) &&
+      typeof parsed.fetchedAt === 'number' &&
+      now - parsed.fetchedAt < CLIENT_UPCOMING_CACHE_TTL_MS
+    ) {
+      memoryUpcomingCache = parsed;
+      return parsed.items as AutoUpcomingResult[];
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeClientUpcomingCache(signature: string, items: AutoUpcomingResult[]): void {
+  const payload = { signature, fetchedAt: Date.now(), items };
+  memoryUpcomingCache = payload;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+const SOURCE_LABELS: Record<UpcomingSource | 'manual', string> = {
+  watching: 'Watching',
+  watchlist: 'Watchlist',
+  history: 'History',
+  favorites: 'Favorites',
+  manual: 'Planned',
+};
 
 const MODE_META: Record<
   DockMode,
@@ -105,16 +195,16 @@ const MODE_META: Record<
     emptySubtitle: 'Bookmark titles to queue them up here',
   },
   upcoming: {
-    label: 'Cinema & Upcoming',
-    shortLabel: 'Cinema',
+    label: 'Upcoming',
+    shortLabel: 'Upcoming',
     dotBg: 'bg-amber-400',
     pingBg: 'bg-amber-400',
     badgeClasses: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
     pillActive: 'bg-amber-400',
     footerLinkHref: '/?tab=new',
     footerLinkLabel: 'New Releases',
-    emptyTitle: 'No Cinema / OTT plans yet',
-    emptySubtitle: 'Open any movie or show & tap Cinema Plan to track its release',
+    emptyTitle: 'No upcoming releases found',
+    emptySubtitle: 'Next episodes & future releases from your lists appear here automatically',
   },
 };
 
@@ -140,6 +230,7 @@ export default function CurrentlyWatchingDock({
     alreadyWatched,
     dismissedWatchingKeys,
     watchlist,
+    favorites,
     upcomingPlans,
     addToCurrentlyWatching,
     removeFromCurrentlyWatching,
@@ -154,11 +245,15 @@ export default function CurrentlyWatchingDock({
   const setUpcomingVenueFilter = useAppStore((s) => s.setUpcomingVenueFilter);
   const hasSwipedDockHeader = useAppStore((s) => s.hasSwipedDockHeader);
   const setHasSwipedDockHeader = useAppStore((s) => s.setHasSwipedDockHeader);
+  const dismissedUpcomingKeys = useAppStore((s) => s.dismissedUpcomingKeys);
+  const dismissUpcomingKey = useAppStore((s) => s.dismissUpcomingKey);
 
   const [hydrated, setHydrated] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isDotExpanded, setIsDotExpanded] = useState(false);
   const [isPanelMounted, setIsPanelMounted] = useState(false);
+  const [autoUpcoming, setAutoUpcoming] = useState<AutoUpcomingResult[]>([]);
+  const [upcomingLoading, setUpcomingLoading] = useState(false);
 
   const dotRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -268,6 +363,100 @@ export default function CurrentlyWatchingDock({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isDotExpanded, closePanel, stepMode]);
 
+  // ── Candidate Collection for Auto-Upcoming Detection ────────────────────
+
+  const upcomingCandidates = useMemo(() => {
+    if (!hydrated) return [];
+    const seen = new Set<string>();
+    const list: Array<{ id: number; type: 'movie' | 'tv'; source: UpcomingSource }> = [];
+
+    const push = (id: number, type: 'movie' | 'tv', source: UpcomingSource) => {
+      if (list.length >= 38) return;
+      const key = `${type}-${String(id)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push({ id, type, source });
+    };
+
+    // Priority 1: Currently watching (especially TV shows with next airing episodes!)
+    for (const item of currentlyWatching) {
+      push(item.id, item.type, 'watching');
+    }
+    // Priority 2: Watchlist (upcoming movies & series bookmarked to watch)
+    for (const item of watchlist) {
+      push(item.id, item.type, 'watchlist');
+    }
+    // Priority 3: Recent watch history (e.g. TV shows watched up to latest aired episode)
+    for (const item of watchHistory.slice(0, 18)) {
+      push(item.id, item.type, 'history');
+    }
+    // Priority 4: Favorites (ongoing favorite shows or favorited upcoming films)
+    for (const item of favorites.slice(0, 15)) {
+      push(item.id, item.type, 'favorites');
+    }
+
+    return list;
+  }, [hydrated, currentlyWatching, watchlist, watchHistory, favorites]);
+
+  const candidatesSignature = useMemo(() => {
+    if (upcomingCandidates.length === 0) return '';
+    const today = getLocalTodayIso();
+    const idsPart = upcomingCandidates.map((c) => `${c.type}:${c.id}:${c.source}`).join(',');
+    return `${today}|${idsPart}`;
+  }, [upcomingCandidates]);
+
+  // Auto-check TMDB for future releases & next airing episodes based on user's lists
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!candidatesSignature || upcomingCandidates.length === 0) {
+      setAutoUpcoming([]);
+      setUpcomingLoading(false);
+      return;
+    }
+
+    const cached = readClientUpcomingCache(candidatesSignature);
+    if (cached) {
+      setAutoUpcoming(cached);
+      setUpcomingLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setUpcomingLoading(true);
+
+    const runCheck = async () => {
+      try {
+        const res = await fetch('/api/tmdb/upcoming-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: upcomingCandidates,
+            today: getLocalTodayIso(),
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const found: AutoUpcomingResult[] = Array.isArray(data?.upcoming) ? data.upcoming : [];
+        writeClientUpcomingCache(candidatesSignature, found);
+        if (!controller.signal.aborted) {
+          setAutoUpcoming(found);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('[freeplix] upcoming-check error:', err);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setUpcomingLoading(false);
+        }
+      }
+    };
+
+    runCheck();
+    return () => controller.abort();
+  }, [hydrated, candidatesSignature, upcomingCandidates]);
+
   // ── Data Preparation ────────────────────────────────────────────────────
 
   const activeWatchingItems = useMemo<ActiveWatchingEntry[]>(() => {
@@ -321,14 +510,93 @@ export default function CurrentlyWatchingDock({
     return watchlist.slice(0, 10);
   }, [hydrated, watchlist]);
 
-  const allUpcomingSorted = useMemo<UpcomingPlanItem[]>(() => {
+  // Merge manual Cinema/OTT plans + auto-detected upcoming movies & next airing episodes
+  const allUpcomingSorted = useMemo<MergedUpcomingEntry[]>(() => {
     if (!hydrated) return [];
-    return sortUpcomingPlans(upcomingPlans);
-  }, [hydrated, upcomingPlans]);
 
-  const filteredUpcomingItems = useMemo<UpcomingPlanItem[]>(() => {
+    const dismissedSet = new Set(dismissedUpcomingKeys);
+    const watchedMovieIds = new Set(
+      alreadyWatched.filter((w) => w.type === 'movie').map((w) => String(w.id))
+    );
+    const autoMap = new Map<string, AutoUpcomingResult>();
+    for (const autoItem of autoUpcoming) {
+      autoMap.set(`${autoItem.type}-${String(autoItem.id)}`, autoItem);
+    }
+
+    const merged: MergedUpcomingEntry[] = [];
+    const seen = new Set<string>();
+
+    // 1. Include user's explicit manual plans first (enriching with auto episode info if available)
+    for (const plan of upcomingPlans) {
+      const key = `${plan.type}-${String(plan.id)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const autoMatch = autoMap.get(key);
+      const kind: MergedUpcomingEntry['kind'] =
+        autoMatch?.kind ?? (plan.type === 'tv' ? 'series' : 'movie');
+
+      merged.push({
+        id: plan.id,
+        type: plan.type,
+        title: plan.title,
+        poster_path: plan.poster_path,
+        kind,
+        venue: plan.venue,
+        platform: plan.platform || autoMatch?.platform,
+        releaseDate: plan.releaseDate ?? autoMatch?.releaseDate ?? null,
+        note: plan.note,
+        season: autoMatch?.season,
+        episode: autoMatch?.episode,
+        episodeName: autoMatch?.episodeName,
+        source: 'manual',
+        isManual: true,
+        dismissKey: `${key}:${plan.releaseDate || 'manual'}`,
+        addedAt: plan.addedAt,
+      });
+    }
+
+    // 2. Include auto-detected upcoming items from Watching / Watchlist / History / Favorites
+    for (const autoItem of autoUpcoming) {
+      const key = `${autoItem.type}-${String(autoItem.id)}`;
+      if (seen.has(key)) continue;
+      if (autoItem.type === 'movie' && watchedMovieIds.has(String(autoItem.id))) continue;
+
+      // Versioned dismiss key so dismissing Episode 4 won't hide Episode 5 next week
+      const dismissKey = `${key}:${autoItem.releaseDate || 'tba'}:${autoItem.season ?? 0}-${autoItem.episode ?? 0}`;
+      if (dismissedSet.has(dismissKey) || dismissedSet.has(key)) continue;
+
+      seen.add(key);
+      merged.push({
+        id: autoItem.id,
+        type: autoItem.type,
+        title: autoItem.title,
+        poster_path: autoItem.poster_path,
+        kind: autoItem.kind,
+        venue: autoItem.venue,
+        platform: autoItem.platform,
+        releaseDate: autoItem.releaseDate,
+        season: autoItem.season,
+        episode: autoItem.episode,
+        episodeName: autoItem.episodeName,
+        source: autoItem.source,
+        isManual: false,
+        dismissKey,
+        addedAt: 0,
+      });
+    }
+
+    return sortUpcomingPlans(merged);
+  }, [hydrated, upcomingPlans, autoUpcoming, dismissedUpcomingKeys, alreadyWatched]);
+
+  const filteredUpcomingItems = useMemo<MergedUpcomingEntry[]>(() => {
     if (upcomingVenueFilter === 'all') return allUpcomingSorted;
-    return allUpcomingSorted.filter((u) => u.venue === upcomingVenueFilter);
+    if (upcomingVenueFilter === 'episodes') {
+      return allUpcomingSorted.filter((u) => u.kind === 'episode');
+    }
+    if (upcomingVenueFilter === 'cinema') {
+      return allUpcomingSorted.filter((u) => u.venue === 'cinema');
+    }
+    return allUpcomingSorted.filter((u) => u.venue === 'ott' && u.kind !== 'episode');
   }, [allUpcomingSorted, upcomingVenueFilter]);
 
   const hasReleaseWeekUpcoming = useMemo(
@@ -710,6 +978,13 @@ export default function CurrentlyWatchingDock({
     removeFromCurrentlyWatching(item.id, item.type);
   };
 
+  const handleRemoveOrDismissUpcoming = (item: MergedUpcomingEntry) => {
+    if (item.isManual) {
+      removeUpcomingPlan(item.id, item.type);
+    }
+    dismissUpcomingKey(item.dismissKey);
+  };
+
   const handleResumeOrStart = (item: {
     id: number;
     type: 'movie' | 'tv';
@@ -834,20 +1109,32 @@ export default function CurrentlyWatchingDock({
     );
   };
 
-  // ── Venue Filter Chips (Upcoming Mode) ──────────────────────────────────
+  // ── Venue / Kind Filter Chips (Upcoming Mode) ───────────────────────────
 
   const renderVenueFilterChips = () => {
     if (dockMode !== 'upcoming' || allUpcomingSorted.length === 0) return null;
+    const episodesCount = allUpcomingSorted.filter((u) => u.kind === 'episode').length;
     const cinemaCount = allUpcomingSorted.filter((u) => u.venue === 'cinema').length;
-    const ottCount = allUpcomingSorted.filter((u) => u.venue === 'ott').length;
+    const ottCount = allUpcomingSorted.filter((u) => u.venue === 'ott' && u.kind !== 'episode').length;
+
+    const nonZeroCategories = [episodesCount, cinemaCount, ottCount].filter((c) => c > 0).length;
+    if (nonZeroCategories <= 1 && upcomingVenueFilter === 'all') return null;
+
     const options: Array<{ key: UpcomingVenueFilter; label: string; count: number }> = [
       { key: 'all', label: 'All', count: allUpcomingSorted.length },
-      { key: 'cinema', label: 'Cinema', count: cinemaCount },
-      { key: 'ott', label: 'OTT', count: ottCount },
+      ...(episodesCount > 0 || upcomingVenueFilter === 'episodes'
+        ? [{ key: 'episodes' as const, label: 'Episodes', count: episodesCount }]
+        : []),
+      ...(cinemaCount > 0 || upcomingVenueFilter === 'cinema'
+        ? [{ key: 'cinema' as const, label: 'Cinema', count: cinemaCount }]
+        : []),
+      ...(ottCount > 0 || upcomingVenueFilter === 'ott'
+        ? [{ key: 'ott' as const, label: 'OTT', count: ottCount }]
+        : []),
     ];
 
     return (
-      <div className="flex items-center gap-1.5 mb-2">
+      <div className="flex items-center gap-1.5 mb-2 flex-wrap">
         {options.map((opt) => {
           const active = upcomingVenueFilter === opt.key;
           return (
@@ -862,6 +1149,7 @@ export default function CurrentlyWatchingDock({
               }`}
             >
               {opt.key === 'cinema' && <Popcorn className="w-3 h-3" />}
+              {opt.key === 'episodes' && <CalendarClock className="w-3 h-3" />}
               {opt.key === 'ott' && <Tv className="w-3 h-3" />}
               {opt.label}
               <span className="opacity-70">{opt.count}</span>
@@ -872,9 +1160,26 @@ export default function CurrentlyWatchingDock({
     );
   };
 
-  // ── Empty State with Quick Mode Jump Pills ──────────────────────────────
+  // ── Empty / Loading State with Quick Mode Jump Pills ────────────────────
 
   const renderEmptyState = (compact = false) => {
+    if (dockMode === 'upcoming' && upcomingLoading) {
+      return (
+        <div
+          className={`flex items-center gap-2.5 rounded-xl border ${
+            compact && isMovieThemed
+              ? 'border-border/60 bg-secondary/40 text-muted-foreground'
+              : 'border-white/[0.07] bg-white/[0.03] text-white/65'
+          } ${compact ? 'px-3 py-3' : 'px-3.5 py-2.5'}`}
+        >
+          <Loader2 className="w-4 h-4 animate-spin text-amber-400 shrink-0" />
+          <span className="text-xs">
+            Checking upcoming releases &amp; next episodes from your lists...
+          </span>
+        </div>
+      );
+    }
+
     const nonEmptyModes = DOCK_MODES.filter((m) => m !== dockMode && modeCounts[m] > 0);
     return (
       <div
@@ -1103,13 +1408,13 @@ export default function CurrentlyWatchingDock({
       );
     }
 
-    // Upcoming / Cinema mode
+    // Upcoming mode (auto-detected next episodes + future releases + manual plans)
     if (allUpcomingSorted.length === 0) return renderEmptyState();
     if (filteredUpcomingItems.length === 0) {
       return (
         <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 flex items-center justify-between gap-2">
           <span className="text-xs text-white/60">
-            No {upcomingVenueFilter === 'cinema' ? 'Cinema Hall' : 'OTT'} plans yet.
+            No {upcomingVenueFilter} items right now.
           </span>
           <button
             type="button"
@@ -1128,15 +1433,25 @@ export default function CurrentlyWatchingDock({
           const poster = getTMDBImageUrl(item.poster_path, 'w185');
           const countdown = getReleaseCountdown(item.releaseDate, item.venue);
           const isOut = countdown.status === 'released' || countdown.status === 'today';
+          const epTag =
+            item.kind === 'episode' && item.season && item.episode
+              ? `S${item.season} E${item.episode}`
+              : null;
           const venueBadge =
             item.venue === 'cinema'
               ? item.platform || 'Cinema'
               : item.platform || 'OTT';
+          const subText = [
+            countdown.formattedDate,
+            item.episodeName || item.note || (item.source ? SOURCE_LABELS[item.source] : ''),
+          ]
+            .filter(Boolean)
+            .join(' • ');
 
           return (
             <div
               key={`upcoming-${item.type}-${item.id}`}
-              className={`group relative flex items-center gap-3 rounded-xl border transition-colors p-2 pr-2.5 min-w-[265px] sm:min-w-[295px] max-w-[345px] shrink-0 ${
+              className={`group relative flex items-center gap-3 rounded-xl border transition-colors p-2 pr-2.5 min-w-[270px] sm:min-w-[300px] max-w-[355px] shrink-0 ${
                 isOut
                   ? 'border-amber-400/35 bg-amber-500/[0.09] hover:bg-amber-500/[0.14]'
                   : 'border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08]'
@@ -1182,7 +1497,12 @@ export default function CurrentlyWatchingDock({
                     >
                       {countdown.badgeLabel}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 truncate max-w-[110px]">
+                    {epTag && (
+                      <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300">
+                        {epTag}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 truncate max-w-[105px]">
                       {item.venue === 'cinema' ? (
                         <Popcorn className="w-2.5 h-2.5 shrink-0" />
                       ) : (
@@ -1191,11 +1511,8 @@ export default function CurrentlyWatchingDock({
                       <span className="truncate">{venueBadge}</span>
                     </span>
                   </div>
-                  {countdown.formattedDate && (
-                    <p className="text-[10px] text-white/45 mt-0.5 truncate">
-                      {countdown.formattedDate}
-                      {item.note ? ` • ${item.note}` : ''}
-                    </p>
+                  {subText && (
+                    <p className="text-[10px] text-white/45 mt-0.5 truncate">{subText}</p>
                   )}
                 </div>
               </Link>
@@ -1206,7 +1523,7 @@ export default function CurrentlyWatchingDock({
                     href={buildResumeHref(item)}
                     onClick={() => handleResumeOrStart(item)}
                     aria-label={`Watch ${item.title}`}
-                    title="Watch Now"
+                    title={epTag ? `Watch ${epTag}` : 'Watch Now'}
                     className="h-8 w-8 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center shadow-md transition-transform active:scale-95"
                   >
                     <Play className="w-3.5 h-3.5 translate-x-[0.5px]" fill="currentColor" />
@@ -1223,12 +1540,12 @@ export default function CurrentlyWatchingDock({
                     <Calendar className="w-3.5 h-3.5" />
                   </button>
                 )}
-                {isOut && (
+                {isOut && item.kind !== 'episode' && (
                   <button
                     type="button"
                     onClick={() => handleMarkDone(item)}
                     aria-label={`Mark ${item.title} as watched`}
-                    title="Watched in Cinema / OTT"
+                    title="Mark as Watched"
                     className="h-7 w-7 rounded-full bg-white/[0.06] hover:bg-emerald-600/80 text-white/70 hover:text-white flex items-center justify-center transition-colors"
                   >
                     <CheckCircle className="w-3.5 h-3.5" />
@@ -1236,9 +1553,9 @@ export default function CurrentlyWatchingDock({
                 )}
                 <button
                   type="button"
-                  onClick={() => removeUpcomingPlan(item.id, item.type)}
-                  aria-label={`Remove ${item.title} from upcoming`}
-                  title="Remove plan"
+                  onClick={() => handleRemoveOrDismissUpcoming(item)}
+                  aria-label={`Hide ${item.title} from upcoming`}
+                  title={item.isManual ? 'Remove plan' : 'Hide from Upcoming'}
                   className="h-7 w-7 rounded-full bg-white/[0.06] hover:bg-red-500/80 text-white/55 hover:text-white flex items-center justify-center transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1428,13 +1745,13 @@ export default function CurrentlyWatchingDock({
       });
     }
 
-    // Upcoming / Cinema mode in popup
+    // Upcoming mode in popup
     if (allUpcomingSorted.length === 0) return renderEmptyState(true);
     if (filteredUpcomingItems.length === 0) {
       return (
         <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 flex items-center justify-between gap-2">
           <span className={`text-xs ${popupSubClass}`}>
-            No {upcomingVenueFilter === 'cinema' ? 'Cinema' : 'OTT'} plans yet.
+            No {upcomingVenueFilter} items right now.
           </span>
           <button
             type="button"
@@ -1451,12 +1768,22 @@ export default function CurrentlyWatchingDock({
       const poster = getTMDBImageUrl(item.poster_path, 'w185');
       const countdown = getReleaseCountdown(item.releaseDate, item.venue);
       const isOut = countdown.status === 'released' || countdown.status === 'today';
+      const epTag =
+        item.kind === 'episode' && item.season && item.episode
+          ? `S${item.season} E${item.episode}`
+          : null;
       const venueLabel =
         item.venue === 'cinema'
           ? item.platform
             ? `Cinema • ${item.platform}`
             : 'Cinema Hall'
           : item.platform || 'OTT';
+      const subText = [
+        countdown.formattedDate,
+        item.episodeName || item.note || (item.source ? SOURCE_LABELS[item.source] : ''),
+      ]
+        .filter(Boolean)
+        .join(' • ');
 
       return (
         <div
@@ -1503,13 +1830,15 @@ export default function CurrentlyWatchingDock({
                 >
                   {countdown.badgeLabel}
                 </span>
+                {epTag && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300">
+                    {epTag}
+                  </span>
+                )}
                 <span className="text-[11px] text-amber-300/90 truncate">{venueLabel}</span>
               </div>
-              {countdown.formattedDate && (
-                <p className={`text-[11px] mt-0.5 truncate ${popupSubClass}`}>
-                  {countdown.formattedDate}
-                  {item.note ? ` • ${item.note}` : ''}
-                </p>
+              {subText && (
+                <p className={`text-[11px] mt-0.5 truncate ${popupSubClass}`}>{subText}</p>
               )}
             </div>
           </Link>
@@ -1520,7 +1849,7 @@ export default function CurrentlyWatchingDock({
                 href={buildResumeHref(item)}
                 onClick={() => handleResumeOrStart(item)}
                 aria-label={`Watch ${item.title}`}
-                title="Watch Now"
+                title={epTag ? `Watch ${epTag}` : 'Watch Now'}
                 className="h-8 px-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold inline-flex items-center gap-1 shadow-md transition-transform active:scale-95"
               >
                 <Play className="w-3 h-3" fill="currentColor" />
@@ -1540,7 +1869,7 @@ export default function CurrentlyWatchingDock({
                 <Calendar className="w-4 h-4" />
               </button>
             )}
-            {isOut && (
+            {isOut && item.kind !== 'episode' && (
               <button
                 type="button"
                 onClick={() => handleMarkDone(item)}
@@ -1553,9 +1882,9 @@ export default function CurrentlyWatchingDock({
             )}
             <button
               type="button"
-              onClick={() => removeUpcomingPlan(item.id, item.type)}
-              aria-label={`Remove ${item.title}`}
-              title="Remove"
+              onClick={() => handleRemoveOrDismissUpcoming(item)}
+              aria-label={`Hide ${item.title}`}
+              title={item.isManual ? 'Remove' : 'Hide'}
               className={`h-8 w-8 rounded-full hover:bg-red-500/80 hover:text-white flex items-center justify-center transition-colors ${popupIconBtnBase}`}
             >
               <X className="w-3.5 h-3.5" />
@@ -1568,7 +1897,7 @@ export default function CurrentlyWatchingDock({
 
   return (
     <>
-      {/* ── Top-of-Home Dock Strip (Watching Now / Watchlist / Cinema & Upcoming) ── */}
+      {/* ── Top-of-Home Dock Strip (Watching Now / Watchlist / Upcoming) ── */}
       {showTopBar && (
         <section
           aria-label={currentMeta.label}
@@ -1638,7 +1967,7 @@ export default function CurrentlyWatchingDock({
           )}
           <div className="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition-colors flex items-center justify-center">
             {dockMode === 'upcoming' ? (
-              <Popcorn className="w-3.5 h-3.5 text-amber-300 drop-shadow" />
+              <CalendarClock className="w-3.5 h-3.5 text-amber-300 drop-shadow" />
             ) : dockMode === 'watchlist' ? (
               <Bookmark className="w-3 h-3 text-purple-200 drop-shadow" fill="currentColor" />
             ) : (
@@ -1752,9 +2081,9 @@ export default function CurrentlyWatchingDock({
                 }`}
               >
                 {!hasSwipedDockHeader
-                  ? 'Swipe title to switch • Watching / Watchlist / Cinema'
+                  ? 'Swipe title to switch • Watching / Watchlist / Upcoming'
                   : dockMode === 'upcoming'
-                    ? 'Tap a title for details, trailer or edit'
+                    ? 'Auto-synced from your lists + Cinema plans'
                     : 'Tap a title for details or Play'}
               </span>
               <Link

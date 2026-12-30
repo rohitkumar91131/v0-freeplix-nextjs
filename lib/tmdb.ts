@@ -581,6 +581,15 @@ class TMDBClient {
     return response.data;
   }
 
+  async getMovieReleaseSummary(movieId: number) {
+    const response = await this.client.get<TMDBMovie>(`/movie/${movieId}`, {
+      params: {
+        append_to_response: 'release_dates,watch/providers',
+      },
+    });
+    return response.data;
+  }
+
   async getMovieExternalIds(movieId: number) {
     const response = await this.client.get<TMDBExternalIds>(`/movie/${movieId}/external_ids`);
     return response.data;
@@ -600,6 +609,15 @@ class TMDBClient {
         append_to_response:
           'credits,aggregate_credits,videos,images,content_ratings,watch/providers,keywords,reviews,similar,recommendations,external_ids',
         include_image_language: 'en,hi,null',
+      },
+    });
+    return response.data;
+  }
+
+  async getTVReleaseSummary(tvId: number) {
+    const response = await this.client.get<TMDBTVShow>(`/tv/${tvId}`, {
+      params: {
+        append_to_response: 'watch/providers',
       },
     });
     return response.data;
