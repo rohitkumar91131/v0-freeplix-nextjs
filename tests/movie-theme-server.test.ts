@@ -364,4 +364,41 @@ describe('Server extraction, caching, dedupe, and fallback behavior', () => {
     // Failures must NEVER be persisted to the shared DB as valid themes
     assert.equal(persistedCount, 0);
   });
+
+  it('requests JPEG/PNG instead of WebP from TMDB CDN and decodes WebP payloads via fallback', async () => {
+    const png = makeSolidPng(180, 95, 42);
+    let capturedAccept = '';
+
+    const theme = await getMovieTheme({
+      type: 'movie',
+      id: 438631,
+      item: { backdrop_path: '/accept_header_check.jpg', poster_path: null },
+      store: null,
+      fetchImpl: async (_url, init) => {
+        const headers = new Headers(init?.headers);
+        capturedAccept = headers.get('accept') || '';
+        return makeImageResponse(png, 'image/jpeg');
+      },
+      disableLogging: true,
+    });
+
+    assert.ok(parseMovieTheme(theme));
+    assert.equal(capturedAccept, 'image/jpeg,image/png');
+    assert.equal(capturedAccept.includes('webp'), false);
+
+    // Also verify true WebP payload decodes cleanly when sharp is available
+    const sharpMod = await import('sharp');
+    const sharpFn = sharpMod.default ?? sharpMod;
+    const webpBuffer = await sharpFn(png).webp().toBuffer();
+
+    const webpTheme = await getMovieTheme({
+      type: 'movie',
+      id: 438632,
+      item: { backdrop_path: '/webp_payload_check.webp', poster_path: null },
+      store: null,
+      fetchImpl: async () => makeImageResponse(webpBuffer, 'image/webp'),
+      disableLogging: true,
+    });
+    assert.ok(parseMovieTheme(webpTheme));
+  });
 });
