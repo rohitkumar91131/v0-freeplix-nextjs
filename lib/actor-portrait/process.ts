@@ -7,7 +7,9 @@ import { Worker } from 'node:worker_threads';
 import { getTMDBImageUrl } from '@/lib/tmdb-image';
 import {
   ACTOR_PORTRAIT_SOURCE_SIZE,
+  DEFAULT_ACTOR_HERO_GLOW,
   type ActorPortraitModel,
+  type PortraitAlphaBounds,
 } from './types';
 import { isValidTMDBProfilePath } from './identity';
 
@@ -42,6 +44,8 @@ export interface ProcessedPortraitResult {
   height: number;
   bytes: number;
   alphaStats: PortraitAlphaStats;
+  alphaBounds?: PortraitAlphaBounds;
+  glowColor?: string;
 }
 
 export type PortraitSegmenter = (
@@ -609,6 +613,124 @@ export function computeAlphaStats(
 }
 
 /**
+ * Computes a normalized [0..1] foreground bounding box (alpha >= 16, ignoring tiny stray artifacts,
+ * with a small safety margin) and selects an adaptive muted backdrop glow preset so dark attire
+ * separates cleanly from the dark page without recoloring the subject.
+ */
+export function computeAlphaBoundsAndGlow(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  opaqueRatio: number
+): { alphaBounds: PortraitAlphaBounds; glowColor: string } {
+  const rowCounts = new Uint32Array(height);
+  const colCounts = new Uint32Array(width);
+  let leftEdgeHits = 0;
+  let rightEdgeHits = 0;
+
+  let fgCount = 0;
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let darkFgCount = 0;
+
+  const edgeCols = Math.max(1, Math.floor(width * 0.01));
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const idx = (y * width + x) * 4;
+      const a = rgba[idx + 3];
+      if (a >= 16) {
+        rowCounts[y] += 1;
+        colCounts[x] += 1;
+      }
+      if (a >= 128) {
+        if (x < edgeCols) leftEdgeHits += 1;
+        if (x >= width - edgeCols) rightEdgeHits += 1;
+        // Sample every 2nd pixel for fast wardrobe/luminance preset selection
+        if (((x + y) & 1) === 0) {
+          const r = rgba[idx];
+          const g = rgba[idx + 1];
+          const b = rgba[idx + 2];
+          sumR += r;
+          sumG += g;
+          sumB += b;
+          fgCount += 1;
+          const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          if (lum < 68) darkFgCount += 1;
+        }
+      }
+    }
+  }
+
+  // Require >= 1.5% of row/column pixels to ignore isolated single-pixel segmentation artifacts
+  const minRowPixels = Math.max(2, Math.floor(width * 0.015));
+  const minColPixels = Math.max(2, Math.floor(height * 0.015));
+
+  let minY = 0;
+  while (minY < height - 1 && rowCounts[minY] < minRowPixels) minY += 1;
+  let maxY = height - 1;
+  while (maxY > minY && rowCounts[maxY] < minRowPixels) maxY -= 1;
+
+  let minX = 0;
+  while (minX < width - 1 && colCounts[minX] < minColPixels) minX += 1;
+  let maxX = width - 1;
+  while (maxX > minX && colCounts[maxX] < minColPixels) maxX -= 1;
+
+  const margin = 0.02;
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  const top = round3(Math.max(0, minY / height - margin));
+  const bottom = round3(Math.min(1, (maxY + 1) / height + margin));
+  const left = round3(Math.max(0, minX / width - margin));
+  const right = round3(Math.min(1, (maxX + 1) / width + margin));
+
+  const verticalCoverage = bottom - top;
+  const isTightCloseUp =
+    verticalCoverage >= 0.9 && top <= 0.05 && bottom >= 0.95 && opaqueRatio >= 0.56;
+
+  const edgeThreshold = Math.max(4, Math.floor(height * edgeCols * 0.14));
+  const hasHardSideEdge = leftEdgeHits >= edgeThreshold || rightEdgeHits >= edgeThreshold;
+
+  // Choose a curated, muted dark-mode backdrop glow preset based on subject luminance & warmth
+  let glowColor = DEFAULT_ACTOR_HERO_GLOW; // #45586b muted slate/blue-grey
+  if (fgCount > 0) {
+    const avgR = sumR / fgCount;
+    const avgG = sumG / fgCount;
+    const avgB = sumB / fgCount;
+    const darkRatio = darkFgCount / fgCount;
+    const warmth = avgR - avgB;
+
+    if (darkRatio >= 0.52) {
+      // Dark suit/jacket dominant: slightly brighter neutral steel-slate for clean separation
+      glowColor = '#516376';
+    } else if (warmth > 24 && avgG >= avgB) {
+      // Warm amber/skin/earth palette: muted slate-stone neutral
+      glowColor = '#525866';
+    } else if (avgB - avgR > 12) {
+      // Cool blue/indigo wardrobe: muted deep slate-blue
+      glowColor = '#43556d';
+    } else if (avgG > avgR + 6 && avgG > avgB) {
+      // Subtle green/teal undertone: muted pewter-slate
+      glowColor = '#41595f';
+    } else {
+      glowColor = DEFAULT_ACTOR_HERO_GLOW;
+    }
+  }
+
+  return {
+    alphaBounds: {
+      top,
+      left,
+      right,
+      bottom,
+      isTightCloseUp,
+      hasHardSideEdge,
+    },
+    glowColor,
+  };
+}
+
+/**
  * Encodes segmented RGBA output as transparent WebP (`quality: 85, alphaQuality: 100`),
  * verifies dimensions, WebP container, alpha channel, actual alpha distribution, and size cap.
  */
@@ -705,12 +827,21 @@ export async function encodeAndValidateTransparentWebp(
     throw new PortraitProcessingError('ALPHA_VALIDATION_BORDER_OPAQUE');
   }
 
+  const { alphaBounds, glowColor } = computeAlphaBoundsAndGlow(
+    rgba,
+    info.width,
+    info.height,
+    alphaStats.opaqueRatio
+  );
+
   return {
     buffer: webpBuffer,
     width: info.width,
     height: info.height,
     bytes: webpBuffer.byteLength,
     alphaStats,
+    alphaBounds,
+    glowColor,
   };
 }
 

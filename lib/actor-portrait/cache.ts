@@ -1,9 +1,12 @@
 import 'server-only';
 import { getDb } from '@/lib/mongodb';
 import {
+  isSafeHeroGlowColor,
   isSafePortraitImageUrl,
+  parsePortraitAlphaBounds,
   type ActorPortraitCacheDocument,
   type ActorPortraitSourceSize,
+  type PortraitAlphaBounds,
 } from './types';
 import { sanitizePortraitErrorCode } from './identity';
 
@@ -49,6 +52,8 @@ export interface MarkReadyInput {
   width: number;
   height: number;
   bytes: number;
+  alphaBounds?: PortraitAlphaBounds | null;
+  glowColor?: string | null;
   now?: Date;
 }
 
@@ -346,6 +351,8 @@ export const mongoActorPortraitStore: ActorPortraitStore = {
     const now = data.now ?? new Date();
     const db = await getDb();
     const col = db.collection<ActorPortraitCacheDocument>(ACTOR_PORTRAIT_CACHE_COLLECTION);
+    const safeBounds = parsePortraitAlphaBounds(data.alphaBounds);
+    const safeGlow = isSafeHeroGlowColor(data.glowColor) ? data.glowColor : null;
     const result = await col.updateOne(
       { _id: id, status: 'processing', leaseOwner },
       {
@@ -357,6 +364,8 @@ export const mongoActorPortraitStore: ActorPortraitStore = {
           width: Math.round(data.width),
           height: Math.round(data.height),
           bytes: Math.round(data.bytes),
+          ...(safeBounds ? { alphaBounds: safeBounds } : {}),
+          ...(safeGlow ? { glowColor: safeGlow } : {}),
           leaseOwner: null,
           leaseUntil: null,
           retryAfter: null,

@@ -9,6 +9,63 @@ export type ActorPortraitDeliveryMode = 'raw' | 'jsdelivr';
 export type ActorPortraitModel = 'small' | 'medium';
 
 /**
+ * Normalized [0..1] foreground bounding box derived from pixel alpha (>= 16)
+ * with safety margin. Stored optionally in Mongo metadata for newly processed
+ * portraits; absent on older cached records (which use centered default framing).
+ */
+export interface PortraitAlphaBounds {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+  /** True when the subject fills the vertical frame tightly (close-up headshot). */
+  isTightCloseUp?: boolean;
+  /** True when opaque foreground pixels touch the left or right source boundary. */
+  hasHardSideEdge?: boolean;
+}
+
+export const DEFAULT_ACTOR_HERO_GLOW = '#45586b';
+
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+export function isSafeHeroGlowColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR_RE.test(value);
+}
+
+export function parsePortraitAlphaBounds(raw: unknown): PortraitAlphaBounds | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  const { top, left, right, bottom } = candidate;
+  if (
+    typeof top !== 'number' ||
+    typeof left !== 'number' ||
+    typeof right !== 'number' ||
+    typeof bottom !== 'number'
+  ) {
+    return null;
+  }
+  if (
+    !Number.isFinite(top) ||
+    !Number.isFinite(left) ||
+    !Number.isFinite(right) ||
+    !Number.isFinite(bottom)
+  ) {
+    return null;
+  }
+  if (top < 0 || left < 0 || right > 1 || bottom > 1 || left >= right || top >= bottom) {
+    return null;
+  }
+  return {
+    top,
+    left,
+    right,
+    bottom,
+    isTightCloseUp: candidate.isTightCloseUp === true,
+    hasHardSideEdge: candidate.hasHardSideEdge === true,
+  };
+}
+
+/**
  * Serializable portrait state passed from the server-rendered person route
  * to `PersonClient`. Contains no credentials, tokens, or binary payloads.
  */
@@ -27,6 +84,10 @@ export interface ResolvedActorPortrait {
   height: number | null;
   /** Pipeline version that produced the cutout, or null for original fallback. */
   pipelineVersion: string | null;
+  /** Optional cached foreground alpha bounds for subtle padding normalization. */
+  alphaBounds?: PortraitAlphaBounds | null;
+  /** Optional adaptive muted backdrop glow hex color (#rrggbb) for the hero stage. */
+  glowColor?: string | null;
 }
 
 /**
@@ -49,6 +110,8 @@ export interface ActorPortraitCacheDocument {
   width?: number;
   height?: number;
   bytes?: number;
+  alphaBounds?: PortraitAlphaBounds | null;
+  glowColor?: string | null;
   leaseOwner?: string | null;
   leaseUntil?: Date | null;
   attempts: number;

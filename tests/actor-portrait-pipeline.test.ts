@@ -220,6 +220,19 @@ describe('SSRF-safe download and transparent WebP alpha validation', () => {
     assert.ok(result.alphaStats.transparentRatio > 0.3);
     assert.ok(result.alphaStats.opaqueRatio > 0.25);
     assert.ok(result.alphaStats.foregroundCenterRatio > 0.5);
+    assert.ok(result.alphaBounds && result.alphaBounds.top > 0.05 && result.alphaBounds.bottom <= 1);
+    assert.equal(result.alphaBounds?.hasHardSideEdge, false);
+    assert.equal(result.alphaBounds?.isTightCloseUp, false);
+    assert.match(result.glowColor ?? '', /^#[0-9a-f]{6}$/i);
+
+    // Wide-shoulder portrait touching side borders detects hasHardSideEdge=true
+    const hardEdgeCutout = await makeRgbaCutoutPng(200, 300, (x, y) => {
+      const inHead = (x - 100) ** 2 / 40 ** 2 + (y - 90) ** 2 / 50 ** 2 <= 1;
+      const inWideShoulders = y >= 150; // touches left (x=0) and right (x=199) borders
+      return inHead || inWideShoulders ? 255 : 0;
+    });
+    const hardEdgeRes = await encodeAndValidateTransparentWebp(hardEdgeCutout, 200, 300);
+    assert.equal(hardEdgeRes.alphaBounds?.hasHardSideEdge, true);
 
     const decodedMeta = await sharp(result.buffer).metadata();
     assert.equal(decodedMeta.format, 'webp');

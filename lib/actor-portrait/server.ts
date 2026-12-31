@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import {
   ACTOR_PORTRAIT_SOURCE_SIZE,
   buildOriginalActorPortrait,
+  isSafeHeroGlowColor,
   isSafePortraitImageUrl,
+  parsePortraitAlphaBounds,
   type ActorPortraitCacheDocument,
   type ResolvedActorPortrait,
 } from './types';
@@ -87,6 +89,8 @@ function docToReadyPortrait(
     width: typeof doc.width === 'number' && doc.width > 0 ? doc.width : null,
     height: typeof doc.height === 'number' && doc.height > 0 ? doc.height : null,
     pipelineVersion: doc.pipelineVersion,
+    alphaBounds: parsePortraitAlphaBounds(doc.alphaBounds),
+    glowColor: isSafeHeroGlowColor(doc.glowColor) ? doc.glowColor : null,
   };
 }
 
@@ -421,6 +425,8 @@ export async function resolveActorPortrait(
         width: processed.width,
         height: processed.height,
         bytes: processed.bytes,
+        alphaBounds: processed.alphaBounds ?? null,
+        glowColor: processed.glowColor ?? null,
         now: nowFn(),
       });
 
@@ -437,6 +443,8 @@ export async function resolveActorPortrait(
         width: processed.width,
         height: processed.height,
         pipelineVersion: config.pipelineVersion,
+        alphaBounds: parsePortraitAlphaBounds(processed.alphaBounds),
+        glowColor: isSafeHeroGlowColor(processed.glowColor) ? processed.glowColor : null,
       };
       writeWarmReadyCache(cacheId, readyPortrait);
       log(committed.reused ? 'reconciled' : 'generated');

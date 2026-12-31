@@ -5,8 +5,11 @@ import Link from 'next/link';
 import gsap from 'gsap';
 import type { TMDBPerson, TMDBPersonCredit } from '@/lib/tmdb';
 import {
+  DEFAULT_ACTOR_HERO_GLOW,
   buildOriginalActorPortrait,
+  isSafeHeroGlowColor,
   isSafePortraitImageUrl,
+  parsePortraitAlphaBounds,
   type ResolvedActorPortrait,
 } from '@/lib/actor-portrait/types';
 import { useBackendActions } from '@/lib/hooks/useBackendActions';
@@ -137,7 +140,28 @@ export default function PersonClient({ person, portrait }: PersonClientProps) {
     isSafePortraitImageUrl(resolvedPortrait.imageUrl) &&
     !cutoutLoadFailed;
 
-  const heroRef = useRef<HTMLDivElement>(null);
+  const heroGlowColor = isSafeHeroGlowColor(resolvedPortrait.glowColor)
+    ? resolvedPortrait.glowColor
+    : DEFAULT_ACTOR_HERO_GLOW;
+
+  const alphaBounds = useMemo(
+    () => parsePortraitAlphaBounds(resolvedPortrait.alphaBounds),
+    [resolvedPortrait.alphaBounds]
+  );
+
+  const isTightCloseUp = alphaBounds?.isTightCloseUp === true;
+  // When cached alphaBounds is unavailable on older records, apply subtle outer 4.5% side feather
+  // so cropped source edges integrate smoothly without touching face or hair.
+  const hasHardSideEdge = alphaBounds ? alphaBounds.hasHardSideEdge === true : true;
+
+  const cutoutImageStyle = useMemo<React.CSSProperties | undefined>(() => {
+    if (!showCutout || !alphaBounds || alphaBounds.top <= 0.12) return undefined;
+    // Bounded bottom-anchored scale to reclaim excessive empty top padding without upscaling heavily
+    const scale = 1 + Math.min(0.16, (alphaBounds.top - 0.08) * 0.7);
+    return { transform: `scale(${scale.toFixed(3)})` };
+  }, [showCutout, alphaBounds]);
+
+  const heroRef = useRef<HTMLElement>(null);
   const gridWrapperRef = useRef<HTMLDivElement>(null);
   const hasMountedFilterRef = useRef(false);
 
@@ -432,22 +456,30 @@ export default function PersonClient({ person, portrait }: PersonClientProps) {
     <div className="min-h-screen bg-background">
       <Header />
 
-      <main className="container mx-auto px-4 py-6 sm:py-8 space-y-8">
-        <Button asChild variant="ghost" size="sm" className="gap-2 -ml-2">
-          <Link href="/">
-            <ArrowLeft className="w-4 h-4" /> Back to Home
-          </Link>
-        </Button>
+      <main className="container mx-auto max-w-[1240px] px-4 pt-3 pb-10 sm:pt-4 sm:pb-12 space-y-6 sm:space-y-8">
+        <div>
+          <Button asChild variant="ghost" size="sm" className="gap-2 -ml-2 mb-2 sm:mb-3">
+            <Link href="/">
+              <ArrowLeft className="w-4 h-4" /> Back to Home
+            </Link>
+          </Button>
 
-        {/* ── Actor Hero Profile ──────────────────────────────── */}
-        <div ref={heroRef} className="grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
-          <div className="md:col-span-1">
-            {showCutout ? (
-              <div
-                className="person-portrait-stage relative aspect-[2/3] w-[232px] max-w-[260px] sm:w-[252px] md:w-full md:max-w-none mx-auto flex items-end justify-center"
-                data-portrait-mode="cutout"
-              >
-                <div className="person-portrait-glow" aria-hidden="true" />
+          {/* ── Actor Hero Profile ──────────────────────────────── */}
+          <section
+            ref={heroRef}
+            className="person-hero"
+            data-cutout={showCutout ? 'true' : 'false'}
+            data-allow-overlap={showCutout && !isTightCloseUp ? 'true' : 'false'}
+            style={{ '--hero-glow': heroGlowColor } as React.CSSProperties}
+          >
+            <div
+              className="person-hero__portrait"
+              data-cutout={showCutout ? 'true' : 'false'}
+              data-closeup={isTightCloseUp ? 'true' : 'false'}
+              data-hard-edge={hasHardSideEdge ? 'true' : 'false'}
+              data-portrait-mode={showCutout ? 'cutout' : 'original'}
+            >
+              {showCutout ? (
                 <img
                   src={resolvedPortrait.imageUrl!}
                   alt={person.name}
@@ -457,22 +489,18 @@ export default function PersonClient({ person, portrait }: PersonClientProps) {
                   decoding="async"
                   fetchPriority="high"
                   onError={() => setCutoutLoadFailed(true)}
-                  className="person-portrait-cutout relative z-10 w-full h-full object-contain object-bottom select-none"
+                  style={cutoutImageStyle}
+                  className="person-hero__image select-none"
                 />
-              </div>
-            ) : (
-              <div
-                className="relative aspect-[2/3] w-48 sm:w-56 md:w-full mx-auto rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900"
-                data-portrait-mode="original"
-              >
-                <LazyPosterImage posterPath={person.profile_path} alt={person.name} priority />
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="relative aspect-[2/3] w-52 sm:w-60 md:w-64 lg:w-72 mx-auto rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900">
+                  <LazyPosterImage posterPath={person.profile_path} alt={person.name} priority />
+                </div>
+              )}
+            </div>
 
-          <div className="md:col-span-3 space-y-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-2">
+            <div className="person-hero__info">
+              <div className="flex flex-wrap items-center gap-2">
                 {person.known_for_department && (
                   <Badge variant="secondary" className="rounded-full">
                     {person.known_for_department}
@@ -482,113 +510,117 @@ export default function PersonClient({ person, portrait }: PersonClientProps) {
                   {movieCount} Movies • {tvCount} Shows
                 </Badge>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{person.name}</h1>
-            </div>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              {birthdayFormatted && (
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-blue-400 shrink-0" />
-                  <span>
-                    Born {birthdayFormatted}
-                    {age !== null && !deathdayFormatted ? ` (Age ${age})` : ''}
-                  </span>
+              <h1 className="person-hero__title">{person.name}</h1>
+
+              {(birthdayFormatted || deathdayFormatted || person.place_of_birth) && (
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                  {birthdayFormatted && (
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-blue-400 shrink-0" />
+                      <span>
+                        Born {birthdayFormatted}
+                        {age !== null && !deathdayFormatted ? ` (Age ${age})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {deathdayFormatted && (
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-zinc-400 shrink-0" />
+                      <span>
+                        Died {deathdayFormatted}
+                        {age !== null ? ` (Aged ${age})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {person.place_of_birth && (
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-pink-400 shrink-0" />
+                      <span>{person.place_of_birth}</span>
+                    </div>
+                  )}
                 </div>
               )}
-              {deathdayFormatted && (
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span>
-                    Died {deathdayFormatted}
-                    {age !== null ? ` (Aged ${age})` : ''}
-                  </span>
-                </div>
-              )}
-              {person.place_of_birth && (
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-pink-400 shrink-0" />
-                  <span>{person.place_of_birth}</span>
+
+              {externalLinks.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {externalLinks.map((link) => (
+                    <Button
+                      key={link.label}
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full gap-1.5 border-white/10 bg-white/5 hover:bg-white/10"
+                    >
+                      <a href={link.href} target="_blank" rel="noopener noreferrer">
+                        {link.label}
+                        <ExternalLink className="w-3.5 h-3.5 opacity-70" />
+                      </a>
+                    </Button>
+                  ))}
                 </div>
               )}
             </div>
+          </section>
+        </div>
 
-            {externalLinks.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {externalLinks.map((link) => (
+        {/* ── Biography ────────────────────────────────────────── */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">Biography</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {biography ? (
+              <>
+                <p
+                  className={`text-sm sm:text-base text-muted-foreground leading-relaxed whitespace-pre-line ${
+                    !bioExpanded && isLongBio ? 'line-clamp-5' : ''
+                  }`}
+                >
+                  {biography}
+                </p>
+                {isLongBio && (
                   <Button
-                    key={link.label}
-                    asChild
+                    variant="ghost"
                     size="sm"
-                    variant="outline"
-                    className="rounded-full gap-1.5 border-white/10 bg-white/5 hover:bg-white/10"
+                    onClick={() => setBioExpanded((prev) => !prev)}
+                    className="px-0 h-auto text-blue-400 hover:text-blue-300 hover:bg-transparent gap-1"
                   >
-                    <a href={link.href} target="_blank" rel="noopener noreferrer">
-                      {link.label}
-                      <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                    </a>
+                    {bioExpanded ? (
+                      <>
+                        Show less <ChevronUp className="w-4 h-4" />
+                      </>
+                    ) : (
+                      <>
+                        Read full biography <ChevronDown className="w-4 h-4" />
+                      </>
+                    )}
                   </Button>
-                ))}
-              </div>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No biography available for {person.name} on TMDB.
+              </p>
             )}
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg">Biography</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {biography ? (
-                  <>
-                    <p
-                      className={`text-sm sm:text-base text-muted-foreground leading-relaxed whitespace-pre-line ${
-                        !bioExpanded && isLongBio ? 'line-clamp-5' : ''
-                      }`}
+            {person.also_known_as && person.also_known_as.length > 0 && (
+              <div className="pt-3 border-t border-border/60">
+                <p className="text-xs font-medium text-muted-foreground mb-1.5">Also Known As</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {person.also_known_as.slice(0, 6).map((alias) => (
+                    <span
+                      key={alias}
+                      className="text-xs px-2.5 py-0.5 rounded-full bg-white/5 text-white/70 border border-white/10"
                     >
-                      {biography}
-                    </p>
-                    {isLongBio && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setBioExpanded((prev) => !prev)}
-                        className="px-0 h-auto text-blue-400 hover:text-blue-300 hover:bg-transparent gap-1"
-                      >
-                        {bioExpanded ? (
-                          <>
-                            Show less <ChevronUp className="w-4 h-4" />
-                          </>
-                        ) : (
-                          <>
-                            Read full biography <ChevronDown className="w-4 h-4" />
-                          </>
-                        )}
-                      </Button>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No biography available for {person.name} on TMDB.
-                  </p>
-                )}
-
-                {person.also_known_as && person.also_known_as.length > 0 && (
-                  <div className="pt-3 border-t border-border/60">
-                    <p className="text-xs font-medium text-muted-foreground mb-1.5">Also Known As</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {person.also_known_as.slice(0, 6).map((alias) => (
-                        <span
-                          key={alias}
-                          className="text-xs px-2.5 py-0.5 rounded-full bg-white/5 text-white/70 border border-white/10"
-                        >
-                          {alias}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+                      {alias}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* ── Known For Strip ──────────────────────────────────── */}
         {knownFor.length > 0 && (
